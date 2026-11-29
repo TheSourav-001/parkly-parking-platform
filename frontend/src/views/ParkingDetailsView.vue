@@ -1,4 +1,3 @@
-
 <script setup>
 import { ref, computed, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -17,6 +16,31 @@ const facility = ref(null)
 const loading = ref(true)
 const error = ref('')
 
+// Shared photo gallery for all mock parking facilities
+const galleryImages = [
+  {
+    src: '/images/parking/parking-main.jpg',
+    alt: 'Modern parking garage interior',
+    label: 'Main parking area',
+  },
+  {
+    src: '/images/parking/parking-entrance.jpg',
+    alt: 'Parking garage entrance',
+    label: 'Garage entrance',
+  },
+  {
+    src: '/images/parking/parking-outdoor.jpg',
+    alt: 'Outdoor parking area',
+    label: 'Outdoor parking',
+  },
+  {
+    src: '/images/parking/parking-ev.jpg',
+    alt: 'Electric vehicle charging area',
+    label: 'EV charging',
+  },
+]
+
+const activeImage = ref(galleryImages[0])
 const vehicleRates = computed(() => {
   return facility.value?.vehicle_rates || facility.value?.vehicleRates || []
 })
@@ -181,6 +205,53 @@ watch(() => route.params.id, loadFacility)
           </div>
 
         </section>
+
+        <!-- Facility Photo Gallery -->
+<section class="gallery-section">
+  <div class="gallery-heading">
+    <div>
+      <span class="eyebrow">FACILITY GALLERY</span>
+      <h2>Explore the parking space</h2>
+      <p>Take a closer look at the parking facilities.</p>
+    </div>
+
+    <span class="gallery-count">
+      {{ galleryImages.length }} PHOTOS
+    </span>
+  </div>
+
+  <div class="photo-gallery">
+    <!-- Main image -->
+    <div class="gallery-main">
+      <img
+        :src="activeImage.src"
+        :alt="activeImage.alt"
+        class="main-gallery-image"
+      />
+
+      <div class="image-caption">
+        <span>{{ activeImage.label }}</span>
+        <span>Parkly Gallery</span>
+      </div>
+    </div>
+
+    <!-- Thumbnail images -->
+    <div class="gallery-thumbnails">
+      <button
+        v-for="(image, index) in galleryImages"
+        :key="image.src"
+        type="button"
+        class="gallery-thumbnail"
+        :class="{ active: activeImage.src === image.src }"
+        @click="activeImage = image"
+        :aria-label="`View ${image.label}`"
+      >
+        <img :src="image.src" :alt="image.alt" />
+        <span>{{ image.label }}</span>
+      </button>
+    </div>
+  </div>
+</section>
 
         <!-- About -->
         <section class="about-section">
@@ -997,5 +1068,358 @@ watch(() => route.params.id, loadFacility)
   .facility-hero h2 {
     font-size: 25px;
   }
+}
+
+/* ================================
+   FACILITY PHOTO GALLERY
+================================ */
+
+.gallery-section {
+  margin-top: 38px;
+}
+
+.gallery-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 15px;
+  margin-bottom: 18px;
+}
+
+.gallery-heading h2 {
+  margin: 8px 0 6px;
+  font-size: 22px;
+  font-weight: 800;
+  color: #182437;
+}
+
+.gallery-heading p {
+  margin: 0;
+  color: #8290a3;
+  font-size: 13px;
+}
+
+.gallery-count {
+  padding: 9px 13px;
+  border-radius: 25px;
+  background: #e8f5f0;
+  color: #176b5b;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  white-space: nowrap;
+}
+
+.photo-gallery {
+  display: grid;
+  grid-template-columns: 1.8fr 1fr;
+  gap: 14px;
+  height: 370px;
+}
+
+.gallery-main {
+  position: relative;
+  overflow: hidden;
+  min-width: 0;
+  border-radius: 16px;
+  background: #e5ebe9;
+}
+
+.main-gallery-image {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform .35s ease;
+}
+
+.gallery-main:hover .main-gallery-image {
+  transform: scale(1.025);
+}
+
+.image-caption {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 25px 18px 16px;
+  background: linear-gradient(transparent, rgba(0,0,0,.72));
+  color: white;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.image-caption span:last-child {
+  font-size: 10px;
+  font-weight: 500;
+  opacity: .8;
+}
+
+.gallery-thumbnails {
+  display: grid;
+  grid-template-rows: repeat(4, 1fr);
+  gap: 9px;
+  min-height: 0;
+}
+
+.gallery-thumbnail {
+  position: relative;
+  overflow: hidden;
+  min-height: 0;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 13px;
+  background: #e5ebe9;
+  cursor: pointer;
+  text-align: left;
+}
+
+.gallery-thumbnail img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+  transition: transform .3s ease;
+}
+
+.gallery-thumbnail:hover img {
+  transform: scale(1.06);
+}
+
+.gallery-thumbnail.active {
+  border-color: #176b5b;
+}
+
+.gallery-thumbnail span {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  padding: 20px 10px 10px;
+  background: linear-gradient(transparent, rgba(0,0,0,.7));
+  color: white;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.gallery-thumbnail:focus-visible {
+  outline: 3px solid #45b997;
+  outline-offset: 3px;
+}
+
+/* Gallery responsive layout */
+
+@media (max-width: 700px) {
+  .gallery-section {
+    margin-top: 30px;
+  }
+
+  .photo-gallery {
+    grid-template-columns: 1fr;
+    grid-template-rows: 250px auto;
+    height: auto;
+  }
+
+  .gallery-thumbnails {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(2, 90px);
+  gap: 9px;
+}
+
+  .gallery-thumbnail {
+    border-radius: 10px;
+  }
+
+  .gallery-thumbnail span {
+    padding: 15px 6px 7px;
+    font-size: 9px;
+  }
+
+  .gallery-heading h2 {
+    font-size: 19px;
+  }
+}
+
+@media (max-width: 420px) {
+  .gallery-count {
+    padding: 7px 9px;
+    font-size: 9px;
+  }
+
+  .photo-gallery {
+    grid-template-rows: 215px auto;
+  }
+
+  .gallery-thumbnails {
+    grid-template-rows: 85px;
+  }
+}
+
+
+/* =========================================
+   PARKING DETAILS - THEME SUPPORT
+========================================= */
+
+/* Keep important headings readable in light mode */
+.page-heading h1,
+.facility-hero h2,
+.gallery-heading h2,
+.section-title h2,
+.booking-section h2 {
+  color: #182437;
+}
+
+/* The facility title must always be white
+   because its background is green */
+.facility-hero h2 {
+  color: #ffffff !important;
+}
+
+/* LIGHT THEME */
+.details-page {
+  background: #f5f7fb;
+  color: #182437;
+}
+
+.about-card,
+.rate-card,
+.availability-card,
+.empty-card,
+.state-card {
+  background: #ffffff;
+  color: #344256;
+  border-color: #e7ecf2;
+}
+
+.page-heading h1,
+.gallery-heading h2,
+.section-title h2 {
+  color: #182437;
+}
+
+.about-card > p {
+  color: #68778b;
+}
+
+.about-detail strong {
+  color: #344256;
+}
+
+/* DARK THEME */
+:global(html[data-theme="dark"] .details-page) {
+  background: #0b1220;
+  color: #e5edf7;
+}
+
+:global(html[data-theme="dark"] .details-page .page-heading h1),
+:global(html[data-theme="dark"] .details-page .gallery-heading h2),
+:global(html[data-theme="dark"] .details-page .section-title h2) {
+  color: #f1f5f9;
+}
+
+:global(html[data-theme="dark"] .details-page .page-heading p),
+:global(html[data-theme="dark"] .details-page .gallery-heading p),
+:global(html[data-theme="dark"] .details-page .section-title p) {
+  color: #a3b1c5;
+}
+
+/* Cards */
+:global(html[data-theme="dark"] .details-page .about-card),
+:global(html[data-theme="dark"] .details-page .rate-card),
+:global(html[data-theme="dark"] .details-page .availability-card),
+:global(html[data-theme="dark"] .details-page .empty-card),
+:global(html[data-theme="dark"] .details-page .state-card) {
+  background: #151f30;
+  color: #e5edf7;
+  border-color: #29364a;
+  box-shadow: 0 5px 18px rgba(0, 0, 0, 0.15);
+}
+
+/* Card text */
+:global(html[data-theme="dark"] .details-page .about-card > p),
+:global(html[data-theme="dark"] .details-page .about-detail strong),
+:global(html[data-theme="dark"] .details-page .rate-card h3),
+:global(html[data-theme="dark"] .details-page .availability-top h3),
+:global(html[data-theme="dark"] .details-page .state-card h2) {
+  color: #e5edf7;
+}
+
+:global(html[data-theme="dark"] .details-page .about-detail small),
+:global(html[data-theme="dark"] .details-page .rate-label),
+:global(html[data-theme="dark"] .details-page .minimum-charge),
+:global(html[data-theme="dark"] .details-page .availability-top p) {
+  color: #9aabc1;
+}
+
+/* Back button */
+:global(html[data-theme="dark"] .details-page .back-button) {
+  background: #151f30;
+  color: #dbe6f3;
+  border-color: #29364a;
+}
+
+:global(html[data-theme="dark"] .details-page .back-button:hover) {
+  color: #55c5a0;
+  border-color: #55c5a0;
+}
+
+/* Availability */
+:global(html[data-theme="dark"] .details-page .availability-item) {
+  border-color: #29364a;
+}
+
+:global(html[data-theme="dark"] .details-page .progress-track) {
+  background: #29364a;
+}
+
+/* Detail icons */
+:global(html[data-theme="dark"] .details-page .detail-icon),
+:global(html[data-theme="dark"] .details-page .vehicle-icon) {
+  background: #203a38;
+}
+
+/* Footer */
+:global(html[data-theme="dark"] .details-page .details-footer) {
+  border-color: #29364a;
+  color: #9aabc1;
+}
+
+:global(html[data-theme="dark"] .details-page .details-footer strong) {
+  color: #55c5a0;
+}
+
+/* Keep facility hero title readable in both themes */
+:global(html[data-theme="dark"] .details-page .facility-hero h2) {
+  color: #ffffff !important;
+}
+
+:global(html[data-theme="dark"] .details-page .booking-section h2) {
+  color: #f1f5f9;
+}
+
+:global(html[data-theme="dark"] .details-page .heading-tag),
+:global(html[data-theme="dark"] .details-page .gallery-count) {
+  border-color: #2e6256;
+  background: #203a38;
+  color: #8ee2c1;
+}
+
+:global(html[data-theme="dark"] .details-page .section-number) {
+  background: #203a38;
+  color: #8ee2c1;
+}
+
+:global(html[data-theme="dark"] .details-page .rate-availability) {
+  border-color: #29364a;
+  color: #a3b1c5;
+}
+
+:global(html[data-theme="dark"] .details-page .price small),
+:global(html[data-theme="dark"] .details-page .slot-count small) {
+  color: #a3b1c5;
 }
 </style>
