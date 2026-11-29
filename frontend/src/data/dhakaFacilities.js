@@ -892,6 +892,16 @@ export function getStreetViewEmbedUrl(lat, lng) {
 }
 
 /**
+ * Generates keyless Google Maps Satellite Embed URL for a given coordinate.
+ */
+export function getGoogleMapsEmbedUrl(lat, lng) {
+  const fLat = Number(lat)
+  const fLng = Number(lng)
+  if (isNaN(fLat) || isNaN(fLng)) return ''
+  return `https://maps.google.com/maps?q=${fLat},${fLng}&t=k&z=18&output=embed`
+}
+
+/**
  * Generates external Google Maps Street View URL.
  */
 export function getGoogleMapsStreetViewUrl(lat, lng) {

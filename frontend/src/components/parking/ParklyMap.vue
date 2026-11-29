@@ -15,9 +15,11 @@ import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import {
   getStreetViewEmbedUrl,
+  getGoogleMapsEmbedUrl,
   getGoogleMapsStreetViewUrl,
   getFacilityPreviewImageUrl,
 } from '../../data/dhakaFacilities'
+import { resolveFacilityPhotos } from '../../composables/useStreetImagery'
 
 const props = defineProps({
   facilities: {
@@ -49,6 +51,8 @@ let labelsLayer = null
 
 const isSatellite = ref(true)
 const isStreetView = ref(false)
+const streetViewEmbedMode = ref('sv') // 'sv' (360 Street View) | 'gmaps' (Google Sat Embed)
+const streetViewGallery = ref([])
 const selectedInfo = ref(null)
 const streetViewTarget = ref({
   lat: 23.7808,
@@ -57,7 +61,9 @@ const streetViewTarget = ref({
 })
 
 const streetViewEmbedSrc = computed(() =>
-  getStreetViewEmbedUrl(streetViewTarget.value.lat, streetViewTarget.value.lng)
+  streetViewEmbedMode.value === 'gmaps'
+    ? getGoogleMapsEmbedUrl(streetViewTarget.value.lat, streetViewTarget.value.lng)
+    : getStreetViewEmbedUrl(streetViewTarget.value.lat, streetViewTarget.value.lng)
 )
 
 const externalStreetViewUrl = computed(() =>
@@ -102,36 +108,36 @@ function initMap() {
     attributionControl: false,
   })
 
-  // 1. High-Resolution Satellite Layer (Esri World Imagery)
+  // 1. High-Resolution Google Hybrid Satellite + Esri World Imagery fallback
   satelliteLayer = L.tileLayer(
+    'https://mt{s}.google.com/vt/lyrs=y&x={x}&y={y}&z={z}',
+    {
+      maxZoom: 20,
+      subdomains: ['0', '1', '2', '3'],
+    }
+  )
+
+  // Esri World Imagery Reference Fallback Layer
+  labelsLayer = L.tileLayer(
     'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
     {
       maxZoom: 19,
-      subdomains: ['server', 'services'],
+      opacity: 1,
     }
   )
 
-  // Satellite Reference Labels
-  labelsLayer = L.tileLayer(
-    'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',
-    {
-      maxZoom: 19,
-      opacity: 0.85,
-    }
-  )
-
-  // 2. Clean Street Vector Layer (CartoDB Positron / Dark Matter fallback)
+  // 2. Clean Street Vector Layer (Google Roadmap + CartoDB fallback)
   streetLayer = L.tileLayer(
-    'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',
+    'https://mt{s}.google.com/vt/lyrs=m&x={x}&y={y}&z={z}',
     {
-      maxZoom: 19,
-      subdomains: 'abcd',
+      maxZoom: 20,
+      subdomains: ['0', '1', '2', '3'],
     }
   )
 
-  // Start with satellite
-  satelliteLayer.addTo(map)
+  // Start with satellite (Esri underneath + Google Hybrid on top)
   labelsLayer.addTo(map)
+  satelliteLayer.addTo(map)
 
   markersGroup = L.layerGroup().addTo(map)
 
@@ -191,6 +197,7 @@ function updateSelectedInfo() {
       lat,
       lng,
       previewUrl: getFacilityPreviewImageUrl(lat, lng),
+      previewSource: 'Satellite',
       distance: facility.distance ? `${Number(facility.distance).toFixed(1)} km away` : null,
       rate: lowestRate ? `৳${lowestRate}/hr` : null,
       vehicleTypes: (facility.vehicle_rates || []).map(
@@ -200,6 +207,14 @@ function updateSelectedInfo() {
       availableSlots: avail ? avail.available_slots : null,
       totalSlots: avail ? avail.total_slots : null,
     }
+
+    // Upgrade preview with free open street-level photos (KartaView / Wikimedia / Mapillary) if available
+    resolveFacilityPhotos(lat, lng).then((res) => {
+      if (selectedInfo.value && selectedInfo.value.id === facility.id && res?.primaryUrl) {
+        selectedInfo.value.previewUrl = res.primaryUrl
+        selectedInfo.value.previewSource = res.source
+      }
+    })
   }
 }
 
@@ -286,6 +301,16 @@ function openStreetView(target) {
         lng,
         name: target.name || 'Parking Location',
       }
+      streetViewGallery.value = []
+      resolveFacilityPhotos(lat, lng).then((res) => {
+        if (
+          streetViewTarget.value.lat === lat &&
+          streetViewTarget.value.lng === lng &&
+          res?.gallery
+        ) {
+          streetViewGallery.value = res.gallery
+        }
+      })
     }
   }
   isStreetView.value = true
@@ -514,7 +539,7 @@ onUnmounted(() => {
       </div>
     </div>
 
-    <!-- Interactive Google Street View 360° Overlay -->
+    <!-- Interactive Google Street View 360° & Free Street Photos Overlay -->
     <transition name="info-slide">
       <div v-if="isStreetView" class="streetview-overlay" role="dialog" aria-label="Street View Panorama">
         <div class="sv-topbar">
@@ -523,6 +548,24 @@ onUnmounted(() => {
             <span class="sv-location-name">{{ streetViewTarget.name }}</span>
           </div>
           <div class="sv-actions">
+            <div class="sv-mode-tabs" role="tablist">
+              <button
+                type="button"
+                class="sv-tab-btn"
+                :class="{ 'is-active': streetViewEmbedMode === 'sv' }"
+                @click="streetViewEmbedMode = 'sv'"
+              >
+                360° Pano
+              </button>
+              <button
+                type="button"
+                class="sv-tab-btn"
+                :class="{ 'is-active': streetViewEmbedMode === 'gmaps' }"
+                @click="streetViewEmbedMode = 'gmaps'"
+              >
+                Google Sat
+              </button>
+            </div>
             <a
               :href="externalStreetViewUrl"
               target="_blank"
@@ -538,7 +581,7 @@ onUnmounted(() => {
           </div>
         </div>
         <iframe
-          :key="streetViewEmbedSrc"
+          :key="`${streetViewEmbedMode}-${streetViewEmbedSrc}`"
           :src="streetViewEmbedSrc"
           class="sv-iframe"
           allowfullscreen
@@ -546,6 +589,25 @@ onUnmounted(() => {
           referrerpolicy="no-referrer-when-downgrade"
           title="Google Street View Panorama"
         ></iframe>
+
+        <!-- Free Open Street Photos Strip (KartaView / Wikimedia / Mapillary / Aerial) -->
+        <div v-if="streetViewGallery.length > 0" class="sv-gallery-strip">
+          <span class="sv-gallery-label">Free Street & Aerial Photos:</span>
+          <div class="sv-gallery-items">
+            <a
+              v-for="(photo, idx) in streetViewGallery"
+              :key="idx"
+              :href="photo.url"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="sv-gallery-thumb"
+              :title="photo.caption"
+            >
+              <img :src="photo.url" :alt="photo.caption" loading="lazy" />
+              <span class="sv-gallery-src">{{ photo.source }}</span>
+            </a>
+          </div>
+        </div>
       </div>
     </transition>
 
@@ -1178,5 +1240,81 @@ onUnmounted(() => {
 .info-sv-btn:hover {
   border-color: var(--color-primary);
   color: var(--color-primary);
+}
+
+.sv-mode-tabs {
+  display: inline-flex;
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 8px;
+  padding: 2px;
+  gap: 2px;
+}
+
+.sv-tab-btn {
+  padding: 4px 8px;
+  border-radius: 6px;
+  border: none;
+  background: transparent;
+  color: #CBD5E1;
+  font-size: 0.7rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.sv-tab-btn.is-active {
+  background-color: #0F766E;
+  color: #FFFFFF;
+}
+
+.sv-gallery-strip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 14px;
+  background-color: rgba(15, 23, 42, 0.96);
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  overflow-x: auto;
+}
+
+.sv-gallery-label {
+  flex-shrink: 0;
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: #94A3B8;
+}
+
+.sv-gallery-items {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sv-gallery-thumb {
+  position: relative;
+  width: 72px;
+  height: 44px;
+  border-radius: 6px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  flex-shrink: 0;
+}
+
+.sv-gallery-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.sv-gallery-src {
+  position: absolute;
+  bottom: 2px;
+  left: 2px;
+  font-size: 0.56rem;
+  font-weight: 700;
+  padding: 1px 4px;
+  border-radius: 4px;
+  background-color: rgba(15, 23, 42, 0.85);
+  color: #F8FAFC;
 }
 </style>

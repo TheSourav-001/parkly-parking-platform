@@ -20,8 +20,10 @@ import {
   dhakaFacilities,
   dhakaThanaOptions,
   dhakaAreaMap,
-  getFacilityPreviewImageUrl,
 } from '../../data/dhakaFacilities'
+import { useStreetImagery } from '../../composables/useStreetImagery'
+
+const { loadPhotosForFacilities, getPhotoForFacility, getSourceForFacility } = useStreetImagery()
 
 const emit = defineEmits(['search', 'aiSearch'])
 
@@ -152,6 +154,7 @@ async function handleSearch() {
   searchResults.value = matched
   hasSearched.value = true
   isSearching.value = false
+  loadPhotosForFacilities(matched)
 
   emit('search', {
     district: searchFilters.selectedDistrict,
@@ -461,12 +464,12 @@ function getAvailability(facility) {
                     @click.stop="openFacilityStreetView(facility)"
                   >
                     <img
-                      :src="getFacilityPreviewImageUrl(facility.latitude, facility.longitude)"
+                      :src="getPhotoForFacility(facility)"
                       :alt="`${facility.name} location view`"
                       class="f-thumb-img"
                       loading="lazy"
                     />
-                    <span class="f-thumb-badge">360°</span>
+                    <span class="f-thumb-badge">{{ getSourceForFacility(facility) === 'Satellite' ? '360°' : getSourceForFacility(facility) }}</span>
                   </div>
 
                   <div class="f-card-body">
