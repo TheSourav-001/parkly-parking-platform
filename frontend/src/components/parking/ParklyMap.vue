@@ -10,9 +10,14 @@
  * - Branded Parkly "P" pins with pricing & live slot indicator
  * - 2D / Satellite toggle, zoom controls, compass reset & location finder
  */
-import { ref, watch, onMounted, onUnmounted, nextTick } from 'vue'
+import { ref, computed, watch, onMounted, onUnmounted, nextTick } from 'vue'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
+import {
+  getStreetViewEmbedUrl,
+  getGoogleMapsStreetViewUrl,
+  getFacilityPreviewImageUrl,
+} from '../../data/dhakaFacilities'
 
 const props = defineProps({
   facilities: {
@@ -43,7 +48,21 @@ let streetLayer = null
 let labelsLayer = null
 
 const isSatellite = ref(true)
+const isStreetView = ref(false)
 const selectedInfo = ref(null)
+const streetViewTarget = ref({
+  lat: 23.7808,
+  lng: 90.4178,
+  name: 'Dhaka Parking Zone',
+})
+
+const streetViewEmbedSrc = computed(() =>
+  getStreetViewEmbedUrl(streetViewTarget.value.lat, streetViewTarget.value.lng)
+)
+
+const externalStreetViewUrl = computed(() =>
+  getGoogleMapsStreetViewUrl(streetViewTarget.value.lat, streetViewTarget.value.lng)
+)
 
 // Custom Parkly Pin Maker
 function createPinIcon(facility, isSelected = false) {
@@ -162,11 +181,16 @@ function updateSelectedInfo() {
   if (facility) {
     const lowestRate = getFacilityLowestRate(facility)
     const avail = getFacilityAvailability(facility)
+    const lat = parseFloat(facility.latitude)
+    const lng = parseFloat(facility.longitude)
 
     selectedInfo.value = {
       id: facility.id,
       name: facility.name,
       address_text: facility.address_text,
+      lat,
+      lng,
+      previewUrl: getFacilityPreviewImageUrl(lat, lng),
       distance: facility.distance ? `${Number(facility.distance).toFixed(1)} km away` : null,
       rate: lowestRate ? `৳${lowestRate}/hr` : null,
       vehicleTypes: (facility.vehicle_rates || []).map(
@@ -219,19 +243,60 @@ function fitBoundsToAll() {
 }
 
 // --- Map Controls ---
-function toggleLayer() {
-  if (!map) return
-  isSatellite.value = !isSatellite.value
-
-  if (isSatellite.value) {
-    map.removeLayer(streetLayer)
-    satelliteLayer.addTo(map)
-    labelsLayer.addTo(map)
-  } else {
-    map.removeLayer(satelliteLayer)
-    map.removeLayer(labelsLayer)
-    streetLayer.addTo(map)
+function setMapMode(mode) {
+  if (mode === 'streetview') {
+    if (selectedInfo.value) {
+      openStreetView(selectedInfo.value)
+    } else if (map) {
+      const center = map.getCenter()
+      openStreetView({ lat: center.lat, lng: center.lng, name: 'Dhaka Street View' })
+    } else {
+      isStreetView.value = true
+    }
+    return
   }
+
+  isStreetView.value = false
+  if (!map) return
+
+  if (mode === 'satellite') {
+    if (!isSatellite.value) {
+      isSatellite.value = true
+      map.removeLayer(streetLayer)
+      satelliteLayer.addTo(map)
+      labelsLayer.addTo(map)
+    }
+  } else if (mode === 'street') {
+    if (isSatellite.value) {
+      isSatellite.value = false
+      map.removeLayer(satelliteLayer)
+      map.removeLayer(labelsLayer)
+      streetLayer.addTo(map)
+    }
+  }
+}
+
+function openStreetView(target) {
+  if (target) {
+    const lat = parseFloat(target.latitude ?? target.lat)
+    const lng = parseFloat(target.longitude ?? target.lng)
+    if (!isNaN(lat) && !isNaN(lng)) {
+      streetViewTarget.value = {
+        lat,
+        lng,
+        name: target.name || 'Parking Location',
+      }
+    }
+  }
+  isStreetView.value = true
+}
+
+function closeStreetView() {
+  isStreetView.value = false
+}
+
+function toggleLayer() {
+  setMapMode(isSatellite.value ? 'street' : 'satellite')
 }
 
 function zoomIn() {
@@ -320,6 +385,8 @@ defineExpose({
   fitBoundsToFacilities,
   fitBoundsToAll,
   flyTo,
+  openStreetView,
+  setMapMode,
 })
 
 onMounted(() => {
@@ -345,15 +412,54 @@ onUnmounted(() => {
     <!-- Leaflet Canvas -->
     <div ref="mapContainerRef" class="map-canvas"></div>
 
+    <!-- Top-Left View Mode Switcher (Satellite + Street Map + 360° Street View) -->
+    <div class="map-mode-switcher" role="tablist" aria-label="Map View Modes">
+      <button
+        type="button"
+        role="tab"
+        :aria-selected="!isStreetView && isSatellite"
+        class="switcher-pill"
+        :class="{ 'is-active': !isStreetView && isSatellite }"
+        @click="setMapMode('satellite')"
+      >
+        Satellite
+      </button>
+      <button
+        type="button"
+        role="tab"
+        :aria-selected="!isStreetView && !isSatellite"
+        class="switcher-pill"
+        :class="{ 'is-active': !isStreetView && !isSatellite }"
+        @click="setMapMode('street')"
+      >
+        Street Map
+      </button>
+      <button
+        type="button"
+        role="tab"
+        :aria-selected="isStreetView"
+        class="switcher-pill is-sv-pill"
+        :class="{ 'is-active': isStreetView }"
+        title="Open interactive Google Street View 360°"
+        @click="setMapMode('streetview')"
+      >
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+          <circle cx="12" cy="5" r="2.5"></circle>
+          <path d="M12 8v8m-4 4l4-4 4 4"></path>
+        </svg>
+        Street View
+      </button>
+    </div>
+
     <!-- Map Controls (Floating Top Right) -->
     <div class="map-controls">
       <!-- Satellite / Street Toggle -->
       <button
         type="button"
         class="map-ctrl-btn mode-btn"
-        :class="{ 'is-active': isSatellite }"
+        :class="{ 'is-active': isSatellite && !isStreetView }"
         :aria-label="isSatellite ? 'Satellite active' : 'Street active'"
-        title="Toggle Satellite / Street View"
+        title="Toggle Satellite / Street Map"
         @click="toggleLayer"
       >
         {{ isSatellite ? 'Sat' : 'Map' }}
@@ -408,12 +514,73 @@ onUnmounted(() => {
       </div>
     </div>
 
+    <!-- Interactive Google Street View 360° Overlay -->
+    <transition name="info-slide">
+      <div v-if="isStreetView" class="streetview-overlay" role="dialog" aria-label="Street View Panorama">
+        <div class="sv-topbar">
+          <div class="sv-title-group">
+            <span class="sv-badge">360° Street View</span>
+            <span class="sv-location-name">{{ streetViewTarget.name }}</span>
+          </div>
+          <div class="sv-actions">
+            <a
+              :href="externalStreetViewUrl"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="sv-ext-link"
+              title="Open full Street View in Google Maps"
+            >
+              Google Maps ↗
+            </a>
+            <button type="button" class="sv-close-btn" @click="closeStreetView">
+              Back to Map
+            </button>
+          </div>
+        </div>
+        <iframe
+          :key="streetViewEmbedSrc"
+          :src="streetViewEmbedSrc"
+          class="sv-iframe"
+          allowfullscreen
+          loading="lazy"
+          referrerpolicy="no-referrer-when-downgrade"
+          title="Google Street View Panorama"
+        ></iframe>
+      </div>
+    </transition>
+
     <!-- Floating Info Card on Pin Click -->
     <transition name="info-slide">
-      <div v-if="selectedInfo" class="map-info-card" role="dialog" :aria-label="selectedInfo.name">
+      <div v-if="selectedInfo && !isStreetView" class="map-info-card" role="dialog" :aria-label="selectedInfo.name">
         <button type="button" class="info-close-btn" aria-label="Close details" @click="closeInfo">
           &times;
         </button>
+
+        <!-- Real-World Garage Aerial / Street Preview -->
+        <div
+          v-if="selectedInfo.previewUrl"
+          class="info-photo-wrap"
+          @click="openStreetView(selectedInfo)"
+          title="Click to open 360° Street View"
+        >
+          <img
+            :src="selectedInfo.previewUrl"
+            :alt="`${selectedInfo.name} street & aerial view`"
+            class="info-photo-img"
+            loading="lazy"
+          />
+          <button
+            type="button"
+            class="info-sv-overlay-btn"
+            @click.stop="openStreetView(selectedInfo)"
+          >
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <circle cx="12" cy="5" r="2.5"></circle>
+              <path d="M12 8v8m-4 4l4-4 4 4"></path>
+            </svg>
+            360° Street View
+          </button>
+        </div>
 
         <div class="info-header">
           <h4 class="info-title">{{ selectedInfo.name }}</h4>
@@ -439,17 +606,26 @@ onUnmounted(() => {
           </span>
         </div>
 
-        <button
-          type="button"
-          class="info-action-btn"
-          @click="$emit('view-details', selectedInfo.id)"
-        >
-          View Details & Book
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-            <line x1="5" y1="12" x2="19" y2="12"></line>
-            <polyline points="12 5 19 12 12 19"></polyline>
-          </svg>
-        </button>
+        <div class="info-btn-row">
+          <button
+            type="button"
+            class="info-sv-btn"
+            @click="openStreetView(selectedInfo)"
+          >
+            Street View
+          </button>
+          <button
+            type="button"
+            class="info-action-btn"
+            @click="$emit('view-details', selectedInfo.id)"
+          >
+            Book / Details
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+              <line x1="5" y1="12" x2="19" y2="12"></line>
+              <polyline points="12 5 19 12 12 19"></polyline>
+            </svg>
+          </button>
+        </div>
       </div>
     </transition>
   </div>
@@ -805,5 +981,202 @@ onUnmounted(() => {
 @keyframes marker-pulse {
   0% { transform: translate(-50%, -50%) scale(0.9); opacity: 0.6; }
   100% { transform: translate(-50%, -50%) scale(1.5); opacity: 0; }
+}
+
+/* Top-Left Map Mode Switcher */
+.map-mode-switcher {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  z-index: 1000;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 12px;
+  background-color: rgba(255, 255, 255, 0.92);
+  border: 1px solid var(--color-border);
+  box-shadow: var(--shadow-sm);
+  backdrop-filter: blur(8px);
+}
+
+:global([data-theme='dark']) .map-mode-switcher {
+  background-color: rgba(15, 23, 42, 0.88);
+  border-color: rgba(255, 255, 255, 0.14);
+}
+
+.switcher-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 9px;
+  border: none;
+  background: transparent;
+  color: var(--color-text-muted);
+  font-size: 0.72rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.switcher-pill:hover {
+  color: var(--color-text);
+}
+
+.switcher-pill.is-active {
+  background-color: var(--color-primary, #0F766E);
+  color: #FFFFFF;
+}
+
+/* 360° Street View Overlay */
+.streetview-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 1050;
+  display: flex;
+  flex-direction: column;
+  background-color: #0b1220;
+}
+
+.sv-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  background-color: rgba(15, 23, 42, 0.95);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  color: #F8FAFC;
+}
+
+.sv-title-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.sv-badge {
+  flex-shrink: 0;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background-color: #0F766E;
+  color: #FFFFFF;
+}
+
+.sv-location-name {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sv-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.sv-ext-link {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #5EEAD4;
+  text-decoration: none;
+  padding: 5px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(94, 234, 212, 0.35);
+}
+
+.sv-ext-link:hover {
+  background-color: rgba(94, 234, 212, 0.12);
+}
+
+.sv-close-btn {
+  padding: 5px 12px;
+  border-radius: 8px;
+  border: none;
+  background-color: #FFFFFF;
+  color: #0F172A;
+  font-size: 0.75rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.sv-iframe {
+  flex: 1;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background-color: #0b1220;
+}
+
+/* Garage Preview Image inside Floating Info Card */
+.info-photo-wrap {
+  position: relative;
+  width: 100%;
+  height: 112px;
+  border-radius: 10px;
+  overflow: hidden;
+  margin-bottom: 10px;
+  background-color: #0F172A;
+  cursor: pointer;
+}
+
+.info-photo-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.info-sv-overlay-btn {
+  position: absolute;
+  bottom: 8px;
+  right: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  background-color: rgba(15, 23, 42, 0.84);
+  color: #FFFFFF;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  cursor: pointer;
+  backdrop-filter: blur(4px);
+}
+
+.info-sv-overlay-btn:hover {
+  background-color: #0F766E;
+}
+
+.info-btn-row {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.info-sv-btn {
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--color-border);
+  background-color: var(--color-bg);
+  color: var(--color-text);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.info-sv-btn:hover {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
 }
 </style>

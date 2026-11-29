@@ -42,160 +42,103 @@ class ParkingFacilitySeeder extends Seeder
         ]);
 
         $areas = [
-            'Gulshan-1', 'Gulshan-2', 'Banani', 'Dhanmondi', 'Mirpur DOHS',
-            'Motijheel', 'Uttara', 'Bashundhara', 'Farmgate', 'Mohakhali',
-            'Panthapath', 'Shahbag', 'Kawran Bazar', 'Tejgaon', 'Nikunja',
+            'Gulshan-1', 'Gulshan-2', 'Gulshan South', 'Banani', 'Mohakhali',
+            'Dhanmondi', 'New Market', 'Mirpur DOHS', 'Mirpur 10', 'Mirpur 1', 'Mirpur 2',
+            'Motijheel', 'Paltan', 'Old Dhaka', 'Uttara', 'Nikunja',
+            'Bashundhara', 'Baridhara', 'Badda', 'Farmgate', 'Panthapath',
+            'Shahbag', 'Kawran Bazar', 'Tejgaon', 'Mohammadpur', 'Shyamoli',
+            'Khilgaon', 'Malibagh',
         ];
 
         $locationIds = [];
         foreach ($areas as $area) {
-            $locationIds[$area] = DB::table('locations')->insertGetId([
-                'parent_id'  => $dhakaId,
-                'name'       => $area,
-                'type'       => 'area',
-                'slug'       => Str::slug($area),
-                'created_at' => $now,
-                'updated_at' => $now,
-            ]);
+            $slug = Str::slug($area);
+            $existingId = DB::table('locations')->where('slug', $slug)->value('id');
+            if ($existingId) {
+                $locationIds[$area] = $existingId;
+            } else {
+                $locationIds[$area] = DB::table('locations')->insertGetId([
+                    'parent_id'  => $dhakaId,
+                    'name'       => $area,
+                    'type'       => 'area',
+                    'slug'       => $slug,
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ]);
+            }
         }
 
-        // ── Parking Facilities ─────────────────────────────────────────
+        // ── Parking Facilities (48 Hubs Across Dhaka) ──────────────────
         $facilities = [
-            [
-                'area'        => 'Gulshan-1',
-                'name'        => 'Gulshan Tower Automated Garage',
-                'address'     => 'Plot 12, Road 103, Gulshan-1, Dhaka 1212',
-                'lat'         => 23.7808000,
-                'lng'         => 90.4178000,
-                'description' => 'Multi-level automated parking garage in the heart of Gulshan-1 commercial area.',
-                'types'       => [$vtCar, $vtSuv, $vtBike, $vtEv],
-            ],
-            [
-                'area'        => 'Gulshan-2',
-                'name'        => 'Gulshan Circle Premium Parking',
-                'address'     => 'Gulshan-2 Circle, Gulshan Avenue, Dhaka 1212',
-                'lat'         => 23.7935000,
-                'lng'         => 90.4145000,
-                'description' => 'Premium open-air and covered parking near Gulshan-2 Circle with 24/7 security.',
-                'types'       => [$vtCar, $vtSuv, $vtEv],
-            ],
-            [
-                'area'        => 'Banani',
-                'name'        => 'Banani Central Smart Park',
-                'address'     => 'Road 11, Block E, Banani, Dhaka 1213',
-                'lat'         => 23.7937000,
-                'lng'         => 90.4066000,
-                'description' => 'Smart parking facility with app-based slot reservation in Banani commercial zone.',
-                'types'       => [$vtCar, $vtBike, $vtEv],
-            ],
-            [
-                'area'        => 'Dhanmondi',
-                'name'        => 'Dhanmondi Square Parking Complex',
-                'address'     => 'Road 27, Dhanmondi, Dhaka 1205',
-                'lat'         => 23.7466000,
-                'lng'         => 90.3738000,
-                'description' => 'Multi-storey parking complex adjacent to Dhanmondi Lake with retail shops on ground floor.',
-                'types'       => [$vtCar, $vtSuv, $vtBike],
-            ],
-            [
-                'area'        => 'Mirpur DOHS',
-                'name'        => 'DOHS Mirpur Secure Parking',
-                'address'     => 'Avenue 3, Mirpur DOHS, Dhaka 1216',
-                'lat'         => 23.8086000,
-                'lng'         => 90.3675000,
-                'description' => 'Secured gated parking inside Mirpur DOHS with CCTV surveillance.',
-                'types'       => [$vtCar, $vtSuv],
-            ],
-            [
-                'area'        => 'Motijheel',
-                'name'        => 'Motijheel Business District Parking',
-                'address'     => 'DIT Extension Road, Motijheel, Dhaka 1000',
-                'lat'         => 23.7272000,
-                'lng'         => 90.4195000,
-                'description' => 'Underground parking serving Motijheel commercial and banking district.',
-                'types'       => [$vtCar, $vtSuv, $vtBike, $vtEv],
-            ],
-            [
-                'area'        => 'Uttara',
-                'name'        => 'Uttara Sector 7 Park & Ride',
-                'address'     => 'Sector 7, Uttara, Dhaka 1230',
-                'lat'         => 23.8750000,
-                'lng'         => 90.3918000,
-                'description' => 'Park & ride facility near Uttara metro station with affordable rates.',
-                'types'       => [$vtCar, $vtBike, $vtEv],
-            ],
-            [
-                'area'        => 'Bashundhara',
-                'name'        => 'Bashundhara City Parking Tower',
-                'address'     => 'Block A, Bashundhara R/A, Dhaka 1229',
-                'lat'         => 23.8139000,
-                'lng'         => 90.4256000,
-                'description' => 'Dedicated parking tower adjacent to Bashundhara City shopping mall.',
-                'types'       => [$vtCar, $vtSuv, $vtBike],
-            ],
-            [
-                'area'        => 'Farmgate',
-                'name'        => 'Farmgate Flyover Parking Hub',
-                'address'     => 'Kazi Nazrul Islam Avenue, Farmgate, Dhaka 1215',
-                'lat'         => 23.7568000,
-                'lng'         => 90.3904000,
-                'description' => 'Covered parking hub under the Farmgate flyover, ideal for commuters.',
-                'types'       => [$vtCar, $vtBike],
-            ],
-            [
-                'area'        => 'Mohakhali',
-                'name'        => 'Mohakhali DOHS Gate Parking',
-                'address'     => 'Mohakhali DOHS Gate, Dhaka 1206',
-                'lat'         => 23.7778000,
-                'lng'         => 90.4039000,
-                'description' => 'Open-air parking lot at the entrance of Mohakhali DOHS with attendant service.',
-                'types'       => [$vtCar, $vtSuv, $vtBike, $vtEv],
-            ],
-            [
-                'area'        => 'Panthapath',
-                'name'        => 'Panthapath Signal Parking Plaza',
-                'address'     => 'Green Road Intersection, Panthapath, Dhaka 1205',
-                'lat'         => 23.7515000,
-                'lng'         => 90.3867000,
-                'description' => 'Multi-level parking plaza near Panthapath signal, close to shopping and dining.',
-                'types'       => [$vtCar, $vtSuv, $vtBike],
-            ],
-            [
-                'area'        => 'Shahbag',
-                'name'        => 'Shahbag National Museum Parking',
-                'address'     => 'Shahbag Square, Dhaka 1000',
-                'lat'         => 23.7378000,
-                'lng'         => 90.3953000,
-                'description' => 'Surface parking lot serving Shahbag area, near the National Museum and university.',
-                'types'       => [$vtCar, $vtBike],
-            ],
-            [
-                'area'        => 'Kawran Bazar',
-                'name'        => 'Kawran Bazar Trade Center Parking',
-                'address'     => 'Kawran Bazar, Dhaka 1215',
-                'lat'         => 23.7507000,
-                'lng'         => 90.3933000,
-                'description' => 'Basement parking under the trade center, popular with office workers.',
-                'types'       => [$vtCar, $vtSuv, $vtBike, $vtEv],
-            ],
-            [
-                'area'        => 'Tejgaon',
-                'name'        => 'Tejgaon Industrial Zone Parking',
-                'address'     => 'Tejgaon I/A, Dhaka 1208',
-                'lat'         => 23.7645000,
-                'lng'         => 90.3932000,
-                'description' => 'Large open-lot parking for heavy and light vehicles in the Tejgaon industrial area.',
-                'types'       => [$vtCar, $vtSuv, $vtBike],
-            ],
-            [
-                'area'        => 'Nikunja',
-                'name'        => 'Nikunja Airport Road Parking',
-                'address'     => 'Nikunja-2, Airport Road, Dhaka 1229',
-                'lat'         => 23.8292000,
-                'lng'         => 90.4188000,
-                'description' => 'Long-term and short-term parking near the airport road, with shuttle service.',
-                'types'       => [$vtCar, $vtSuv, $vtEv],
-            ],
+            // Gulshan (6)
+            ['area' => 'Gulshan-2', 'name' => 'Gulshan-2 Smart On-Street Zone (DNCC)', 'address' => 'Road 58, 62 & Gulshan 2 Circular Rd, Dhaka 1212', 'lat' => 23.7935000, 'lng' => 90.4145000, 'description' => 'DNCC smart on-street parking zone around Gulshan-2 Circle.', 'types' => [$vtCar, $vtSuv, $vtBike]],
+            ['area' => 'Gulshan-1', 'name' => 'Gulshan-1 DIT Commercial Hub (Navana Tower)', 'address' => 'DIT Road, Gulshan-1 Circle, Dhaka 1212', 'lat' => 23.7808000, 'lng' => 90.4178000, 'description' => 'Multi-level commercial parking garage in Gulshan-1.', 'types' => [$vtCar, $vtSuv, $vtBike, $vtEv]],
+            ['area' => 'Gulshan South', 'name' => 'Police Plaza Concord Basement Parking', 'address' => 'Plot 2, Road 144, Gulshan-1 South (Hatirjheel), Dhaka 1212', 'lat' => 23.7736000, 'lng' => 90.4163000, 'description' => 'Basement parking complex at Police Plaza Concord.', 'types' => [$vtCar, $vtSuv, $vtBike]],
+            ['area' => 'Gulshan-2', 'name' => 'Pink City Shopping Complex Garage', 'address' => 'Plot 15, Road 103, Gulshan-2, Dhaka 1212', 'lat' => 23.7924000, 'lng' => 90.4148000, 'description' => 'Covered shopping complex parking in Gulshan-2.', 'types' => [$vtCar, $vtSuv]],
+            ['area' => 'Gulshan-1', 'name' => 'Gulshan-1 DNCC South Market Parking', 'address' => 'Gulshan Avenue, Gulshan-1, Dhaka 1212', 'lat' => 23.7812000, 'lng' => 90.4165000, 'description' => 'Public market parking lot in Gulshan-1.', 'types' => [$vtCar, $vtBike]],
+            ['area' => 'Gulshan-2', 'name' => 'Jabbar Tower & Road 42 Parking Bay', 'address' => 'House 42, Gulshan Avenue, Gulshan-2, Dhaka 1212', 'lat' => 23.7949000, 'lng' => 90.4139000, 'description' => 'Commercial tower parking bay in Gulshan-2.', 'types' => [$vtCar, $vtSuv]],
+
+            // Banani & Mohakhali (5)
+            ['area' => 'Banani', 'name' => 'Banani Kemal Ataturk Bay (Iqbal Centre)', 'address' => '42 Kemal Ataturk Avenue, Banani, Dhaka 1213', 'lat' => 23.7937000, 'lng' => 90.4066000, 'description' => 'Commercial parking facility on Kemal Ataturk Avenue.', 'types' => [$vtCar, $vtSuv, $vtBike]],
+            ['area' => 'Banani', 'name' => 'Banani Road 11 Commercial Zone (DNCC)', 'address' => 'Road 11, Block F & G, Banani, Dhaka 1213', 'lat' => 23.7916000, 'lng' => 90.4069000, 'description' => 'DNCC designated parking along Banani Road 11.', 'types' => [$vtCar, $vtBike]],
+            ['area' => 'Banani', 'name' => 'Banani Super Market Basement Garage', 'address' => 'Block B, Kemal Ataturk Ave, Banani, Dhaka 1213', 'lat' => 23.7946000, 'lng' => 90.4048000, 'description' => 'Basement parking garage under Banani Super Market.', 'types' => [$vtCar, $vtSuv]],
+            ['area' => 'Mohakhali', 'name' => 'SKS Tower Basement Parking (Mohakhali)', 'address' => '7 VIP Road, Mohakhali, Dhaka 1206', 'lat' => 23.7797000, 'lng' => 90.4017000, 'description' => 'Multi-level basement parking at SKS Tower.', 'types' => [$vtCar, $vtSuv, $vtBike]],
+            ['area' => 'Mohakhali', 'name' => 'Mohakhali DOHS Gate Visitor Parking', 'address' => 'Mohakhali DOHS Entrance Rd, Dhaka 1206', 'lat' => 23.7778000, 'lng' => 90.4039000, 'description' => 'Visitor parking lot at Mohakhali DOHS gate.', 'types' => [$vtCar, $vtBike]],
+
+            // Dhanmondi & New Market (6)
+            ['area' => 'Dhanmondi', 'name' => 'Rapa Plaza & Dhanmondi 27 Square Parking', 'address' => 'Road 27 (old) / 16 (new), Mirpur Rd, Dhanmondi, Dhaka 1209', 'lat' => 23.7544000, 'lng' => 90.3765000, 'description' => 'Mall basement parking at Rapa Plaza, Dhanmondi 27.', 'types' => [$vtCar, $vtSuv, $vtBike]],
+            ['area' => 'Dhanmondi', 'name' => 'Shimanto Square (Rifles Square) Multi-Level Parking', 'address' => 'Road 2, Dhanmondi (Peelkhana Gate), Dhaka 1205', 'lat' => 23.7385000, 'lng' => 90.3752000, 'description' => 'Multi-storey shopping mall parking at Shimanto Square.', 'types' => [$vtCar, $vtSuv, $vtBike]],
+            ['area' => 'Dhanmondi', 'name' => 'Dhanmondi Lake / Rabindra Sarobar Public Parking', 'address' => 'Road 8A, Dhanmondi R/A, Dhaka 1209', 'lat' => 23.7466000, 'lng' => 90.3738000, 'description' => 'Public parking zone near Dhanmondi Lake.', 'types' => [$vtCar, $vtBike]],
+            ['area' => 'Dhanmondi', 'name' => 'Anam Rangs Plaza & Satmasjid Rd Parking', 'address' => 'Plot 61/A, Satmasjid Road, Road 6A, Dhanmondi 1209', 'lat' => 23.7418000, 'lng' => 90.3749000, 'description' => 'Commercial plaza parking on Satmasjid Road.', 'types' => [$vtCar, $vtSuv]],
+            ['area' => 'Dhanmondi', 'name' => 'Metro Shopping Mall Basement Parking', 'address' => 'Mirpur Road, Road 12A, Dhanmondi, Dhaka 1209', 'lat' => 23.7523000, 'lng' => 90.3773000, 'description' => 'Basement parking for Metro Shopping Mall visitors.', 'types' => [$vtCar, $vtBike]],
+            ['area' => 'New Market', 'name' => 'New Market & Gausia Municipal Parking Lot', 'address' => 'Mirpur Rd, Near Gate 1, New Market, Dhaka 1205', 'lat' => 23.7332000, 'lng' => 90.3837000, 'description' => 'DSCC municipal parking lot serving New Market shoppers.', 'types' => [$vtCar, $vtBike]],
+
+            // Tejgaon, Panthapath & Farmgate (5)
+            ['area' => 'Panthapath', 'name' => 'Bashundhara City Shopping Mall Parking Complex', 'address' => '13/Ka/1 Panthapath, Tejgaon, Dhaka 1215', 'lat' => 23.7513000, 'lng' => 90.3906000, 'description' => 'Large multi-level basement parking at Bashundhara City.', 'types' => [$vtCar, $vtSuv, $vtBike]],
+            ['area' => 'Kawran Bazar', 'name' => 'Kawran Bazar TCB Bhaban & Trade Center Parking', 'address' => '1 Kawran Bazar C/A, Tejgaon, Dhaka 1215', 'lat' => 23.7507000, 'lng' => 90.3933000, 'description' => 'Commercial parking serving Kawran Bazar office district.', 'types' => [$vtCar, $vtSuv, $vtBike]],
+            ['area' => 'Panthapath', 'name' => 'Square Hospital & Panthapath Visitor Parking', 'address' => '18/F Bir Uttam Qazi Nuruzzaman Sarak, West Panthapath, Dhaka 1205', 'lat' => 23.7529000, 'lng' => 90.3816000, 'description' => 'Visitor parking lot near Square Hospital.', 'types' => [$vtCar, $vtSuv]],
+            ['area' => 'Farmgate', 'name' => 'Farmgate Khamarbari & Flyover Parking Hub', 'address' => 'Kazi Nazrul Islam Ave, Farmgate, Dhaka 1215', 'lat' => 23.7568000, 'lng' => 90.3904000, 'description' => 'Covered commuter parking hub under Farmgate flyover.', 'types' => [$vtCar, $vtBike]],
+            ['area' => 'Tejgaon', 'name' => 'Shanta Western Tower Parking (Tejgaon Link Rd)', 'address' => '186 Bir Uttam Mir Shawkat Sarak, Tejgaon I/A, Dhaka 1208', 'lat' => 23.7671000, 'lng' => 90.4057000, 'description' => 'Corporate tower basement parking on Tejgaon Link Road.', 'types' => [$vtCar, $vtSuv]],
+
+            // Motijheel, Paltan & Old Dhaka (5)
+            ['area' => 'Motijheel', 'name' => 'City Centre Multi-Level Automated Garage (DSCC)', 'address' => '90/1 Motijheel C/A (Dilkusha), Dhaka 1000', 'lat' => 23.7294000, 'lng' => 90.4175000, 'description' => 'Multi-level commercial garage at City Centre Motijheel.', 'types' => [$vtCar, $vtSuv, $vtBike]],
+            ['area' => 'Motijheel', 'name' => 'Dilkusha & Shapla Chattar DSCC Parking Zone', 'address' => 'Dilkusha Commercial Area, Motijheel, Dhaka 1000', 'lat' => 23.7272000, 'lng' => 90.4195000, 'description' => 'DSCC designated parking in Dilkusha banking hub.', 'types' => [$vtCar, $vtBike]],
+            ['area' => 'Paltan', 'name' => 'Baitul Mukarram & Purana Paltan Parking Plaza', 'address' => 'Topkhana Rd, Purana Paltan, Dhaka 1000', 'lat' => 23.7298000, 'lng' => 90.4117000, 'description' => 'Public parking lot near Baitul Mukarram and Paltan.', 'types' => [$vtCar, $vtBike]],
+            ['area' => 'Paltan', 'name' => 'Kakrail & Ramna Civic Parking Bay', 'address' => 'VIP Road, Kakrail Intersection, Dhaka 1000', 'lat' => 23.7388000, 'lng' => 90.4024000, 'description' => 'Civic parking bay near Kakrail and Ramna Park.', 'types' => [$vtCar, $vtBike]],
+            ['area' => 'Old Dhaka', 'name' => 'Sadarghat & Bahadur Shah Park Public Parking', 'address' => 'Chittaranjan Ave, Sadarghat, Old Dhaka 1100', 'lat' => 23.7082000, 'lng' => 90.4119000, 'description' => 'Public parking lot serving Sadarghat and Old Dhaka.', 'types' => [$vtCar, $vtBike]],
+
+            // Uttara & Airport (6)
+            ['area' => 'Uttara', 'name' => 'Rajlaxmi Complex Parking Zone (Uttara Sec 3)', 'address' => 'Dhaka-Mymensingh Hwy, Sector 3, Uttara, Dhaka 1230', 'lat' => 23.8640000, 'lng' => 90.3989000, 'description' => 'Commercial parking at Rajlaxmi Complex, Uttara.', 'types' => [$vtCar, $vtSuv, $vtBike]],
+            ['area' => 'Uttara', 'name' => 'Mascot Plaza Basement Parking (Uttara Sec 7)', 'address' => '107/A Sonargaon Janapath, Sector 7, Uttara, Dhaka 1230', 'lat' => 23.8750000, 'lng' => 90.3980000, 'description' => 'Basement parking under Mascot Plaza.', 'types' => [$vtCar, $vtSuv]],
+            ['area' => 'Uttara', 'name' => 'North Tower Commercial Garage (Uttara Sec 7)', 'address' => 'Plot 107, Sonargaon Janapath, Sector 7, Uttara, Dhaka 1230', 'lat' => 23.8736000, 'lng' => 90.4001000, 'description' => 'Shopping mall garage at North Tower.', 'types' => [$vtCar, $vtBike]],
+            ['area' => 'Uttara', 'name' => 'Zamzam Tower Parking Bay (Uttara Sec 13)', 'address' => 'Sonargaon Janapath, Sector 13, Uttara, Dhaka 1230', 'lat' => 23.8713000, 'lng' => 90.3894000, 'description' => 'Mall parking bay at Zamzam Tower, Sector 13.', 'types' => [$vtCar, $vtBike]],
+            ['area' => 'Nikunja', 'name' => 'Nikunja-2 Airport Road Park & Ride', 'address' => 'Road 14, Nikunja-2, Airport Rd, Dhaka 1229', 'lat' => 23.8292000, 'lng' => 90.4188000, 'description' => 'Park & ride near Airport Road and Nikunja-2.', 'types' => [$vtCar, $vtSuv]],
+            ['area' => 'Uttara', 'name' => 'Uttara North (Diabari) Metro Station Park & Ride', 'address' => 'Metro Rail Depot Rd, Diabari, Uttara, Dhaka 1230', 'lat' => 23.8768000, 'lng' => 90.3547000, 'description' => 'Metro commuter Park & Ride facility at Diabari.', 'types' => [$vtCar, $vtBike]],
+
+            // Mirpur (5)
+            ['area' => 'Mirpur DOHS', 'name' => 'Mirpur DOHS Avenue 3 Secure Parking', 'address' => 'Avenue 3, Road 12, Mirpur DOHS, Dhaka 1216', 'lat' => 23.8086000, 'lng' => 90.3675000, 'description' => 'Gated secure parking inside Mirpur DOHS.', 'types' => [$vtCar, $vtSuv]],
+            ['area' => 'Mirpur 10', 'name' => 'Mirpur 10 Circle & Shah Ali Plaza Parking', 'address' => 'Begum Rokeya Sarani, Mirpur 10, Dhaka 1216', 'lat' => 23.8069000, 'lng' => 90.3687000, 'description' => 'Commercial parking at Mirpur 10 roundabout.', 'types' => [$vtCar, $vtBike]],
+            ['area' => 'Mirpur 1', 'name' => 'Sony Square (Mirpur 1) Basement Parking', 'address' => 'Plot 1, Zoo Road, Mirpur-1, Dhaka 1216', 'lat' => 23.7995000, 'lng' => 90.3532000, 'description' => 'Basement parking at Sony Square Cineplex.', 'types' => [$vtCar, $vtBike]],
+            ['area' => 'Mirpur 2', 'name' => 'Mirpur 2 Sher-e-Bangla Stadium Public Lot', 'address' => 'Stadium Rd, Section 2, Mirpur, Dhaka 1216', 'lat' => 23.8020000, 'lng' => 90.3615000, 'description' => 'Public parking lot adjacent to Sher-e-Bangla Stadium.', 'types' => [$vtCar, $vtBike]],
+            ['area' => 'Mirpur DOHS', 'name' => 'Mirpur 11 & Pallabi Metro Corridor Parking', 'address' => 'Mirpur 11 Bus Stand, Begum Rokeya Sarani, Dhaka 1216', 'lat' => 23.8235000, 'lng' => 90.3647000, 'description' => 'Park & Ride lot near Pallabi Metro station.', 'types' => [$vtCar, $vtBike]],
+
+            // Badda, Kuril & Baridhara (4)
+            ['area' => 'Bashundhara', 'name' => 'Jamuna Future Park Multi-Level Basement Bay', 'address' => 'KA-244, Kuril, Pragati Sarani, Dhaka 1229', 'lat' => 23.8139000, 'lng' => 90.4256000, 'description' => 'Massive multi-level basement parking at Jamuna Future Park.', 'types' => [$vtCar, $vtSuv, $vtBike]],
+            ['area' => 'Bashundhara', 'name' => 'Evercare Hospital & Bashundhara R/A Block D Parking', 'address' => 'Plot 81, Block E, Bashundhara R/A, Dhaka 1229', 'lat' => 23.8101000, 'lng' => 90.4314000, 'description' => 'Visitor parking lot for Evercare Hospital.', 'types' => [$vtCar, $vtSuv]],
+            ['area' => 'Baridhara', 'name' => 'Baridhara UN Road & Diplomatic Zone Parking', 'address' => 'UN Road, Block J, Baridhara, Dhaka 1212', 'lat' => 23.8026000, 'lng' => 90.4220000, 'description' => 'Public parking bay near Baridhara Diplomatic Zone.', 'types' => [$vtCar, $vtSuv]],
+            ['area' => 'Badda', 'name' => 'Merul Badda Pragati Sarani Commercial Lot', 'address' => 'Kha-224 Pragati Sarani, Merul Badda, Dhaka 1212', 'lat' => 23.7729000, 'lng' => 90.4257000, 'description' => 'Commercial parking lot on Pragati Sarani, Merul Badda.', 'types' => [$vtCar, $vtBike]],
+
+            // Shahbagh & Ramna (2)
+            ['area' => 'Shahbag', 'name' => 'Shahbagh National Museum & BSMMU Visitor Parking', 'address' => 'Shahbagh Square, Ramna, Dhaka 1000', 'lat' => 23.7378000, 'lng' => 90.3953000, 'description' => 'Public parking serving National Museum and BSMMU.', 'types' => [$vtCar, $vtBike]],
+            ['area' => 'Shahbag', 'name' => 'Dhaka University TSC & Suhrawardy Gate Parking', 'address' => 'TSC Circle, University of Dhaka, Dhaka 1000', 'lat' => 23.7322000, 'lng' => 90.3959000, 'description' => 'Public parking zone near TSC and Suhrawardy Udyan.', 'types' => [$vtCar, $vtBike]],
+
+            // Mohammadpur & Shyamoli (2)
+            ['area' => 'Mohammadpur', 'name' => 'Tokyo Square & Japan Garden City Parking', 'address' => 'Ring Road, Mohammadpur, Dhaka 1207', 'lat' => 23.7658000, 'lng' => 90.3584000, 'description' => 'Mall basement parking at Tokyo Square, Mohammadpur.', 'types' => [$vtCar, $vtBike]],
+            ['area' => 'Shyamoli', 'name' => 'Shyamoli Square Shopping Mall Basement Parking', 'address' => 'Mirpur Road, Shyamoli, Dhaka 1207', 'lat' => 23.7745000, 'lng' => 90.3654000, 'description' => 'Basement parking at Shyamoli Square Shopping Mall.', 'types' => [$vtCar, $vtBike]],
+
+            // Khilgaon & Malibagh (2)
+            ['area' => 'Khilgaon', 'name' => 'Khilgaon Taltola City Corporation Market Parking', 'address' => 'Taltola Market Rd, Khilgaon, Dhaka 1219', 'lat' => 23.7516000, 'lng' => 90.4223000, 'description' => 'Public market parking lot at Khilgaon Taltola.', 'types' => [$vtCar, $vtBike]],
+            ['area' => 'Malibagh', 'name' => 'Fortune Shopping Mall Parking (Mouchak / Malibagh)', 'address' => '72 Outer Circular Rd, Malibagh, Dhaka 1217', 'lat' => 23.7463000, 'lng' => 90.4126000, 'description' => 'Mall basement parking in Malibagh / Mouchak.', 'types' => [$vtCar, $vtBike]],
         ];
 
         // Rate templates per vehicle type

@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
 import api from '../services/api'
+import { dhakaFacilities } from '../data/dhakaFacilities'
 
 export const useParkingStore = defineStore('parking', {
   state: () => ({
@@ -41,9 +42,13 @@ export const useParkingStore = defineStore('parking', {
       this.error = null
       try {
         const response = await api.get('/api/v1/facilities')
-        this.facilities = response.data?.data || response.data || []
+        const data = response.data?.data || response.data || []
+        this.facilities = Array.isArray(data) && data.length > 0 ? data : [...dhakaFacilities]
       } catch (err) {
         this.error = err.response?.data?.message || err.message
+        if (this.facilities.length === 0) {
+          this.facilities = [...dhakaFacilities]
+        }
       } finally {
         this.isLoading = false
       }
@@ -65,12 +70,35 @@ export const useParkingStore = defineStore('parking', {
         const response = await api.get('/api/v1/facilities', {
           params: queryParams,
         })
-        this.searchResults = response.data?.data || response.data || []
+        const data = response.data?.data || response.data || []
+        if (Array.isArray(data) && data.length > 0) {
+          this.searchResults = data
+        } else {
+          this.searchResults = this.filterLocalFacilities(params)
+        }
       } catch (err) {
         this.error = err.response?.data?.message || err.message
+        this.searchResults = this.filterLocalFacilities(params)
       } finally {
         this.searchLoading = false
       }
+    },
+
+    filterLocalFacilities(params) {
+      let list = [...dhakaFacilities]
+      if (params?.thana) {
+        list = list.filter((f) => f.thana === params.thana)
+      }
+      if (params?.location) {
+        const q = params.location.toLowerCase()
+        list = list.filter(
+          (f) =>
+            f.name.toLowerCase().includes(q) ||
+            f.address_text.toLowerCase().includes(q) ||
+            (f.thana && f.thana.toLowerCase().includes(q))
+        )
+      }
+      return list
     },
 
     async searchByAI(query) {
