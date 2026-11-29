@@ -34,6 +34,30 @@ const routes = [
   meta: { title: 'Parking Details — Parkly' },
   },
   {
+    path: '/booking/:facilityId',
+    name: 'booking-details',
+    component: () => import('../views/booking/BookingDetailsView.vue'),
+    meta: { title: 'Reserve Parking — Parkly', requiresAuth: true },
+  },
+  {
+    path: '/booking/:bookingId/review',
+    name: 'booking-review',
+    component: () => import('../views/booking/BookingReviewView.vue'),
+    meta: { title: 'Review Booking — Parkly', requiresAuth: true },
+  },
+  {
+    path: '/booking/:bookingId/payment',
+    name: 'booking-payment',
+    component: () => import('../views/booking/BookingPaymentView.vue'),
+    meta: { title: 'Payment — Parkly', requiresAuth: true },
+  },
+  {
+    path: '/booking/:bookingId/confirmation',
+    name: 'booking-confirmation',
+    component: () => import('../views/booking/BookingSuccessView.vue'),
+    meta: { title: 'Booking Confirmed — Parkly', requiresAuth: true },
+  },
+  {
     path: '/profile',
     name: 'profile',
     component: ProfileView,

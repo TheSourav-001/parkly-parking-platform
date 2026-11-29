@@ -1,5 +1,7 @@
 <?php
 
+use App\Http\Controllers\Api\BookingController;
+use App\Http\Controllers\Api\PaymentController;
 use App\Http\Controllers\Api\LocationController;
 use App\Http\Controllers\Api\LocationHierarchyController;
 use App\Http\Controllers\Api\ParkingFacilityController;
@@ -52,6 +54,22 @@ Route::get('/facilities/search', [ParkingFacilityController::class, 'index']);
 Route::prefix('v1')->group(function () {
     Route::get('/facilities', [ParkingFacilityController::class, 'index']);
     Route::get('/facilities/{id}', [ParkingFacilityController::class, 'show']);
+
+    // Booking Calculation (Public/Guest accessible for live quote)
+    Route::post('/bookings/calculate', [BookingController::class, 'calculate']);
+
+    // Bookings & Payments (Supports guest driver checkouts and authenticated drivers)
+    Route::post('/bookings', [BookingController::class, 'store']);
+    Route::get('/bookings/{id}', [BookingController::class, 'show']);
+    Route::get('/bookings/{id}/pass', [PaymentController::class, 'digitalPass']);
+
+    Route::post('/payments/initiate', [PaymentController::class, 'initiate']);
+    Route::post('/payments/verify', [PaymentController::class, 'verify']);
+
+    // Authenticated Driver Account operations
+    Route::middleware('auth:sanctum')->group(function () {
+        // Reserved for member-only features
+    });
 
     // Support, Operator Enquiries & Newsletter (throttled & validated)
     Route::middleware('throttle:10,1')->group(function () {

@@ -7,8 +7,13 @@ import api from '../services/api'
 const bookingNotice = ref('')
 
 function continueToBooking() {
-  bookingNotice.value =
-    'The booking and payment module is being developed. You will be able to continue your reservation here soon.'
+  if (!facility.value?.id) return
+  router.push({
+    path: `/booking/${facility.value.id}`,
+    query: {
+      facility: JSON.stringify(facility.value),
+    },
+  })
 }
 const route = useRoute()
 const router = useRouter()

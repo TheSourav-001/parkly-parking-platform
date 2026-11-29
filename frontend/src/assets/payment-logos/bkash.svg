@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 50" width="140" height="50">
+  <rect width="140" height="50" rx="8" fill="#E2136E"/>
+  <!-- Origami Bird -->
+  <g transform="translate(12, 10) scale(0.68)">
+    <polygon points="12,2 2,24 16,36 12,2" fill="#FFFFFF"/>
+    <polygon points="12,2 32,8 24,20 12,2" fill="#F8BBD0"/>
+    <polygon points="16,36 24,20 38,24 16,36" fill="#FFFFFF"/>
+    <polygon points="32,8 44,14 36,22 32,8" fill="#F48FB1"/>
+    <polygon points="24,20 36,22 38,24 24,20" fill="#E91E63"/>
+  </g>
+  <!-- bKash Typography -->
+  <text x="48" y="32" fill="#FFFFFF" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-weight="800" font-size="20" letter-spacing="-0.5">bKash</text>
+</svg>

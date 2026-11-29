@@ -16,6 +16,7 @@ const router = useRouter()
 
 const isAuthRoute = computed(() => Boolean(route.meta && route.meta.isAuth))
 const isProfileRoute = computed(() => route.name === 'profile')
+const isBookingRoute = computed(() => String(route.name || '').startsWith('booking-'))
 
 function scrollOrNavigate(targetId) {
   const el = document.getElementById(targetId)
@@ -52,7 +53,7 @@ function handleNavigate(targetId) {
       </RouteErrorBoundary>
     </main>
 
-    <SiteFooter v-if="!isAuthRoute && !isProfileRoute" />
+    <SiteFooter v-if="!isAuthRoute && !isProfileRoute && !isBookingRoute" />
   </div>
 </template>
 
