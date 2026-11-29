@@ -5,6 +5,7 @@
  * Mobile: toggleable map/list via FAB
  */
 import { ref, computed, watch, onMounted, nextTick } from 'vue'
+import { useRouter } from 'vue-router'
 import SearchWidget from '../components/home/SearchWidget.vue'
 import ParklyMap from '../components/parking/ParklyMap.vue'
 import { useParkingStore } from '../stores/parking'
@@ -50,6 +51,10 @@ function handleAISearch(query) {
 
 function handleSelectFacility(id) {
   parkingStore.selectFacility(id)
+}
+
+function openFacilityDetails(id) {
+  router.push(`/parking/${id}`)
 }
 
 function handleClearSearch() {
@@ -139,6 +144,7 @@ watch(
           :user-location="userLocation"
           aria-label="Parking facilities map"
           @select-facility="handleSelectFacility"
+          @view-details="openFacilityDetails"
           @map-ready="onMapReady"
           @map-error="onMapError"
         />
@@ -211,6 +217,15 @@ watch(
                   {{ getVehicleName(vr) }}
                 </span>
               </div>
+              <div class="result-card-actions">
+  <button
+    type="button"
+    class="view-details-btn"
+    @click.stop="openFacilityDetails(facility.id)"
+  >
+    View Details & Book
+  </button>
+</div>
             </div>
           </div>
         </div>
@@ -686,5 +701,27 @@ watch(
     padding: 8px 20px;
     font-size: 0.8125rem;
   }
+}
+
+  .result-card-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 14px;
+}
+
+.view-details-btn {
+  padding: 9px 18px;
+  border: none;
+  border-radius: 9px;
+  background: var(--color-primary);
+  color: #fff;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: opacity 0.2s ease;
+}
+
+.view-details-btn:hover {
+  opacity: 0.85;
 }
 </style>

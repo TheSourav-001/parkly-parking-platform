@@ -28,6 +28,12 @@ const routes = [
     meta: { title: 'Find Parking — Parkly', isAuth: false },
   },
   {
+  path: '/parking/:id',
+  name: 'parking-details',
+  component: () => import('../views/ParkingDetailsView.vue'),
+  meta: { title: 'Parking Details — Parkly' },
+  },
+  {
     path: '/profile',
     name: 'profile',
     component: ProfileView,

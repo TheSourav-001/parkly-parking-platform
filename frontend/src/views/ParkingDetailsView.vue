@@ -1,0 +1,1001 @@
+
+<script setup>
+import { ref, computed, onMounted, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import api from '../services/api'
+
+const bookingNotice = ref('')
+
+function continueToBooking() {
+  bookingNotice.value =
+    'The booking and payment module is being developed. You will be able to continue your reservation here soon.'
+}
+const route = useRoute()
+const router = useRouter()
+
+const facility = ref(null)
+const loading = ref(true)
+const error = ref('')
+
+const vehicleRates = computed(() => {
+  return facility.value?.vehicle_rates || facility.value?.vehicleRates || []
+})
+
+const availabilities = computed(() => {
+  return facility.value?.availabilities || []
+})
+
+function vehicleName(item) {
+  return (
+    item?.vehicle_type?.name ||
+    item?.vehicleType?.name ||
+    item?.vehicle_type?.type_name ||
+    'Vehicle'
+  )
+}
+
+function formatRate(rate) {
+  const amount = Number(rate.rate_amount ?? 0)
+  const unit = rate.rate_unit || 'hour'
+
+  return `৳${amount.toLocaleString('en-BD')} / ${unit}`
+}
+
+function formatAddress() {
+  const location = facility.value?.location
+
+  if (facility.value?.address_text) {
+    return facility.value.address_text
+  }
+
+  if (!location) return 'Location information unavailable'
+
+  return [
+    location.area,
+    location.thana,
+    location.district,
+    location.division,
+  ].filter(Boolean).join(', ') || location.name || 'Location information unavailable'
+}
+
+async function loadFacility() {
+  loading.value = true
+  error.value = ''
+  facility.value = null
+
+  try {
+    // First, use the facility data passed from the map.
+    const passedFacility = route.query.facility
+
+    if (passedFacility) {
+      facility.value = JSON.parse(passedFacility)
+      return
+    }
+
+    // Otherwise, try retrieving it from Laravel.
+    const response = await api.get(
+      `/api/v1/facilities/${route.params.id}`
+    )
+
+    facility.value = response.data?.data || response.data
+  } catch (err) {
+    console.error('Failed to load parking facility:', err)
+
+    error.value = 'Unable to load parking details. Please try again.'
+  } finally {
+    loading.value = false
+  }
+}
+
+function goBack() {
+  if (window.history.length > 1) {
+    router.back()
+  } else {
+    router.push('/find-parking')
+  }
+}
+
+function getAvailability(vehicleTypeId) {
+  const item = availabilities.value.find(
+    availability => String(
+      availability.vehicle_type_id ??
+      availability.vehicleType?.id
+    ) === String(vehicleTypeId)
+  )
+
+  return item || null
+}
+
+onMounted(loadFacility)
+
+watch(() => route.params.id, loadFacility)
+</script>
+
+
+<template>
+  <main class="details-page">
+    <div class="details-container">
+
+      <button class="back-button" @click="goBack">
+        <span>←</span> Back to search results
+      </button>
+
+      <!-- Loading -->
+      <div v-if="loading" class="state-card">
+        <div class="loader"></div>
+        <h2>Finding your parking details</h2>
+        <p>Please wait while we load the facility information.</p>
+      </div>
+
+      <!-- Error -->
+      <div v-else-if="error" class="state-card">
+        <div class="error-icon">!</div>
+        <h2>Parking details unavailable</h2>
+        <p>{{ error }}</p>
+        <button class="primary-button" @click="loadFacility">
+          Try Again
+        </button>
+      </div>
+
+      <template v-else-if="facility">
+
+        <!-- Page heading -->
+        <section class="page-heading">
+          <div>
+            <span class="eyebrow">PARKLY PARKING DIRECTORY</span>
+            <h1>Parking Details</h1>
+            <p>Everything you need to know before choosing your parking space.</p>
+          </div>
+
+          <div class="heading-tag">
+            <span class="live-dot"></span>
+            Facility Information
+          </div>
+        </section>
+
+        <!-- Facility overview -->
+        <section class="facility-hero">
+
+          <div class="hero-content">
+            <span class="facility-category">PARKING FACILITY</span>
+
+            <h2>{{ facility.name || 'Parking Facility' }}</h2>
+
+            <p class="hero-address">
+              <span class="location-icon">⌖</span>
+              {{ formatAddress() }}
+            </p>
+
+            <div class="hero-tags">
+              <span class="hero-tag">
+                <span class="live-dot"></span>
+                {{ facility.status || 'Registered' }}
+              </span>
+              <span class="hero-tag">Facility #{{ facility.id }}</span>
+            </div>
+          </div>
+
+          <div class="hero-decoration">
+            <div class="parking-symbol">P</div>
+            <span>PARKLY</span>
+          </div>
+
+        </section>
+
+        <!-- About -->
+        <section class="about-section">
+          <div class="section-title">
+            <span class="section-number">01</span>
+            <div>
+              <h2>About this facility</h2>
+              <p>Get to know your selected parking location.</p>
+            </div>
+          </div>
+
+          <div class="about-card">
+            <p>
+              {{ facility.description ||
+                'No additional description has been provided for this parking facility.' }}
+            </p>
+
+            <div class="about-details">
+              <div class="about-detail">
+                <span class="detail-icon">⌖</span>
+                <div>
+                  <small>LOCATION</small>
+                  <strong>{{ formatAddress() }}</strong>
+                </div>
+              </div>
+
+              <div class="about-detail">
+                <span class="detail-icon">☎</span>
+                <div>
+                  <small>CONTACT NUMBER</small>
+                  <strong>
+                    {{ facility.phone || facility.contact_number || 'Not provided' }}
+                  </strong>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Pricing -->
+        <section class="pricing-section">
+          <div class="section-title">
+            <span class="section-number">02</span>
+            <div>
+              <h2>Parking rates</h2>
+              <p>Choose the rate applicable to your vehicle.</p>
+            </div>
+          </div>
+
+          <div v-if="vehicleRates.length" class="rates-grid">
+            <article
+              v-for="(rate, index) in vehicleRates"
+              :key="rate.id || index"
+              class="rate-card"
+            >
+              <div class="rate-card-top">
+                <div class="vehicle-icon">
+                  {{ vehicleName(rate).toLowerCase().includes('bike') ||
+                     vehicleName(rate).toLowerCase().includes('motorcycle')
+                     ? '🏍' : '🚘' }}
+                </div>
+                <span class="rate-label">VEHICLE RATE</span>
+              </div>
+
+              <h3>{{ vehicleName(rate) }}</h3>
+
+              <div class="price">
+                <span>৳</span>{{ Number(rate.rate_amount || 0).toLocaleString('en-BD') }}
+                <small>/ {{ rate.rate_unit || 'hour' }}</small>
+              </div>
+
+              <div v-if="rate.min_charge_amount" class="minimum-charge">
+                Minimum charge: ৳{{ rate.min_charge_amount }}
+              </div>
+
+              <div
+                v-if="getAvailability(rate.vehicle_type_id ?? rate.vehicleType?.id)"
+                class="rate-availability"
+              >
+                <span>Available spaces</span>
+                <strong>
+                  {{ getAvailability(rate.vehicle_type_id ?? rate.vehicleType?.id).available_slots }}
+                  / {{ getAvailability(rate.vehicle_type_id ?? rate.vehicleType?.id).total_slots }}
+                </strong>
+              </div>
+            </article>
+          </div>
+
+          <div v-else class="empty-card">
+            No vehicle rates are available for this facility yet.
+          </div>
+        </section>
+
+        <!-- Availability -->
+        <section class="availability-section">
+          <div class="section-title">
+            <span class="section-number">03</span>
+            <div>
+              <h2>Parking availability</h2>
+              <p>Current parking capacity information.</p>
+            </div>
+          </div>
+
+          <div v-if="availabilities.length" class="availability-card">
+            <div
+              v-for="(item, index) in availabilities"
+              :key="item.id || index"
+              class="availability-item"
+            >
+              <div class="availability-top">
+                <div>
+                  <h3>{{ vehicleName(item) }}</h3>
+                  <p>Available parking spaces</p>
+                </div>
+
+                <strong class="slot-count">
+                  {{ item.available_slots }}
+                  <small>/ {{ item.total_slots }}</small>
+                </strong>
+              </div>
+
+              <div class="progress-track">
+                <div
+                  class="progress-fill"
+                  :style="{
+                    width: Math.min(
+                      100,
+                      Math.max(0, Number(item.total_slots) > 0
+                        ? Number(item.available_slots) / Number(item.total_slots) * 100
+                        : 0)
+                    ) + '%'
+                  }"
+                ></div>
+              </div>
+            </div>
+          </div>
+
+          <div v-else class="empty-card">
+            Availability information is not available yet.
+          </div>
+        </section>
+
+        <!-- Booking call to action -->
+        <section class="booking-section">
+          <div class="booking-content">
+            <span class="booking-eyebrow">YOUR PARKING JOURNEY STARTS HERE</span>
+            <h2>Ready to park your vehicle?</h2>
+            <p>
+              Continue to the booking process when the reservation module
+              becomes available.
+            </p>
+
+            <button
+              class="booking-button"
+              type="button"
+              @click="continueToBooking"
+            >
+              Continue to Booking
+              <span>→</span>
+            </button>
+
+            <p v-if="bookingNotice" class="booking-notice">
+              {{ bookingNotice }}
+            </p>
+          </div>
+
+          <div class="booking-decoration">
+            <div class="big-p">P</div>
+            <span>Park smarter with Parkly</span>
+          </div>
+        </section>
+
+        <footer class="details-footer">
+          <strong>PARKLY</strong>
+          <span>Find your space. Park with confidence.</span>
+        </footer>
+
+      </template>
+    </div>
+  </main>
+</template>
+
+
+<style scoped>
+.details-page {
+  min-height: 100vh;
+  padding: 32px 22px 60px;
+  background: #f5f7fb;
+  color: #182437;
+}
+
+.details-container {
+  max-width: 1120px;
+  margin: auto;
+}
+
+.back-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 32px;
+  padding: 10px 16px;
+  border: 1px solid #e2e8f0;
+  border-radius: 9px;
+  background: white;
+  color: #475569;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: .2s;
+}
+
+.back-button:hover {
+  color: #176b5b;
+  border-color: #176b5b;
+  transform: translateX(-3px);
+}
+
+.page-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+  margin-bottom: 26px;
+}
+
+.eyebrow,
+.facility-category {
+  color: #16836e;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 2px;
+}
+
+.page-heading h1 {
+  margin: 9px 0;
+  font-size: clamp(29px, 4vw, 39px);
+  font-weight: 800;
+  letter-spacing: -1.2px;
+}
+
+.page-heading p {
+  margin: 0;
+  color: #778397;
+  font-size: 14px;
+}
+
+.heading-tag {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 11px 15px;
+  border: 1px solid #dcefe9;
+  border-radius: 30px;
+  background: #effaf6;
+  color: #18765f;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.live-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #20ad79;
+}
+
+.facility-hero {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  overflow: hidden;
+  min-height: 235px;
+  padding: 38px 42px;
+  border-radius: 19px;
+  background: linear-gradient(115deg, #103c38, #176b5b 65%, #238a72);
+  color: white;
+}
+
+.hero-content {
+  position: relative;
+  z-index: 2;
+  max-width: 700px;
+}
+
+.facility-category {
+  color: #a8e6d4;
+}
+
+.facility-hero h2 {
+  margin: 14px 0 12px;
+  font-size: clamp(25px, 3.5vw, 34px);
+  font-weight: 800;
+  letter-spacing: -.7px;
+}
+
+.hero-address {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: #d3e8e2;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.location-icon {
+  font-size: 22px;
+}
+
+.hero-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 24px;
+}
+
+.hero-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border: 1px solid rgba(255,255,255,.2);
+  border-radius: 30px;
+  background: rgba(255,255,255,.1);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: capitalize;
+}
+
+.hero-decoration {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 9px;
+  margin-right: 30px;
+  color: #bce5d9;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 3px;
+  opacity: .8;
+}
+
+.parking-symbol {
+  display: grid;
+  place-items: center;
+  width: 115px;
+  height: 115px;
+  border: 5px solid #bce5d9;
+  border-radius: 22px;
+  font-size: 77px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.about-section,
+.pricing-section,
+.availability-section {
+  margin-top: 43px;
+}
+
+.section-title {
+  display: flex;
+  align-items: flex-start;
+  gap: 15px;
+  margin-bottom: 19px;
+}
+
+.section-number {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: #e2f2ed;
+  color: #176b5b;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.section-title h2 {
+  margin: 0 0 6px;
+  font-size: 21px;
+  font-weight: 800;
+}
+
+.section-title p {
+  margin: 0;
+  color: #8290a3;
+  font-size: 13px;
+}
+
+.about-card,
+.availability-card,
+.rate-card {
+  border: 1px solid #e7ecf2;
+  border-radius: 15px;
+  background: white;
+  box-shadow: 0 5px 18px rgba(25,45,75,.035);
+}
+
+.about-card {
+  padding: 26px;
+}
+
+.about-card > p {
+  margin: 0;
+  color: #68778b;
+  font-size: 14px;
+  line-height: 1.9;
+}
+
+.about-details {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+  margin-top: 24px;
+  padding-top: 22px;
+  border-top: 1px solid #edf0f5;
+}
+
+.about-detail {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  min-width: 0;
+}
+
+.detail-icon {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  border-radius: 11px;
+  background: #edf7f3;
+  color: #176b5b;
+  font-size: 20px;
+}
+
+.about-detail div {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.about-detail small {
+  color: #97a2b1;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 1px;
+}
+
+.about-detail strong {
+  overflow-wrap: anywhere;
+  color: #344256;
+  font-size: 13px;
+}
+
+.rates-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(215px, 1fr));
+  gap: 17px;
+}
+
+.rate-card {
+  padding: 23px;
+  transition: transform .2s, box-shadow .2s;
+}
+
+.rate-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 12px 25px rgba(25,45,75,.08);
+}
+
+.rate-card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.vehicle-icon {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 13px;
+  background: #eff7f4;
+  font-size: 25px;
+}
+
+.rate-label {
+  color: #9aa5b5;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 1px;
+}
+
+.rate-card h3 {
+  margin: 20px 0 12px;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.price {
+  color: #176b5b;
+  font-size: 33px;
+  font-weight: 800;
+  letter-spacing: -1px;
+}
+
+.price > span {
+  margin-right: 3px;
+  font-size: 21px;
+}
+
+.price small {
+  color: #8a96a7;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
+.minimum-charge {
+  margin-top: 7px;
+  color: #8995a5;
+  font-size: 11px;
+}
+
+.rate-availability {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 19px;
+  padding-top: 15px;
+  border-top: 1px solid #edf0f5;
+  color: #8190a3;
+  font-size: 11px;
+}
+
+.rate-availability strong {
+  color: #16836e;
+}
+
+.availability-card {
+  padding: 5px 24px;
+}
+
+.availability-item {
+  padding: 20px 0;
+  border-bottom: 1px solid #edf0f5;
+}
+
+.availability-item:last-child {
+  border-bottom: 0;
+}
+
+.availability-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 15px;
+  margin-bottom: 15px;
+}
+
+.availability-top h3 {
+  margin: 0 0 5px;
+  font-size: 14px;
+}
+
+.availability-top p {
+  margin: 0;
+  color: #94a0b0;
+  font-size: 11px;
+}
+
+.slot-count {
+  color: #176b5b;
+  font-size: 23px;
+}
+
+.slot-count small {
+  color: #9ba6b5;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.progress-track {
+  overflow: hidden;
+  height: 8px;
+  border-radius: 20px;
+  background: #edf2f1;
+}
+
+.progress-fill {
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #176b5b, #45b997);
+  transition: width .4s ease;
+}
+
+.booking-section {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 25px;
+  overflow: hidden;
+  margin-top: 47px;
+  padding: 38px 40px;
+  border-radius: 18px;
+  background: #102f35;
+  color: white;
+}
+
+.booking-content {
+  position: relative;
+  z-index: 2;
+  max-width: 600px;
+}
+
+.booking-eyebrow {
+  color: #75d7b9;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1.7px;
+}
+
+.booking-section h2 {
+  margin: 13px 0 10px;
+  font-size: clamp(23px, 3vw, 30px);
+}
+
+.booking-section p {
+  color: #c0d2d1;
+  font-size: 13px;
+  line-height: 1.8;
+}
+
+.booking-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 20px;
+  margin-top: 13px;
+  padding: 14px 21px;
+  border: 0;
+  border-radius: 9px;
+  background: #55c5a0;
+  color: #103b34;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: .2s;
+}
+
+.booking-button:hover {
+  background: #79dbb9;
+  transform: translateY(-2px);
+}
+
+.booking-button span {
+  font-size: 19px;
+}
+
+.booking-section .booking-notice {
+  margin: 14px 0 0;
+  color: #9fe7ce;
+  font-size: 12px;
+}
+
+.booking-decoration {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  color: #7faaa4;
+  font-size: 11px;
+}
+
+.big-p {
+  display: grid;
+  place-items: center;
+  width: 105px;
+  height: 105px;
+  border: 4px solid #7faaa4;
+  border-radius: 20px;
+  font-size: 72px;
+  font-weight: 800;
+  opacity: .55;
+}
+
+.details-footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 15px;
+  margin-top: 30px;
+  padding-top: 20px;
+  border-top: 1px solid #e3e9ef;
+  color: #9aa5b3;
+  font-size: 11px;
+}
+
+.details-footer strong {
+  color: #176b5b;
+  letter-spacing: 2px;
+}
+
+.empty-card,
+.state-card {
+  padding: 30px;
+  border: 1px solid #e7ecf2;
+  border-radius: 14px;
+  background: white;
+  color: #8190a3;
+  font-size: 13px;
+  text-align: center;
+}
+
+.state-card {
+  padding: 65px 20px;
+}
+
+.state-card h2 {
+  margin-bottom: 8px;
+  color: #26364a;
+}
+
+.state-card p {
+  line-height: 1.7;
+}
+
+.loader {
+  width: 36px;
+  height: 36px;
+  margin: 0 auto 20px;
+  border: 3px solid #e4eee9;
+  border-top-color: #176b5b;
+  border-radius: 50%;
+  animation: spin .8s linear infinite;
+}
+
+.error-icon {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  margin: 0 auto 15px;
+  border-radius: 50%;
+  background: #fff0f0;
+  color: #c03939;
+  font-size: 22px;
+  font-weight: 800;
+}
+
+.primary-button {
+  margin-top: 15px;
+  padding: 12px 22px;
+  border: 0;
+  border-radius: 9px;
+  background: #176b5b;
+  color: white;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (max-width: 700px) {
+  .details-page {
+    padding: 22px 14px 40px;
+  }
+
+  .page-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .facility-hero {
+    padding: 28px 23px;
+  }
+
+  .hero-decoration {
+    display: none;
+  }
+
+  .about-details {
+    grid-template-columns: 1fr;
+  }
+
+  .booking-section {
+    padding: 28px 23px;
+  }
+
+  .booking-decoration {
+    display: none;
+  }
+
+  .details-footer {
+    flex-direction: column;
+  }
+}
+
+@media (max-width: 420px) {
+  .rates-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .facility-hero h2 {
+    font-size: 25px;
+  }
+}
+</style>

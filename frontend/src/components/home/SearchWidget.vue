@@ -16,6 +16,7 @@ import { ref, computed, onMounted, nextTick } from 'vue'
 import AppButton from '../common/AppButton.vue'
 import ParklyMap from '../parking/ParklyMap.vue'
 import { useSearchFiltersStore } from '../../stores/searchFilters'
+import { useRouter } from 'vue-router'
 import {
   dhakaFacilities,
   dhakaThanaOptions,
@@ -23,6 +24,7 @@ import {
 } from '../../data/dhakaFacilities'
 import { useStreetImagery } from '../../composables/useStreetImagery'
 
+const router = useRouter()
 const { loadPhotosForFacilities, getPhotoForFacility, getSourceForFacility } = useStreetImagery()
 
 const emit = defineEmits(['search', 'aiSearch'])
@@ -221,6 +223,25 @@ function getAvailability(facility) {
     return facility.availabilities[0]
   }
   return { available_slots: 10, total_slots: 40 }
+}
+
+function openFacilityDetails(id) {
+  const facility = searchResults.value.find(
+    item => String(item.id) === String(id)
+  )
+
+  if (!facility) {
+    console.error('Parking facility not found in search results:', id)
+    return
+  }
+
+  router.push({
+    name: 'parking-details',
+    params: { id: facility.id },
+    query: {
+      facility: JSON.stringify(facility),
+    },
+  })
 }
 </script>
 
@@ -516,6 +537,7 @@ function getAvailability(facility) {
             :facilities="displayedMapFacilities"
             :selected-facility-id="selectedFacilityId"
             @select-facility="handleSelectFacility"
+            @view-details="openFacilityDetails"
           />
         </div>
 
