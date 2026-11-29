@@ -16,6 +16,9 @@ import { ref, computed, onMounted, nextTick } from 'vue'
 import AppButton from '../common/AppButton.vue'
 import ParklyMap from '../parking/ParklyMap.vue'
 import { useSearchFiltersStore } from '../../stores/searchFilters'
+import { useRouter } from 'vue-router'
+
+const router = useRouter()
 
 const emit = defineEmits(['search', 'aiSearch'])
 
@@ -310,6 +313,25 @@ function getAvailability(facility) {
   }
   return { available_slots: 10, total_slots: 40 }
 }
+
+function openFacilityDetails(id) {
+  const facility = searchResults.value.find(
+    item => String(item.id) === String(id)
+  )
+
+  if (!facility) {
+    console.error('Parking facility not found in search results:', id)
+    return
+  }
+
+  router.push({
+    name: 'parking-details',
+    params: { id: facility.id },
+    query: {
+      facility: JSON.stringify(facility),
+    },
+  })
+}
 </script>
 
 <template>
@@ -577,6 +599,7 @@ function getAvailability(facility) {
             :facilities="displayedMapFacilities"
             :selected-facility-id="selectedFacilityId"
             @select-facility="handleSelectFacility"
+            @view-details="openFacilityDetails"
           />
         </div>
 
