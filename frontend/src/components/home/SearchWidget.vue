@@ -17,8 +17,15 @@ import AppButton from '../common/AppButton.vue'
 import ParklyMap from '../parking/ParklyMap.vue'
 import { useSearchFiltersStore } from '../../stores/searchFilters'
 import { useRouter } from 'vue-router'
+import {
+  dhakaFacilities,
+  dhakaThanaOptions,
+  dhakaAreaMap,
+} from '../../data/dhakaFacilities'
+import { useStreetImagery } from '../../composables/useStreetImagery'
 
 const router = useRouter()
+const { loadPhotosForFacilities, getPhotoForFacility, getSourceForFacility } = useStreetImagery()
 
 const emit = defineEmits(['search', 'aiSearch'])
 
@@ -37,16 +44,7 @@ const districtOptions = ref([
   { id: 'dhaka-district', name: 'Dhaka District', name_bn: 'ঢাকা জেলা' }
 ])
 
-const thanaOptions = ref([
-  { id: 'gulshan', name: 'Gulshan', name_bn: 'গুলশান', facility_count: 4 },
-  { id: 'banani', name: 'Banani', name_bn: 'বনানী', facility_count: 2 },
-  { id: 'dhanmondi', name: 'Dhanmondi', name_bn: 'ধানমন্ডি', facility_count: 3 },
-  { id: 'mirpur', name: 'Mirpur', name_bn: 'মিরপুর', facility_count: 3 },
-  { id: 'uttara', name: 'Uttara', name_bn: 'উত্তরা', facility_count: 2 },
-  { id: 'motijheel', name: 'Motijheel', name_bn: 'মতিঝিল', facility_count: 2 },
-  { id: 'tejgaon', name: 'Tejgaon & Panthapath', name_bn: 'তেজগাঁও', facility_count: 2 },
-  { id: 'badda', name: 'Badda & Kuril', name_bn: 'বাড্ডা', facility_count: 1 },
-])
+const thanaOptions = ref([...dhakaThanaOptions])
 
 const areaOptions = ref([])
 
@@ -72,108 +70,8 @@ const sampleAiPrompts = [
   'Motorcycle parking near Mirpur 10 circle',
 ]
 
-// Authentic registered facilities list
-const allFacilitiesInventory = [
-  {
-    id: 1,
-    name: 'Gulshan-2 Smart On-Street Zone (DNCC)',
-    thana: 'gulshan',
-    address_text: 'Road 58, 62 & Gulshan 2 Circular Rd, Dhaka',
-    latitude: 23.7935,
-    longitude: 90.4145,
-    distance: 0.3,
-    vehicle_rates: [{ rate_amount: '80', vehicle_type: { name: 'Car/Sedan' } }],
-    availabilities: [{ total_slots: 60, available_slots: 24 }],
-  },
-  {
-    id: 2,
-    name: 'Gulshan-1 DIT Commercial Hub',
-    thana: 'gulshan',
-    address_text: 'DIT Road, Near Navana Tower, Gulshan-1',
-    latitude: 23.7808,
-    longitude: 90.4178,
-    distance: 0.5,
-    vehicle_rates: [{ rate_amount: '90', vehicle_type: { name: 'Car/Sedan' } }],
-    availabilities: [{ total_slots: 45, available_slots: 12 }],
-  },
-  {
-    id: 3,
-    name: 'Banani Kemal Ataturk Bay',
-    thana: 'banani',
-    address_text: 'Kemal Ataturk Avenue, Road 11, Banani',
-    latitude: 23.7937,
-    longitude: 90.4066,
-    distance: 0.9,
-    vehicle_rates: [{ rate_amount: '70', vehicle_type: { name: 'SUV/4x4' } }],
-    availabilities: [{ total_slots: 50, available_slots: 15 }],
-  },
-  {
-    id: 4,
-    name: 'City Centre Multi-Level Garage (DSCC)',
-    thana: 'motijheel',
-    address_text: 'Dilkusha Commercial Area, Motijheel, Dhaka',
-    latitude: 23.7294,
-    longitude: 90.4175,
-    distance: 2.8,
-    vehicle_rates: [{ rate_amount: '100', vehicle_type: { name: 'Car/Sedan' } }],
-    availabilities: [{ total_slots: 120, available_slots: 38 }],
-  },
-  {
-    id: 5,
-    name: 'Bashundhara City Parking Complex',
-    thana: 'tejgaon',
-    address_text: 'Panthapath East-West Corridor, Dhaka',
-    latitude: 23.7513,
-    longitude: 90.3906,
-    distance: 1.5,
-    vehicle_rates: [{ rate_amount: '60', vehicle_type: { name: 'Car/Sedan' } }],
-    availabilities: [{ total_slots: 200, available_slots: 85 }],
-  },
-  {
-    id: 6,
-    name: 'Dhanmondi 27 Square Parking (Rapa Plaza)',
-    thana: 'dhanmondi',
-    address_text: 'Satmasjid Road & Old Mirpur Rd, Dhanmondi',
-    latitude: 23.7466,
-    longitude: 90.3738,
-    distance: 1.8,
-    vehicle_rates: [{ rate_amount: '60', vehicle_type: { name: 'Car/Sedan' } }],
-    availabilities: [{ total_slots: 40, available_slots: 11 }],
-  },
-  {
-    id: 7,
-    name: 'Jamuna Future Park Basement Bay',
-    thana: 'badda',
-    address_text: 'Pragati Sarani, Kuril / Bashundhara, Dhaka',
-    latitude: 23.8111,
-    longitude: 90.4247,
-    distance: 3.2,
-    vehicle_rates: [{ rate_amount: '50', vehicle_type: { name: 'Car/Sedan' } }],
-    availabilities: [{ total_slots: 150, available_slots: 64 }],
-  },
-  {
-    id: 8,
-    name: 'Uttara Sector-3 Rajlaxmi Parking Zone',
-    thana: 'uttara',
-    address_text: 'Dhaka-Mymensingh Hwy, Sector 3, Uttara',
-    latitude: 23.8640,
-    longitude: 90.3989,
-    distance: 4.5,
-    vehicle_rates: [{ rate_amount: '50', vehicle_type: { name: 'Car/Sedan' } }],
-    availabilities: [{ total_slots: 50, available_slots: 19 }],
-  },
-  {
-    id: 9,
-    name: 'Mirpur DOHS Smart Bay Hub',
-    thana: 'mirpur',
-    address_text: 'Road 12, Mirpur DOHS, Dhaka',
-    latitude: 23.8086,
-    longitude: 90.3675,
-    distance: 3.0,
-    vehicle_rates: [{ rate_amount: '50', vehicle_type: { name: 'Car/Sedan' } }],
-    availabilities: [{ total_slots: 60, available_slots: 22 }],
-  },
-]
+// Comprehensive registered & public Dhaka parking inventory (48 hubs across 11 zones)
+const allFacilitiesInventory = ref([...dhakaFacilities])
 
 // Facilities currently displayed on map (Only shown AFTER Search is triggered)
 const displayedMapFacilities = computed(() => {
@@ -184,14 +82,30 @@ const displayedMapFacilities = computed(() => {
 // Estimated count hint for current selection
 const selectedAreaCountHint = computed(() => {
   const currentThana = searchFilters.selectedThana
-  if (!currentThana) return null
-  const matched = allFacilitiesInventory.filter(f => f.thana === currentThana)
+  if (!currentThana) return allFacilitiesInventory.value.length
+  const matched = allFacilitiesInventory.value.filter(f => f.thana === currentThana)
   return matched.length
 })
 
-onMounted(() => {
+onMounted(async () => {
   searchFilters.initFromUrlAndStorage()
+
+  // Optionally sync with live backend inventory if available
+  try {
+    const res = await fetch('/api/v1/facilities', { headers: { Accept: 'application/json' } })
+    if (res.ok) {
+      const json = await res.json()
+      const apiData = json.data || []
+      if (Array.isArray(apiData) && apiData.length > allFacilitiesInventory.value.length) {
+        allFacilitiesInventory.value = apiData
+      }
+    }
+  } catch {
+    // Graceful fallback to complete Dhaka directory
+  }
+
   if (searchFilters.selectedThana) {
+    updateAreasForThana(searchFilters.selectedThana)
     handleSearch()
   }
 })
@@ -205,29 +119,7 @@ function onThanaSelected() {
 }
 
 function updateAreasForThana(thanaSlug) {
-  if (thanaSlug === 'gulshan') {
-    areaOptions.value = [
-      { id: 'gulshan-1', name: 'Gulshan 1', name_bn: 'গুলশান ১' },
-      { id: 'gulshan-2', name: 'Gulshan 2', name_bn: 'গুলশান ২' },
-    ]
-  } else if (thanaSlug === 'banani') {
-    areaOptions.value = [
-      { id: 'banani-road-11', name: 'Road 11', name_bn: '১১ নম্বর রোড' },
-      { id: 'kemal-ataturk', name: 'Kemal Ataturk Ave', name_bn: 'কামাল আতাতুর্ক এভিনিউ' },
-    ]
-  } else if (thanaSlug === 'dhanmondi') {
-    areaOptions.value = [
-      { id: 'dhanmondi-27', name: 'Dhanmondi 27', name_bn: 'ধানমন্ডি ২৭' },
-      { id: 'shimanto-square', name: 'Shimanto Square', name_bn: 'সীমান্ত স্কয়ার' },
-    ]
-  } else if (thanaSlug === 'mirpur') {
-    areaOptions.value = [
-      { id: 'mirpur-10', name: 'Mirpur 10 Circle', name_bn: 'মিরপুর ১০' },
-      { id: 'mirpur-dohs', name: 'Mirpur DOHS', name_bn: 'মিরপুর ডিওএইচএস' },
-    ]
-  } else {
-    areaOptions.value = []
-  }
+  areaOptions.value = dhakaAreaMap[thanaSlug] ? [...dhakaAreaMap[thanaSlug]] : []
 }
 
 // GPS Button handler: debugged end-to-end
@@ -235,7 +127,7 @@ function handleGpsClick() {
   searchFilters.requestGps(({ lat, lng, isInsideDhaka }) => {
     if (isInsideDhaka) {
       // Find nearest facilities and trigger search
-      searchResults.value = allFacilitiesInventory
+      searchResults.value = allFacilitiesInventory.value
       hasSearched.value = true
       nextTick(() => {
         if (mapRef.value?.fitBoundsToFacilities) {
@@ -250,15 +142,21 @@ function handleGpsClick() {
 async function handleSearch() {
   isSearching.value = true
   const thana = searchFilters.selectedThana
+  const area = searchFilters.selectedArea
 
-  let matched = allFacilitiesInventory
+  let matched = allFacilitiesInventory.value
   if (thana) {
-    matched = allFacilitiesInventory.filter(f => f.thana === thana)
+    matched = matched.filter(f => f.thana === thana || (f.location?.slug && f.location.slug.includes(thana)))
+  }
+  if (area) {
+    const areaMatched = matched.filter(f => f.area === area || (f.address_text && f.address_text.toLowerCase().includes(area.replace(/-/g, ' '))))
+    if (areaMatched.length > 0) matched = areaMatched
   }
 
   searchResults.value = matched
   hasSearched.value = true
   isSearching.value = false
+  loadPhotosForFacilities(matched)
 
   emit('search', {
     district: searchFilters.selectedDistrict,
@@ -284,11 +182,24 @@ function handleSelectFacility(facilityId) {
   }
 }
 
+function openFacilityStreetView(facility) {
+  selectedFacilityId.value = facility.id
+  if (mapRef.value?.openStreetView) {
+    mapRef.value.openStreetView(facility)
+  }
+}
+
 function handleAiSubmit() {
   if (!aiQuery.value.trim()) return
   emit('aiSearch', aiQuery.value)
+  const q = aiQuery.value.toLowerCase()
+  const matched = allFacilitiesInventory.value.filter(f =>
+    f.name.toLowerCase().includes(q) ||
+    f.address_text.toLowerCase().includes(q) ||
+    (f.thana && q.includes(f.thana))
+  )
   hasSearched.value = true
-  searchResults.value = allFacilitiesInventory.slice(0, 4)
+  searchResults.value = matched.length > 0 ? matched : allFacilitiesInventory.value.slice(0, 8)
   nextTick(() => {
     if (mapRef.value?.fitBoundsToFacilities) {
       mapRef.value.fitBoundsToFacilities(searchResults.value)
@@ -567,24 +478,51 @@ function openFacilityDetails(id) {
                 :class="{ 'is-selected': facility.id === selectedFacilityId }"
                 @click="handleSelectFacility(facility.id)"
               >
-                <div class="f-top">
-                  <h4 class="f-name">{{ facility.name }}</h4>
-                  <span
-                    v-if="getAvailability(facility)"
-                    class="f-avail"
-                    :class="getAvailability(facility).available_slots > 0 ? 'is-open' : 'is-full'"
-                    title="Reported availability • Updated recently by admin/operator"
+                <div class="f-card-row">
+                  <div
+                    class="f-thumb-wrap"
+                    title="Click to open 360° Street View"
+                    @click.stop="openFacilityStreetView(facility)"
                   >
-                    <span class="live-dot"></span>
-                    {{ getAvailability(facility).available_slots }} reported slots
-                  </span>
-                </div>
-                <p class="f-address">{{ facility.address_text }}</p>
-                <div class="f-bottom">
-                  <span class="f-price">
-                    ৳{{ getLowestRate(facility) }}/hr
-                  </span>
-                  <span class="f-action-hint">Click to focus pin →</span>
+                    <img
+                      :src="getPhotoForFacility(facility)"
+                      :alt="`${facility.name} location view`"
+                      class="f-thumb-img"
+                      loading="lazy"
+                    />
+                    <span class="f-thumb-badge">{{ getSourceForFacility(facility) === 'Satellite' ? '360°' : getSourceForFacility(facility) }}</span>
+                  </div>
+
+                  <div class="f-card-body">
+                    <div class="f-top">
+                      <h4 class="f-name">{{ facility.name }}</h4>
+                      <span
+                        v-if="getAvailability(facility)"
+                        class="f-avail"
+                        :class="getAvailability(facility).available_slots > 0 ? 'is-open' : 'is-full'"
+                        title="Reported availability • Updated recently by admin/operator"
+                      >
+                        <span class="live-dot"></span>
+                        {{ getAvailability(facility).available_slots }} slots
+                      </span>
+                    </div>
+                    <p class="f-address">{{ facility.address_text }}</p>
+                    <div class="f-bottom">
+                      <span class="f-price">
+                        ৳{{ getLowestRate(facility) }}/hr
+                      </span>
+                      <div class="f-card-actions">
+                        <button
+                          type="button"
+                          class="f-sv-btn"
+                          @click.stop="openFacilityStreetView(facility)"
+                        >
+                          Street View
+                        </button>
+                        <span class="f-action-hint">Focus pin →</span>
+                      </div>
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>
@@ -1017,6 +955,74 @@ function openFacilityDetails(id) {
 .f-action-hint {
   font-size: 0.6875rem;
   color: var(--color-text-muted);
+}
+
+.f-card-row {
+  display: flex;
+  align-items: stretch;
+  gap: 12px;
+}
+
+.f-thumb-wrap {
+  position: relative;
+  width: 72px;
+  min-width: 72px;
+  height: 72px;
+  border-radius: 10px;
+  overflow: hidden;
+  background-color: #0F172A;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+.f-thumb-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.f-thumb-badge {
+  position: absolute;
+  bottom: 4px;
+  right: 4px;
+  font-size: 0.625rem;
+  font-weight: 700;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background-color: rgba(15, 23, 42, 0.85);
+  color: #FFFFFF;
+}
+
+.f-card-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.f-card-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.f-sv-btn {
+  padding: 3px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--color-border);
+  background-color: var(--color-surface);
+  color: var(--color-text);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.f-sv-btn:hover {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
 }
 
 /* Map Column */
