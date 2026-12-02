@@ -78,6 +78,7 @@ const safetyPillars = [
     type: 'gps',
     badge: 'No Auto-Tracking',
     to: '/location-and-data-use',
+    image: '/images/policies/policy-gps.jpg',
     title: 'On-Click Location Only',
     desc: 'We never ask for GPS on page load. Location is only checked when you click "Near Me" — manual Dhaka search always works.',
   },
@@ -85,6 +86,7 @@ const safetyPillars = [
     type: 'security',
     badge: 'SSLCOMMERZ',
     to: '/privacy',
+    image: '/images/policies/policy-payment.jpg',
     title: 'Zero Card Storage',
     desc: 'Parkly never stores card numbers or MFS PINs. Payments run through SSLCOMMERZ tokenized checkout.',
   },
@@ -92,6 +94,7 @@ const safetyPillars = [
     type: 'ai',
     badge: `${totalHubs} Verified Hubs`,
     to: '/ask-parkly',
+    image: '/images/policies/policy-ai.jpg',
     title: 'Grounded & Bound AI',
     desc: `Our AI only parses your area, vehicle, and duration, then matches against our ${totalHubs} real Dhaka hubs — it never invents prices.`,
   },
@@ -99,6 +102,7 @@ const safetyPillars = [
     type: 'transparency',
     badge: 'No Sensor Myths',
     to: '/#faq',
+    image: '/images/policies/policy-slots.jpg',
     title: 'Operator-Reported Slots',
     desc: 'We do not fake automated camera/sensor feeds. Slot counts reflect the latest update reported by garage attendants.',
   },
@@ -136,52 +140,8 @@ const safetyPillars = [
             </template>
 
             <template #cover>
-              <!-- 1. On-Click GPS: Rotating Radar Sweep + Coordinate Reveal -->
-              <div v-if="p.type === 'gps'" class="micro-gps">
-                <div class="radar-circle">
-                  <div class="radar-sweep"></div>
-                  <span class="radar-core"></span>
-                </div>
-                <div class="gps-readout">
-                  <span class="readout-label">Status</span>
-                  <span class="readout-val">23.79° N · On Click</span>
-                </div>
-              </div>
-
-              <!-- 2. Zero Card Storage: 3D Perspective Card-to-Token Flip -->
-              <div v-else-if="p.type === 'security'" class="micro-vault">
-                <div class="vault-flip-card">
-                  <div class="vault-face vault-front">
-                    <span class="card-chip"></span>
-                    <span class="card-mask">•••• 4242</span>
-                  </div>
-                  <div class="vault-face vault-back">
-                    <span class="token-lock">SSLCOMMERZ</span>
-                    <span class="token-hash">tok_8f9a2c</span>
-                  </div>
-                </div>
-              </div>
-
-              <!-- 3. Grounded AI: Sequential Entity Extraction Chips -->
-              <div v-else-if="p.type === 'ai'" class="micro-ai">
-                <div class="ai-prompt-bar">"Mirpur SUV 2h"</div>
-                <div class="ai-chips-row">
-                  <span class="ai-chip chip-1">Mirpur</span>
-                  <span class="ai-chip chip-2">SUV</span>
-                  <span class="ai-chip chip-3">2h</span>
-                </div>
-              </div>
-
-              <!-- 4. Operator-Reported Slots: SVG Circular Occupancy Gauge -->
-              <div v-else class="micro-gauge">
-                <svg viewBox="0 0 64 64" class="gauge-svg">
-                  <circle cx="32" cy="32" r="24" class="gauge-track" />
-                  <circle cx="32" cy="32" r="24" class="gauge-fill" />
-                </svg>
-                <div class="gauge-info">
-                  <span class="gauge-num">14 / 24</span>
-                  <span class="gauge-sub">Attendant Synced</span>
-                </div>
+              <div class="cover-2d-image-wrap">
+                <img :src="p.image" :alt="p.title" class="cover-2d-img" loading="lazy" />
               </div>
             </template>
           </NotchedCard>
@@ -228,6 +188,92 @@ const safetyPillars = [
 
 .gps-status-chip {
   font-size: 0.6875rem;
+  font-weight: 600;
+  color: var(--color-text-muted);
+}
+
+.cover-2d-image-wrap {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px;
+}
+
+.cover-2d-img {
+  width: 100%;
+  max-height: 150px;
+  object-fit: contain;
+  border-radius: 16px;
+  display: block;
+}
+
+/* 2D Cover Illustrations */
+.cover-2d-wrap {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.cover-2d-svg {
+  width: 100%;
+  max-width: 210px;
+  height: auto;
+  display: block;
+}
+
+.svg-card-bg {
+  fill: var(--color-surface);
+  stroke: var(--color-border);
+  stroke-width: 1.5;
+}
+
+.svg-grid-line {
+  stroke: var(--color-border);
+  stroke-width: 1.5;
+}
+
+.svg-pin-fill {
+  fill: var(--color-primary, #0F766E);
+}
+
+.svg-radar-ring {
+  fill: none;
+  stroke: var(--color-primary, #0F766E);
+  stroke-width: 1.5;
+  opacity: 0.45;
+  transform-origin: 90px 46px;
+  animation: radar-pulse-2d 2.4s infinite ease-out;
+}
+
+@keyframes radar-pulse-2d {
+  0% { transform: scale(0.6); opacity: 0.8; }
+  100% { transform: scale(1.8); opacity: 0; }
+}
+
+.svg-pill-bg {
+  fill: rgba(15, 118, 110, 0.12);
+  stroke: var(--color-primary, #0F766E);
+  stroke-width: 1;
+}
+
+.svg-pill-text {
+  fill: var(--color-primary, #0F766E);
+  font-weight: 700;
+  font-size: 8px;
+}
+
+.svg-sub-text {
+  fill: var(--color-text-muted);
+  font-weight: 600;
+}
+
+.cover-2d-caption {
+  font-family: ui-monospace, "JetBrains Mono", monospace;
+  font-size: 0.72rem;
   font-weight: 600;
   color: var(--color-text-muted);
 }
