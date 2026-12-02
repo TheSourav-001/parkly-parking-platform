@@ -25,6 +25,7 @@ import { ref, reactive, computed, watch, onMounted, onBeforeUnmount, nextTick } 
 import { useRouter, useRoute } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
 import { useTheme } from '../composables/useTheme'
+import api from '../services/api'
 import AppButton from '../components/common/AppButton.vue'
 import AppInput from '../components/common/AppInput.vue'
 import PasswordStrengthBar from '../components/auth/PasswordStrengthBar.vue'
@@ -202,7 +203,26 @@ const setupChecks = computed(() => {
 
 const completedSetupCount = computed(() => setupChecks.value.filter((item) => item.ok).length)
 
+async function loadUserBookings() {
+  try {
+    const res = await api.get('/api/v1/bookings')
+    const list = res.data?.data || []
+    userBookings.value = list.map((b) => ({
+      ...b,
+      facility_name: b.parking_facility?.name || b.parkingFacility?.name || 'Parking Facility',
+      created_at_formatted: b.created_at
+        ? new Date(b.created_at).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })
+        : '',
+    }))
+  } catch (err) {
+    console.warn('Could not load user bookings:', err)
+  }
+}
+
 onMounted(async () => {
+  if (route.query.tab && ['overview', 'activity', 'analytics', 'settings'].includes(String(route.query.tab))) {
+    activeTab.value = String(route.query.tab)
+  }
   if (!authStore.user) {
     isLoading.value = true
     try {
@@ -214,6 +234,8 @@ onMounted(async () => {
       isLoading.value = false
     }
   }
+
+  await loadUserBookings()
 
   // Check email verification redirect parameters
   const verifyParam = route.query.verification
@@ -797,13 +819,19 @@ async function handleSendEmailVerification() {
 
               <!-- List or Empty State -->
               <div v-if="userBookings.length" class="bookings-list">
-                <div v-for="b in userBookings" :key="b.id" class="booking-item">
+                <div
+                  v-for="b in userBookings"
+                  :key="b.id"
+                  class="booking-item"
+                  style="cursor: pointer;"
+                  @click="router.push(`/booking/${b.id}/confirmation`)"
+                >
                   <div class="booking-info">
                     <strong class="booking-facility">{{ b.facility_name }}</strong>
-                    <span class="booking-sub font-mono">{{ b.booking_reference }} • {{ b.created_at }}</span>
+                    <span class="booking-sub font-mono">{{ b.booking_reference }} • {{ b.created_at_formatted || b.created_at }}</span>
                   </div>
                   <div class="booking-meta">
-                    <span class="booking-amount">৳{{ b.total_amount }}</span>
+                    <span class="booking-amount">৳{{ Number(b.total_amount).toLocaleString() }}</span>
                     <span class="badge" :class="b.booking_status">{{ b.booking_status }}</span>
                   </div>
                 </div>
@@ -960,7 +988,25 @@ async function handleSendEmailVerification() {
               <p class="panel-desc">Chronological history of gate entries, stays, and booking verifications.</p>
             </div>
           </div>
-          <div class="empty-state">
+          <div v-if="userBookings.length" class="bookings-list">
+            <div
+              v-for="b in userBookings"
+              :key="b.id"
+              class="booking-item"
+              style="cursor: pointer;"
+              @click="router.push(`/booking/${b.id}/confirmation`)"
+            >
+              <div class="booking-info">
+                <strong class="booking-facility">{{ b.facility_name }}</strong>
+                <span class="booking-sub font-mono">{{ b.booking_reference }} • {{ b.created_at_formatted }} • {{ b.vehicle_plate_number || 'Vehicle' }}</span>
+              </div>
+              <div class="booking-meta">
+                <span class="booking-amount">৳{{ Number(b.total_amount).toLocaleString() }}</span>
+                <span class="badge" :class="b.booking_status">{{ b.booking_status }}</span>
+              </div>
+            </div>
+          </div>
+          <div v-else class="empty-state">
             <div class="empty-icon-box">
               <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
                 <circle cx="12" cy="12" r="10" />

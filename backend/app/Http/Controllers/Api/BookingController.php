@@ -19,11 +19,39 @@ use Illuminate\Support\Str;
 class BookingController extends Controller
 {
     /**
+     * GET /api/v1/bookings
+     * List bookings for the authenticated user (ordered newest first).
+     */
+    public function index(Request $request): JsonResponse
+    {
+        $user = $request->user();
+
+        $bookings = Booking::with(['parkingFacility.location', 'vehicleType', 'invoice', 'payments'])
+            ->where(function ($q) use ($user) {
+                $q->where('user_id', $user->id);
+                if ($user->email) {
+                    $q->orWhere(function ($q2) use ($user) {
+                        $q2->whereNull('user_id')->where('customer_email', $user->email);
+                    });
+                }
+            })
+            ->orderByDesc('created_at')
+            ->get();
+
+        return response()->json([
+            'status' => 'success',
+            'data'   => $bookings,
+        ]);
+    }
+
+    /**
      * POST /api/v1/bookings/calculate
      * Validate and calculate pricing and availability before creating a booking.
      */
     public function calculate(Request $request): JsonResponse
     {
+        $this->ensureSeededData();
+
         $validated = $request->validate([
             'parking_facility_id' => 'required|exists:parking_facilities,id',
             'vehicle_type_id'     => 'required|exists:vehicle_types,id',
@@ -57,7 +85,9 @@ class BookingController extends Controller
      */
     public function store(Request $request): JsonResponse
     {
-        $user = $request->user();
+        $this->ensureSeededData();
+
+        $user = $request->user('sanctum') ?? $request->user();
 
         $validated = $request->validate([
             'parking_facility_id'   => 'required|exists:parking_facilities,id',
@@ -216,5 +246,15 @@ class BookingController extends Controller
                 'currency'         => 'BDT',
             ],
         ];
+    }
+
+    /**
+     * Ensure vehicle types and parking facilities are seeded if a teammate's DB is empty.
+     */
+    protected function ensureSeededData(): void
+    {
+        if (VehicleType::count() === 0 || ParkingFacility::count() === 0) {
+            (new \Database\Seeders\ParkingFacilitySeeder())->run();
+        }
     }
 }
