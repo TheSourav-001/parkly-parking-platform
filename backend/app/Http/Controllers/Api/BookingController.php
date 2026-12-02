@@ -15,6 +15,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 class BookingController extends Controller
 {
@@ -53,11 +54,15 @@ class BookingController extends Controller
         $this->ensureSeededData();
 
         $validated = $request->validate([
-            'parking_facility_id' => 'required|exists:parking_facilities,id',
-            'vehicle_type_id'     => 'required|exists:vehicle_types,id',
+            'parking_facility_id'   => 'nullable|integer',
+            'parking_facility_name' => 'nullable|string|max:255',
+            'vehicle_type_id'       => 'nullable|integer',
+            'vehicle_type_slug'     => 'nullable|string|max:64',
             'planned_start_at'    => 'required|date|after_or_equal:today',
             'duration_minutes'    => 'required|integer|min:30|max:1440',
         ]);
+
+        $validated = $this->resolveBookingReferences($validated);
 
         $calculation = $this->calculateBookingValues(
             $validated['parking_facility_id'],
@@ -90,8 +95,10 @@ class BookingController extends Controller
         $user = $request->user('sanctum') ?? $request->user();
 
         $validated = $request->validate([
-            'parking_facility_id'   => 'required|exists:parking_facilities,id',
-            'vehicle_type_id'       => 'required|exists:vehicle_types,id',
+            'parking_facility_id'   => 'nullable|integer',
+            'parking_facility_name' => 'nullable|string|max:255',
+            'vehicle_type_id'       => 'nullable|integer',
+            'vehicle_type_slug'     => 'nullable|string|max:64',
             'vehicle_plate_number'  => 'nullable|string|max:32',
             'customer_name'         => 'required|string|max:128',
             'customer_phone'        => 'required|string|max:32',
@@ -99,6 +106,8 @@ class BookingController extends Controller
             'planned_start_at'      => 'required|date|after_or_equal:today',
             'duration_minutes'      => 'required|integer|min:30|max:1440',
         ]);
+
+        $validated = $this->resolveBookingReferences($validated);
 
         return DB::transaction(function () use ($validated, $user) {
             // Lock availability row for concurrency protection
@@ -246,6 +255,37 @@ class BookingController extends Controller
                 'currency'         => 'BDT',
             ],
         ];
+    }
+
+    /**
+     * Map stable client identifiers to database IDs. This keeps bookings correct
+     * when a development database has different auto-increment values.
+     */
+    protected function resolveBookingReferences(array $validated): array
+    {
+        $facility = !empty($validated['parking_facility_name'])
+            ? ParkingFacility::where('name', $validated['parking_facility_name'])->first()
+            : ParkingFacility::find($validated['parking_facility_id'] ?? null);
+
+        $vehicleType = !empty($validated['vehicle_type_slug'])
+            ? VehicleType::where('slug', $validated['vehicle_type_slug'])->first()
+            : VehicleType::find($validated['vehicle_type_id'] ?? null);
+
+        $errors = [];
+        if (!$facility) {
+            $errors['parking_facility_id'] = ['The selected parking facility is invalid.'];
+        }
+        if (!$vehicleType) {
+            $errors['vehicle_type_id'] = ['The selected vehicle type is invalid.'];
+        }
+        if ($errors) {
+            throw ValidationException::withMessages($errors);
+        }
+
+        $validated['parking_facility_id'] = $facility->id;
+        $validated['vehicle_type_id'] = $vehicleType->id;
+
+        return $validated;
     }
 
     /**
