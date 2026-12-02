@@ -47,20 +47,290 @@ const galleryImages = [
 
 const activeImage = ref(galleryImages[0])
 const vehicleRates = computed(() => {
-  return facility.value?.vehicle_rates || facility.value?.vehicleRates || []
+  const snakeCaseRates = facility.value?.vehicle_rates
+  const camelCaseRates = facility.value?.vehicleRates
+  const rates = Array.isArray(snakeCaseRates) && snakeCaseRates.length
+    ? snakeCaseRates
+    : Array.isArray(camelCaseRates) && camelCaseRates.length
+      ? camelCaseRates
+      : snakeCaseRates ?? camelCaseRates ?? []
+  return Array.isArray(rates) ? rates : [rates]
 })
 
 const availabilities = computed(() => {
   return facility.value?.availabilities || []
 })
 
-function vehicleName(item) {
-  return (
+const heroAvailabilityRecords = computed(() => {
+  const pluralRecords = facility.value?.availabilities
+  const singularRecord = facility.value?.availability
+  const records = Array.isArray(pluralRecords)
+    ? pluralRecords.length ? pluralRecords : singularRecord || []
+    : pluralRecords || singularRecord || []
+
+  if (Array.isArray(records)) return records
+  return records ? [records] : []
+})
+
+function vehicleTypeId(item) {
+  return item?.vehicle_type_id ??
+    item?.vehicleTypeId ??
+    item?.vehicle_type?.id ??
+    item?.vehicleType?.id ??
+    null
+}
+
+function vehicleTypeSlug(item) {
+  const slug =
+    item?.vehicle_type?.slug ||
+    item?.vehicleType?.slug ||
+    item?.vehicle_type_slug ||
+    item?.vehicleTypeSlug
+
+  return slug ? String(slug).trim().toLowerCase() : null
+}
+
+function vehicleTypeLabel(item) {
+  const name =
     item?.vehicle_type?.name ||
     item?.vehicleType?.name ||
     item?.vehicle_type?.type_name ||
-    'Vehicle'
-  )
+    item?.vehicle_type?.typeName ||
+    item?.vehicleType?.type_name ||
+    item?.vehicleType?.typeName ||
+    item?.type_name ||
+    item?.typeName ||
+    item?.vehicle_type_name ||
+    item?.vehicleTypeName ||
+    item?.vehicle_name ||
+    item?.vehicleName
+
+  return name ? String(name).trim().toLowerCase() : null
+}
+
+function hasVehicleType(item) {
+  return vehicleTypeId(item) != null ||
+    vehicleTypeSlug(item) != null ||
+    vehicleTypeLabel(item) != null
+}
+
+function sameVehicleType(left, right) {
+  const leftId = vehicleTypeId(left)
+  const rightId = vehicleTypeId(right)
+  if (leftId != null && rightId != null) {
+    return String(leftId) === String(rightId)
+  }
+
+  const leftSlug = vehicleTypeSlug(left)
+  const rightSlug = vehicleTypeSlug(right)
+  if (leftSlug && rightSlug) return leftSlug === rightSlug
+
+  const leftName = vehicleTypeLabel(left)
+  const rightName = vehicleTypeLabel(right)
+  return Boolean(leftName && rightName && leftName === rightName)
+}
+
+function vehicleTypeKey(item, index) {
+  const id = vehicleTypeId(item)
+  if (id != null) return `id-${id}`
+
+  const slug = vehicleTypeSlug(item)
+  if (slug) return `slug-${slug}`
+
+  const name = vehicleTypeLabel(item)
+  return name ? `name-${name}` : `vehicle-${index}`
+}
+
+const heroVehiclePairs = computed(() => {
+  const pairs = []
+
+  vehicleRates.value.forEach((rate, index) => {
+    if (!hasVehicleType(rate) || rate.is_active === false) return
+
+    const existing = pairs.find(pair => sameVehicleType(pair.rate, rate))
+    if (!existing) {
+      pairs.push({
+        key: vehicleTypeKey(rate, index),
+        name: vehicleName(rate),
+        rate,
+        availability: null,
+      })
+    }
+  })
+
+  heroAvailabilityRecords.value.forEach((availability, index) => {
+    if (!hasVehicleType(availability)) return
+
+    const existing = pairs.find(pair =>
+      sameVehicleType(pair.rate || pair.availability, availability)
+    )
+    if (existing) {
+      existing.availability = availability
+      return
+    }
+
+    pairs.push({
+      key: vehicleTypeKey(availability, index),
+      name: vehicleName(availability),
+      rate: null,
+      availability,
+    })
+  })
+
+  const matchedPairs = pairs.filter(pair => pair.rate && pair.availability)
+  const unmatchedPairs = pairs.filter(pair => !pair.rate || !pair.availability)
+  return [...matchedPairs, ...unmatchedPairs].slice(0, 2)
+})
+
+const heroAvailabilityRows = computed(() => {
+  const typedAvailability = heroVehiclePairs.value
+    .filter(pair => pair.availability)
+    .map(pair => ({
+      key: pair.key,
+      name: pair.name,
+      item: pair.availability,
+    }))
+
+  if (typedAvailability.length) return typedAvailability.slice(0, 2)
+
+  return heroAvailabilityRecords.value
+    .filter(item => !hasVehicleType(item))
+    .slice(0, 2)
+    .map((item, index) => ({
+      key: `facility-${item.id ?? index}`,
+      name: 'Facility total',
+      item,
+    }))
+})
+
+const heroPricingRevealed = ref(false)
+const heroAvailabilityPanel = ref(null)
+
+function vehicleName(item) {
+  const directName =
+    item?.vehicle_type?.name ||
+    item?.vehicleType?.name ||
+    item?.vehicle_type?.type_name ||
+    item?.vehicle_type?.typeName ||
+    item?.vehicleType?.type_name ||
+    item?.vehicleType?.typeName ||
+    item?.vehicle_type_name ||
+    item?.vehicleTypeName ||
+    item?.vehicle_name ||
+    item?.vehicleName ||
+    item?.name
+
+  if (directName) return directName
+
+  const slug = vehicleTypeSlug(item)
+  return slug
+    ? slug.replace(/[-_]+/g, ' ').replace(/\b\w/g, character => character.toUpperCase())
+    : 'Vehicle'
+}
+
+function availableCount(item) {
+  const slots = item?.available_slots ?? item?.availableSlots
+  if (slots == null) return null
+  const value = Number(slots)
+  return Number.isFinite(value) ? Math.max(0, Math.floor(value)) : null
+}
+
+function totalCount(item) {
+  const slots = item?.total_slots ?? item?.totalSlots
+  if (slots == null) return null
+  const value = Number(slots)
+  return Number.isFinite(value) ? Math.max(0, Math.floor(value)) : null
+}
+
+function availabilityPercent(item) {
+  const total = totalCount(item)
+  const available = availableCount(item)
+  if (total == null || available == null || total === 0) return 0
+
+  return Math.round((Math.min(available, total) / total) * 100)
+}
+
+function availabilityTone(item) {
+  if (!item || availableCount(item) == null || totalCount(item) == null) return 'amber'
+  if (totalCount(item) === 0 || availableCount(item) === 0) return 'red'
+
+  return availableCount(item) / totalCount(item) >= 0.5 ? 'green' : 'amber'
+}
+
+function availabilityStatus(item) {
+  if (!item || availableCount(item) == null || totalCount(item) == null) {
+    return 'Availability unavailable'
+  }
+  if (totalCount(item) === 0 || availableCount(item) === 0) return 'Full'
+  if (availabilityTone(item) === 'green') return 'Available'
+  return 'Limited'
+}
+
+function formatHeroRate(rate) {
+  const rawAmount = rate?.rate_amount ?? rate?.rateAmount
+  const amount = Number(rawAmount)
+  if (rawAmount == null || !Number.isFinite(amount)) {
+    return null
+  }
+
+  return formatHeroAmount(amount)
+}
+
+function heroRateUnit(rate) {
+  return rate?.rate_unit ?? rate?.rateUnit ?? null
+}
+
+function formatHeroMinimumCharge(rate) {
+  const rawAmount = rate?.min_charge_amount ??
+    rate?.minChargeAmount ??
+    rate?.minimum_charge_amount
+  const amount = Number(rawAmount)
+  if (rawAmount == null || !Number.isFinite(amount)) {
+    return null
+  }
+
+  return formatHeroAmount(amount)
+}
+
+function formatHeroAmount(amount) {
+  return amount.toLocaleString('en-BD', {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2,
+  })
+}
+
+function showHeroPricing() {
+  heroPricingRevealed.value = true
+}
+
+function handleHeroPointerEnter(event) {
+  if (event.pointerType === 'mouse') {
+    showHeroPricing()
+  }
+}
+
+function handleHeroPointerLeave(event) {
+  if (event.pointerType === 'mouse') {
+    hideHeroPricingOnLeave()
+  }
+}
+
+function showHeroPricingOnFocus(event) {
+  if (!event.target.closest('.hero-pricing-toggle')) {
+    showHeroPricing()
+  }
+}
+
+function hideHeroPricingOnLeave() {
+  if (!heroAvailabilityPanel.value?.contains(document.activeElement)) {
+    heroPricingRevealed.value = false
+  }
+}
+
+function hideHeroPricingOnFocusOut(event) {
+  if (!heroAvailabilityPanel.value?.contains(event.relatedTarget)) {
+    heroPricingRevealed.value = false
+  }
 }
 
 function formatRate(rate) {
@@ -92,25 +362,32 @@ async function loadFacility() {
   error.value = ''
   facility.value = null
 
-  try {
-    // First, use the facility data passed from the map.
-    const passedFacility = route.query.facility
-
-    if (passedFacility) {
+  const passedFacility = route.query.facility
+  if (passedFacility) {
+    try {
       facility.value = JSON.parse(passedFacility)
-      return
+    } catch (parseError) {
+      console.error('Failed to use passed parking facility data:', parseError)
     }
+  }
 
-    // Otherwise, try retrieving it from Laravel.
+  try {
     const response = await api.get(
       `/api/v1/facilities/${route.params.id}`
     )
 
-    facility.value = response.data?.data || response.data
+    const refreshedFacility = response.data?.data || response.data
+    if (refreshedFacility) {
+      facility.value = refreshedFacility
+    } else if (!facility.value) {
+      throw new Error('The facility API returned no data')
+    }
   } catch (err) {
     console.error('Failed to load parking facility:', err)
 
-    error.value = 'Unable to load parking details. Please try again.'
+    if (!facility.value) {
+      error.value = 'Unable to load parking details. Please try again.'
+    }
   } finally {
     loading.value = false
   }
@@ -137,7 +414,10 @@ function getAvailability(vehicleTypeId) {
 
 onMounted(loadFacility)
 
-watch(() => route.params.id, loadFacility)
+watch(
+  [() => route.params.id, () => route.query.facility],
+  loadFacility
+)
 </script>
 
 
@@ -204,9 +484,117 @@ watch(() => route.params.id, loadFacility)
             </div>
           </div>
 
-          <div class="hero-decoration">
-            <div class="parking-symbol">P</div>
-            <span>PARKLY</span>
+          <div
+            ref="heroAvailabilityPanel"
+            class="hero-availability"
+            :class="{ 'is-pricing-revealed': heroPricingRevealed }"
+            role="region"
+            aria-label="Facility availability and pricing"
+            tabindex="0"
+            @pointerenter="handleHeroPointerEnter"
+            @pointerleave="handleHeroPointerLeave"
+            @focusin="showHeroPricingOnFocus"
+            @focusout="hideHeroPricingOnFocusOut"
+          >
+            <div class="hero-availability-heading">
+              <span>LIVE AVAILABILITY</span>
+              <span class="hero-live-status">
+                <span class="live-dot"></span>
+                Live
+              </span>
+              <button
+                class="hero-pricing-toggle"
+                type="button"
+                :aria-pressed="heroPricingRevealed"
+                @click="heroPricingRevealed = !heroPricingRevealed"
+              >
+                {{ heroPricingRevealed ? 'Show availability' : 'View pricing' }}
+              </button>
+            </div>
+
+            <div class="hero-card-stage">
+              <article class="hero-slider-card hero-live-card">
+                <h3 class="hero-card-title">Live Availability</h3>
+
+                <div
+                  v-if="heroAvailabilityRows.length"
+                  class="hero-pair-list"
+                  :class="{ 'has-single-pair': heroAvailabilityRows.length === 1 }"
+                >
+                  <div
+                    v-for="row in heroAvailabilityRows"
+                    :key="`availability-${row.key}`"
+                    class="hero-pair"
+                  >
+                    <div class="hero-vehicle-row">
+                      <h4>{{ row.name }}</h4>
+                      <span
+                        class="availability-indicator"
+                        :class="availabilityTone(row.item)"
+                        aria-hidden="true"
+                      ></span>
+                    </div>
+
+                    <div class="hero-slot-count">
+                      <strong>{{ availableCount(row.item) ?? '—' }}</strong>
+                      <small>/ {{ totalCount(row.item) ?? '—' }} spaces</small>
+                    </div>
+                    <div class="hero-progress-track">
+                      <div
+                        class="hero-progress-fill"
+                        :class="availabilityTone(row.item)"
+                        :style="{ width: availabilityPercent(row.item) + '%' }"
+                      ></div>
+                    </div>
+                    <p class="hero-availability-status">
+                      {{ availabilityStatus(row.item) }}
+                    </p>
+                  </div>
+                </div>
+
+                <p v-else class="hero-card-unavailable">
+                  Availability unavailable
+                </p>
+              </article>
+
+              <article class="hero-slider-card hero-pricing-card">
+                <h3 class="hero-card-title">
+                  <span class="hero-pricing-icon" aria-hidden="true">৳</span>
+                  Vehicle Pricing
+                </h3>
+
+                <div
+                  v-if="heroVehiclePairs.length"
+                  class="hero-pair-list"
+                  :class="{ 'has-single-pair': heroVehiclePairs.length === 1 }"
+                >
+                  <div
+                    v-for="pair in heroVehiclePairs"
+                    :key="`pricing-${pair.key}`"
+                    class="hero-pair"
+                  >
+                    <h4 class="hero-pricing-vehicle">{{ pair.name }}</h4>
+                    <template v-if="formatHeroRate(pair.rate) !== null">
+                      <p class="hero-rate">
+                        <strong>৳{{ formatHeroRate(pair.rate) }}</strong>
+                        <span v-if="heroRateUnit(pair.rate)">/ {{ heroRateUnit(pair.rate) }}</span>
+                      </p>
+                      <p
+                        v-if="formatHeroMinimumCharge(pair.rate) !== null"
+                        class="hero-minimum-charge"
+                      >
+                        Minimum ৳{{ formatHeroMinimumCharge(pair.rate) }}
+                      </p>
+                    </template>
+                    <p v-else class="hero-card-unavailable">Rate unavailable</p>
+                  </div>
+                </div>
+
+                <p v-else class="hero-card-unavailable">
+                  Rate unavailable
+                </p>
+              </article>
+            </div>
           </div>
 
         </section>
@@ -547,6 +935,7 @@ watch(() => route.params.id, loadFacility)
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 28px;
   overflow: hidden;
   min-height: 235px;
   padding: 38px 42px;
@@ -558,7 +947,9 @@ watch(() => route.params.id, loadFacility)
 .hero-content {
   position: relative;
   z-index: 2;
-  max-width: 700px;
+  flex: 1 1 390px;
+  min-width: 0;
+  max-width: 560px;
 }
 
 .facility-category {
@@ -606,29 +997,289 @@ watch(() => route.params.id, loadFacility)
   text-transform: capitalize;
 }
 
-.hero-decoration {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 9px;
-  margin-right: 30px;
-  color: #bce5d9;
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 3px;
-  opacity: .8;
+.hero-availability {
+  --hero-card-gap: 12px;
+  position: relative;
+  z-index: 2;
+  flex: 0 1 420px;
+  min-width: 300px;
+  max-width: 420px;
+  padding: 15px;
+  border: 1px solid rgba(255, 255, 255, .16);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, .105);
+  box-shadow: 0 16px 35px rgba(7, 48, 40, .16);
+  backdrop-filter: blur(12px);
 }
 
-.parking-symbol {
-  display: grid;
-  place-items: center;
-  width: 115px;
-  height: 115px;
-  border: 5px solid #bce5d9;
-  border-radius: 22px;
-  font-size: 77px;
+.hero-availability-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+  color: #dbeee8;
+  font-size: 10px;
   font-weight: 800;
+  letter-spacing: 1.2px;
+}
+
+.hero-availability:focus-visible {
+  outline: 2px solid rgba(255, 255, 255, .85);
+  outline-offset: 3px;
+}
+
+.hero-live-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  letter-spacing: .4px;
+  text-transform: none;
+}
+
+.hero-live-status .live-dot {
+  width: 7px;
+  height: 7px;
+  box-shadow: 0 0 0 4px rgba(48, 196, 139, .12);
+}
+
+.hero-pricing-toggle {
+  display: none;
+  padding: 5px 8px;
+  border: 1px solid rgba(255, 255, 255, .22);
+  border-radius: 20px;
+  background: rgba(255, 255, 255, .1);
+  color: #ffffff;
+  cursor: pointer;
+  font: inherit;
+  letter-spacing: .2px;
+  white-space: nowrap;
+}
+
+.hero-card-stage {
+  position: relative;
+  min-height: 224px;
+  overflow: hidden;
+}
+
+.hero-slider-card {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  display: flex;
+  box-sizing: border-box;
+  flex-direction: column;
+  width: calc((100% - var(--hero-card-gap)) / 2);
+  overflow: hidden;
+  padding: 13px;
+  border: 1px solid rgba(255, 255, 255, .11);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, .09);
+  box-shadow: 0 5px 14px rgba(7, 48, 40, .08);
+  transition:
+    transform .48s cubic-bezier(.22, .75, .24, 1),
+    opacity .3s ease,
+    box-shadow .3s ease;
+}
+
+.hero-live-card {
+  left: 0;
+}
+
+.hero-pricing-card {
+  right: 0;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateX(calc(100% + var(--hero-card-gap)));
+}
+
+.hero-availability.is-pricing-revealed .hero-live-card {
+  transform: translateX(calc(100% + var(--hero-card-gap)));
+}
+
+.hero-availability.is-pricing-revealed .hero-pricing-card {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateX(calc(-100% - var(--hero-card-gap)));
+}
+
+.hero-availability.is-pricing-revealed .hero-slider-card {
+  box-shadow: 0 9px 22px rgba(7, 48, 40, .16);
+}
+
+.hero-card-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 10px;
+  color: #e8f7f2;
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.hero-pricing-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, .14);
+  color: #9de3c9;
+  font-size: 13px;
+}
+
+.hero-pair-list {
+  display: grid;
+  flex: 1;
+  min-height: 0;
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.hero-pair-list.has-single-pair {
+  grid-template-rows: 1fr;
+}
+
+.hero-pair {
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.hero-pair + .hero-pair {
+  padding-top: 6px;
+  border-top: 1px solid rgba(255, 255, 255, .12);
+}
+
+.hero-vehicle-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+}
+
+.hero-vehicle-row h4,
+.hero-pricing-vehicle {
+  overflow: hidden;
+  margin: 0;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.availability-indicator {
+  flex-shrink: 0;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+
+.availability-indicator.green {
+  background: #55d6a3;
+  box-shadow: 0 0 8px rgba(85, 214, 163, .65);
+}
+
+.availability-indicator.amber {
+  background: #f6c768;
+  box-shadow: 0 0 8px rgba(246, 199, 104, .55);
+}
+
+.availability-indicator.red {
+  background: #ef8585;
+  box-shadow: 0 0 8px rgba(239, 133, 133, .55);
+}
+
+.hero-slot-count {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin: 7px 0 6px;
+  color: #ffffff;
+}
+
+.hero-slot-count strong {
+  font-size: 28px;
   line-height: 1;
+  letter-spacing: -.7px;
+}
+
+.hero-slot-count small {
+  color: #cfe4de;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.hero-progress-track {
+  overflow: hidden;
+  height: 5px;
+  border-radius: 20px;
+  background: rgba(255, 255, 255, .16);
+}
+
+.hero-progress-fill {
+  height: 100%;
+  border-radius: inherit;
+  transition: width .35s ease;
+}
+
+.hero-progress-fill.green {
+  background: #55d6a3;
+}
+
+.hero-progress-fill.amber {
+  background: #f6c768;
+}
+
+.hero-progress-fill.red {
+  background: #ef8585;
+}
+
+.hero-availability-status {
+  margin: 5px 0 0;
+  color: #cfe4de;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.hero-rate {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 7px 0 0;
+  color: #cfe4de;
+}
+
+.hero-rate strong {
+  color: #ffffff;
+  font-size: 22px;
+  line-height: 1;
+}
+
+.hero-rate span,
+.hero-minimum-charge {
+  color: #cfe4de;
+  font-size: 10px;
+  line-height: 1.3;
+}
+
+.hero-minimum-charge {
+  margin: 4px 0 0;
+}
+
+.hero-card-unavailable {
+  margin: 0;
+  color: #d2e6df;
+  font-size: 10px;
 }
 
 .about-section,
@@ -1047,6 +1698,31 @@ watch(() => route.params.id, loadFacility)
   to { transform: rotate(360deg); }
 }
 
+@media (hover: none) {
+  .hero-pricing-toggle {
+    display: inline-flex;
+  }
+}
+
+@media (max-width: 900px) {
+  .facility-hero {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .hero-content {
+    flex-basis: auto;
+    max-width: 100%;
+  }
+
+  .hero-availability {
+    flex-basis: auto;
+    width: 100%;
+    min-width: 0;
+    max-width: 460px;
+  }
+}
+
 @media (max-width: 700px) {
   .details-page {
     padding: 22px 14px 40px;
@@ -1061,8 +1737,39 @@ watch(() => route.params.id, loadFacility)
     padding: 28px 23px;
   }
 
-  .hero-decoration {
-    display: none;
+  .hero-card-stage {
+    min-height: 224px;
+  }
+
+  .hero-slider-card {
+    width: 100%;
+    transition:
+      opacity .25s ease,
+      box-shadow .25s ease;
+    transform: none;
+  }
+
+  .hero-live-card {
+    opacity: 1;
+  }
+
+  .hero-pricing-card {
+    opacity: 0;
+    transform: none;
+  }
+
+  .hero-availability.is-pricing-revealed .hero-live-card {
+    opacity: 0;
+    transform: none;
+  }
+
+  .hero-availability.is-pricing-revealed .hero-pricing-card {
+    opacity: 1;
+    transform: none;
+  }
+
+  .hero-pricing-toggle {
+    display: inline-flex;
   }
 
   .about-details {
