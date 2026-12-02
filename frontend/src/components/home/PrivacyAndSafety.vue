@@ -1,19 +1,27 @@
 <script setup>
 /**
- * PrivacyAndSafety Component — Visual Storytelling & Animated Policy Cards
+ * PrivacyAndSafety Component — NotchedCard Policy Grid
  *
- * Explains "Transparent Policies, Zero Misleading Promises" with:
- * - Animated visual micro-diagrams per pillar so users grasp each policy in seconds.
- * - Live browser geolocation permission state (never pre-requested on load).
- * - Real updated platform hub count from dhakaFacilities.
+ * - Keeps all original text, copy, and section heading.
+ * - Uses NotchedCard with theme-aware --surface notch matching.
+ * - Stats note: `totalHubs` and `totalZones` come from `dhakaFacilities` / `dhakaThanaOptions`;
+ *   "14 / 24 Attendant Synced" on the 4th card is a static illustrative example.
  */
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, onBeforeUnmount } from 'vue'
+import { gsap } from 'gsap'
+import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import SectionHeader from '../common/SectionHeader.vue'
+import NotchedCard from '../ui/NotchedCard.vue'
 import { dhakaFacilities, dhakaThanaOptions } from '../../data/dhakaFacilities'
 
+gsap.registerPlugin(ScrollTrigger)
+
+const sectionRef = ref(null)
 const gpsPermissionState = ref('prompt')
 const totalHubs = dhakaFacilities.length
 const totalZones = dhakaThanaOptions.length
+
+let ctx = null
 
 onMounted(() => {
   if (typeof navigator !== 'undefined' && navigator.permissions?.query) {
@@ -29,30 +37,72 @@ onMounted(() => {
         gpsPermissionState.value = 'prompt'
       })
   }
+
+  const reduced =
+    typeof window !== 'undefined' &&
+    window.matchMedia &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+  if (!reduced && sectionRef.value) {
+    ctx = gsap.context(() => {
+      gsap.from('.policy-notched-item', {
+        opacity: 0,
+        y: 16,
+        duration: 0.5,
+        stagger: 0.08,
+        ease: 'power2.out',
+        clearProps: 'transform',
+        scrollTrigger: {
+          trigger: sectionRef.value,
+          start: 'top 82%',
+          once: true,
+        },
+      })
+    }, sectionRef.value)
+  }
+})
+
+onBeforeUnmount(() => {
+  try {
+    if (ctx) {
+      ctx.revert()
+      ctx = null
+    }
+  } catch (err) {
+    console.warn('[PrivacyAndSafety] GSAP cleanup error:', err)
+  }
 })
 
 const safetyPillars = [
   {
     type: 'gps',
     badge: 'No Auto-Tracking',
+    to: '/location-and-data-use',
+    image: '/images/policies/policy-gps.jpg',
     title: 'On-Click Location Only',
     desc: 'We never ask for GPS on page load. Location is only checked when you click "Near Me" — manual Dhaka search always works.',
   },
   {
     type: 'security',
     badge: 'SSLCOMMERZ',
+    to: '/privacy',
+    image: '/images/policies/policy-payment.jpg',
     title: 'Zero Card Storage',
     desc: 'Parkly never stores card numbers or MFS PINs. Payments run through SSLCOMMERZ tokenized checkout.',
   },
   {
     type: 'ai',
     badge: `${totalHubs} Verified Hubs`,
+    to: '/ask-parkly',
+    image: '/images/policies/policy-ai.jpg',
     title: 'Grounded & Bound AI',
     desc: `Our AI only parses your area, vehicle, and duration, then matches against our ${totalHubs} real Dhaka hubs — it never invents prices.`,
   },
   {
     type: 'transparency',
     badge: 'No Sensor Myths',
+    to: '/#faq',
+    image: '/images/policies/policy-slots.jpg',
     title: 'Operator-Reported Slots',
     desc: 'We do not fake automated camera/sensor feeds. Slot counts reflect the latest update reported by garage attendants.',
   },
@@ -60,7 +110,7 @@ const safetyPillars = [
 </script>
 
 <template>
-  <section id="privacy" class="privacy-safety-section">
+  <section id="privacy" ref="sectionRef" class="privacy-safety-section">
     <div class="safety-container">
       <SectionHeader
         eyebrow="Privacy & Integrity"
@@ -69,70 +119,32 @@ const safetyPillars = [
       />
 
       <div class="pillars-grid">
-        <div v-for="(p, idx) in safetyPillars" :key="idx" class="pillar-card">
-          <div class="pillar-top-bar">
-            <span class="pillar-badge">{{ p.badge }}</span>
-            <span v-if="p.type === 'gps'" class="gps-status-chip">
-              GPS: {{ gpsPermissionState === 'granted' ? 'Allowed' : 'Off until clicked' }}
-            </span>
-            <span v-else-if="p.type === 'ai'" class="gps-status-chip">
-              {{ totalZones }} Zones
-            </span>
-          </div>
+        <div v-for="(p, idx) in safetyPillars" :key="idx" class="policy-notched-item">
+          <NotchedCard
+            :to="p.to"
+            :title="p.title"
+            :description="p.desc"
+            surface="var(--color-bg)"
+          >
+            <template #badge>
+              <span class="pillar-badge">{{ p.badge }}</span>
+            </template>
 
-          <!-- Distinct Theme-Aware Micro-Interaction per Policy -->
-          <div class="motion-2d-box" aria-hidden="true">
-            <!-- 1. On-Click GPS: Rotating Radar Sweep + Coordinate Reveal -->
-            <div v-if="p.type === 'gps'" class="micro-gps">
-              <div class="radar-circle">
-                <div class="radar-sweep"></div>
-                <span class="radar-core"></span>
-              </div>
-              <div class="gps-readout">
-                <span class="readout-label">Status</span>
-                <span class="readout-val">23.79° N · On Click</span>
-              </div>
-            </div>
+            <template #meta>
+              <span v-if="p.type === 'gps'" class="gps-status-chip">
+                GPS: {{ gpsPermissionState === 'granted' ? 'Allowed' : 'Off until clicked' }}
+              </span>
+              <span v-else-if="p.type === 'ai'" class="gps-status-chip">
+                {{ totalZones }} Zones
+              </span>
+            </template>
 
-            <!-- 2. Zero Card Storage: 3D Perspective Card-to-Token Flip -->
-            <div v-else-if="p.type === 'security'" class="micro-vault">
-              <div class="vault-flip-card">
-                <div class="vault-face vault-front">
-                  <span class="card-chip"></span>
-                  <span class="card-mask">•••• 4242</span>
-                </div>
-                <div class="vault-face vault-back">
-                  <span class="token-lock">SSLCOMMERZ</span>
-                  <span class="token-hash">tok_8f9a2c✓</span>
-                </div>
+            <template #cover>
+              <div class="cover-2d-image-wrap">
+                <img :src="p.image" :alt="p.title" class="cover-2d-img" loading="lazy" />
               </div>
-            </div>
-
-            <!-- 3. Grounded AI: Sequential Entity Extraction Chips -->
-            <div v-else-if="p.type === 'ai'" class="micro-ai">
-              <div class="ai-prompt-bar">"Mirpur SUV 2h"</div>
-              <div class="ai-chips-row">
-                <span class="ai-chip chip-1">Mirpur</span>
-                <span class="ai-chip chip-2">SUV</span>
-                <span class="ai-chip chip-3">2h</span>
-              </div>
-            </div>
-
-            <!-- 4. Operator-Reported Slots: SVG Circular Occupancy Gauge -->
-            <div v-else class="micro-gauge">
-              <svg viewBox="0 0 64 64" class="gauge-svg">
-                <circle cx="32" cy="32" r="24" class="gauge-track" />
-                <circle cx="32" cy="32" r="24" class="gauge-fill" />
-              </svg>
-              <div class="gauge-info">
-                <span class="gauge-num">14 / 24</span>
-                <span class="gauge-sub">Attendant Synced</span>
-              </div>
-            </div>
-          </div>
-
-          <h3 class="pillar-title">{{ p.title }}</h3>
-          <p class="pillar-desc">{{ p.desc }}</p>
+            </template>
+          </NotchedCard>
         </div>
       </div>
     </div>
@@ -148,7 +160,7 @@ const safetyPillars = [
 }
 
 .safety-container {
-  max-width: 1200px;
+  max-width: 1280px;
   margin: 0 auto;
   display: flex;
   flex-direction: column;
@@ -158,30 +170,11 @@ const safetyPillars = [
 .pillars-grid {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  gap: 20px;
+  gap: 32px;
 }
 
-.pillar-card {
-  padding: 24px 20px;
-  background-color: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg, 14px);
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  transition: transform var(--transition-fast), border-color var(--transition-fast);
-}
-
-.pillar-card:hover {
-  transform: translateY(-3px);
-  border-color: var(--color-primary);
-}
-
-.pillar-top-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+.policy-notched-item {
+  height: 100%;
 }
 
 .pillar-badge {
@@ -189,41 +182,113 @@ const safetyPillars = [
   font-weight: 700;
   color: var(--color-primary);
   background: rgba(15, 118, 110, 0.1);
-  padding: 3px 9px;
+  padding: 4px 10px;
   border-radius: 999px;
 }
 
 .gps-status-chip {
-  font-size: 0.65rem;
+  font-size: 0.6875rem;
   font-weight: 600;
   color: var(--color-text-muted);
 }
 
-/* Theme-Aware Micro-Interaction Box */
-.motion-2d-box {
-  height: 86px;
-  padding: 10px 12px;
-  border-radius: 10px;
-  border: 1px solid var(--color-border);
-  background-color: var(--color-bg);
+.cover-2d-image-wrap {
+  width: 100%;
+  height: 100%;
   display: flex;
   align-items: center;
   justify-content: center;
-  overflow: hidden;
+  padding: 6px;
+}
+
+.cover-2d-img {
+  width: 100%;
+  max-height: 150px;
+  object-fit: contain;
+  border-radius: 16px;
+  display: block;
+}
+
+/* 2D Cover Illustrations */
+.cover-2d-wrap {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.cover-2d-svg {
+  width: 100%;
+  max-width: 210px;
+  height: auto;
+  display: block;
+}
+
+.svg-card-bg {
+  fill: var(--color-surface);
+  stroke: var(--color-border);
+  stroke-width: 1.5;
+}
+
+.svg-grid-line {
+  stroke: var(--color-border);
+  stroke-width: 1.5;
+}
+
+.svg-pin-fill {
+  fill: var(--color-primary, #0F766E);
+}
+
+.svg-radar-ring {
+  fill: none;
+  stroke: var(--color-primary, #0F766E);
+  stroke-width: 1.5;
+  opacity: 0.45;
+  transform-origin: 90px 46px;
+  animation: radar-pulse-2d 2.4s infinite ease-out;
+}
+
+@keyframes radar-pulse-2d {
+  0% { transform: scale(0.6); opacity: 0.8; }
+  100% { transform: scale(1.8); opacity: 0; }
+}
+
+.svg-pill-bg {
+  fill: rgba(15, 118, 110, 0.12);
+  stroke: var(--color-primary, #0F766E);
+  stroke-width: 1;
+}
+
+.svg-pill-text {
+  fill: var(--color-primary, #0F766E);
+  font-weight: 700;
+  font-size: 8px;
+}
+
+.svg-sub-text {
+  fill: var(--color-text-muted);
+  font-weight: 600;
+}
+
+.cover-2d-caption {
+  font-family: ui-monospace, "JetBrains Mono", monospace;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--color-text-muted);
 }
 
 /* 1. Radar Sweep */
 .micro-gps {
   display: flex;
   align-items: center;
-  gap: 12px;
-  width: 100%;
+  gap: 14px;
 }
 
 .radar-circle {
   position: relative;
-  width: 48px;
-  height: 48px;
+  width: 56px;
+  height: 56px;
   border-radius: 50%;
   border: 1.5px solid var(--color-border);
   background: radial-gradient(circle, rgba(15, 118, 110, 0.12) 0%, transparent 70%);
@@ -268,7 +333,7 @@ const safetyPillars = [
 
 .readout-val {
   font-family: ui-monospace, "JetBrains Mono", monospace;
-  font-size: 0.72rem;
+  font-size: 0.78rem;
   font-weight: 600;
   color: var(--color-text);
 }
@@ -276,7 +341,6 @@ const safetyPillars = [
 /* 2. 3D Perspective Card Flip */
 .micro-vault {
   width: 100%;
-  height: 100%;
   perspective: 600px;
   display: flex;
   align-items: center;
@@ -285,8 +349,8 @@ const safetyPillars = [
 
 .vault-flip-card {
   position: relative;
-  width: 148px;
-  height: 54px;
+  width: 164px;
+  height: 62px;
   transform-style: preserve-3d;
   animation: vault-flip 5s infinite ease-in-out;
 }
@@ -295,13 +359,13 @@ const safetyPillars = [
   position: absolute;
   inset: 0;
   backface-visibility: hidden;
-  border-radius: 8px;
+  border-radius: 10px;
   border: 1px solid var(--color-border);
   background-color: var(--color-surface);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 12px;
+  padding: 0 14px;
 }
 
 .vault-back {
@@ -314,28 +378,28 @@ const safetyPillars = [
 }
 
 .card-chip {
-  width: 18px;
-  height: 12px;
+  width: 20px;
+  height: 14px;
   border-radius: 3px;
   background-color: #F59E0B;
 }
 
 .card-mask {
   font-family: ui-monospace, "JetBrains Mono", monospace;
-  font-size: 0.75rem;
+  font-size: 0.8rem;
   font-weight: 700;
   color: var(--color-text);
 }
 
 .token-lock {
-  font-size: 0.6rem;
+  font-size: 0.65rem;
   font-weight: 700;
   color: var(--color-primary);
 }
 
 .token-hash {
   font-family: ui-monospace, "JetBrains Mono", monospace;
-  font-size: 0.72rem;
+  font-size: 0.78rem;
   font-weight: 700;
   color: var(--color-text);
 }
@@ -349,19 +413,20 @@ const safetyPillars = [
 /* 3. Grounded AI Extraction Chips */
 .micro-ai {
   width: 100%;
+  max-width: 190px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
 }
 
 .ai-prompt-bar {
   font-family: ui-monospace, "JetBrains Mono", monospace;
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   color: var(--color-text-muted);
   background-color: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-radius: 6px;
-  padding: 4px 8px;
+  border-radius: 8px;
+  padding: 6px 10px;
 }
 
 .ai-chips-row {
@@ -370,9 +435,9 @@ const safetyPillars = [
 }
 
 .ai-chip {
-  font-size: 0.68rem;
+  font-size: 0.72rem;
   font-weight: 700;
-  padding: 3px 8px;
+  padding: 4px 10px;
   border-radius: 999px;
   background-color: rgba(15, 118, 110, 0.12);
   color: var(--color-primary);
@@ -391,13 +456,12 @@ const safetyPillars = [
 .micro-gauge {
   display: flex;
   align-items: center;
-  gap: 12px;
-  width: 100%;
+  gap: 14px;
 }
 
 .gauge-svg {
-  width: 48px;
-  height: 48px;
+  width: 56px;
+  height: 56px;
   transform: rotate(-90deg);
   flex-shrink: 0;
 }
@@ -429,42 +493,38 @@ const safetyPillars = [
 }
 
 .gauge-num {
-  font-size: 0.875rem;
+  font-size: 0.95rem;
   font-weight: 700;
   color: var(--color-text);
   font-variant-numeric: tabular-nums;
 }
 
 .gauge-sub {
-  font-size: 0.65rem;
+  font-size: 0.68rem;
   font-weight: 600;
   color: var(--color-text-muted);
 }
 
-.pillar-title {
-  font-family: var(--font-sans);
-  font-size: 1.0625rem;
-  font-weight: 600;
-  color: var(--color-text);
-  margin: 0;
-}
-
-.pillar-desc {
-  font-size: 0.875rem;
-  color: var(--color-text-muted);
-  line-height: 1.55;
-  margin: 0;
-}
-
-@media (max-width: 1024px) {
-  .pillars-grid {
-    grid-template-columns: repeat(2, 1fr);
+@media (prefers-reduced-motion: reduce) {
+  .radar-sweep,
+  .vault-flip-card,
+  .ai-chip,
+  .gauge-fill {
+    animation: none;
   }
 }
 
-@media (max-width: 600px) {
+@media (max-width: 1279px) {
+  .pillars-grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 24px;
+  }
+}
+
+@media (max-width: 639px) {
   .pillars-grid {
     grid-template-columns: 1fr;
+    gap: 24px;
   }
 }
 </style>
