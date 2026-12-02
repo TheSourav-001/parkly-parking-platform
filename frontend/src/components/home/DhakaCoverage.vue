@@ -11,22 +11,20 @@
 import { ref, onMounted } from 'vue'
 import SectionHeader from '../common/SectionHeader.vue'
 import { useSearchFiltersStore } from '../../stores/searchFilters'
+import { dhakaThanaOptions } from '../../data/dhakaFacilities'
 
 const searchFilters = useSearchFiltersStore()
 
-const coverageAreas = ref([
-  { id: 1, name: 'Gulshan', name_bn: 'গুলশান', slug: 'gulshan', facility_count: 6, status: 'active' },
-  { id: 2, name: 'Banani & Mohakhali', name_bn: 'বনানী ও মহাখালী', slug: 'banani', facility_count: 5, status: 'active' },
-  { id: 3, name: 'Dhanmondi & New Market', name_bn: 'ধানমন্ডি ও নিউমার্কেট', slug: 'dhanmondi', facility_count: 6, status: 'active' },
-  { id: 4, name: 'Mirpur', name_bn: 'মিরপুর', slug: 'mirpur', facility_count: 5, status: 'active' },
-  { id: 5, name: 'Uttara & Airport', name_bn: 'উত্তরা ও বিমানবন্দর', slug: 'uttara', facility_count: 6, status: 'active' },
-  { id: 6, name: 'Motijheel, Paltan & Old Dhaka', name_bn: 'মতিঝিল ও পুরান ঢাকা', slug: 'motijheel', facility_count: 5, status: 'active' },
-  { id: 7, name: 'Tejgaon, Panthapath & Farmgate', name_bn: 'তেজগাঁও ও ফার্মগেট', slug: 'tejgaon', facility_count: 5, status: 'active' },
-  { id: 8, name: 'Badda, Kuril & Baridhara', name_bn: 'বাড্ডা ও বারিধারা', slug: 'badda', facility_count: 4, status: 'active' },
-  { id: 9, name: 'Shahbagh & Ramna', name_bn: 'শাহবাগ ও রমনা', slug: 'shahbagh', facility_count: 2, status: 'active' },
-  { id: 10, name: 'Mohammadpur & Shyamoli', name_bn: 'মোহাম্মদপুর ও শ্যামলী', slug: 'mohammadpur', facility_count: 2, status: 'active' },
-  { id: 11, name: 'Khilgaon & Malibagh', name_bn: 'খিলগাঁও ও মালিবাগ', slug: 'khilgaon', facility_count: 2, status: 'active' },
-])
+const coverageAreas = ref(
+  dhakaThanaOptions.map((t, idx) => ({
+    id: idx + 1,
+    name: t.name,
+    name_bn: t.name_bn,
+    slug: t.id,
+    facility_count: t.facility_count,
+    status: 'active',
+  }))
+)
 
 async function fetchCoverage() {
   try {

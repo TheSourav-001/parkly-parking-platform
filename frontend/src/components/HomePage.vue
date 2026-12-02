@@ -25,7 +25,7 @@ import VehicleDeck from './home/VehicleDeck.vue'
 import ForOperators from './home/ForOperators.vue'
 import DhakaCoverage from './home/DhakaCoverage.vue'
 import PrivacyAndSafety from './home/PrivacyAndSafety.vue'
-import RoadmapSection from './home/RoadmapSection.vue'
+import AreaCoveredMap from './home/AreaCoveredMap.vue'
 import FaqSection from './home/FaqSection.vue'
 import FinalCTA from './home/FinalCTA.vue'
 
@@ -94,8 +94,8 @@ function handleAiSearch(query) {
     <!-- 10. Privacy & Safety -->
     <PrivacyAndSafety />
 
-    <!-- 11. Product Roadmap (Planned Features) -->
-    <RoadmapSection />
+    <!-- 11. Area Covered Map (Dhaka City Coverage with Parkly Pins) -->
+    <AreaCoveredMap />
 
     <!-- 12. Frequently Asked Questions (id: support) -->
     <FaqSection />
