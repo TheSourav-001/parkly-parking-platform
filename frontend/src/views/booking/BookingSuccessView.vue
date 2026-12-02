@@ -77,7 +77,7 @@ function goHome() {
 }
 
 function goBookings() {
-  router.push('/dashboard')
+  router.push({ path: '/profile', query: { tab: 'activity' } })
 }
 
 onMounted(loadConfirmation)

@@ -68,7 +68,7 @@ Route::prefix('v1')->group(function () {
 
     // Authenticated Driver Account operations
     Route::middleware('auth:sanctum')->group(function () {
-        // Reserved for member-only features
+        Route::get('/bookings', [BookingController::class, 'index']);
     });
 
     // Support, Operator Enquiries & Newsletter (throttled & validated)
