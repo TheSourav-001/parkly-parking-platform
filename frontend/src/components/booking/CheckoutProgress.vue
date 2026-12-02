@@ -29,7 +29,11 @@ const steps = [
         }"
       >
         <div class="step-circle">
-          <span v-if="currentStep > s.step" class="check-mark">✓</span>
+          <span v-if="currentStep > s.step" class="check-mark">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="20 6 9 17 4 12"/>
+            </svg>
+          </span>
           <span v-else>{{ s.step }}</span>
         </div>
         <span class="step-text">{{ s.label }}</span>

@@ -27,7 +27,7 @@ class BookingController extends Controller
         $validated = $request->validate([
             'parking_facility_id' => 'required|exists:parking_facilities,id',
             'vehicle_type_id'     => 'required|exists:vehicle_types,id',
-            'planned_start_at'    => 'required|date|after_or_equal:now',
+            'planned_start_at'    => 'required|date|after_or_equal:today',
             'duration_minutes'    => 'required|integer|min:30|max:1440',
         ]);
 
@@ -66,7 +66,7 @@ class BookingController extends Controller
             'customer_name'         => 'required|string|max:128',
             'customer_phone'        => 'required|string|max:32',
             'customer_email'        => 'nullable|email|max:128',
-            'planned_start_at'      => 'required|date|after_or_equal:now',
+            'planned_start_at'      => 'required|date|after_or_equal:today',
             'duration_minutes'      => 'required|integer|min:30|max:1440',
         ]);
 
@@ -177,6 +177,7 @@ class BookingController extends Controller
         $rate = FacilityVehicleRate::where('parking_facility_id', $facilityId)
             ->where('vehicle_type_id', $vehicleTypeId)
             ->where('is_active', true)
+            ->orderByRaw("CASE WHEN rate_unit IN ('hourly', 'hour') THEN 0 ELSE 1 END")
             ->first();
 
         if (!$rate) {
@@ -197,7 +198,7 @@ class BookingController extends Controller
             $baseAmount = (float) $rate->min_charge_amount;
         }
 
-        $serviceFee = 10.00; // Standard ৳10 platform convenience charge
+        $serviceFee = 0.00;
         $totalAmount = $baseAmount + $serviceFee;
 
         return [

@@ -342,7 +342,12 @@ onMounted(loadBooking)
             <span class="m-lbl">AMOUNT</span>
             <strong class="m-amt font-mono">৳{{ Number(booking.total_amount).toLocaleString() }}</strong>
           </div>
-          <button type="button" class="btn-close-gw" @click="closeGateway">✕</button>
+          <button type="button" class="btn-close-gw" aria-label="Close gateway" @click="closeGateway">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="18" y1="6" x2="6" y2="18"/>
+              <line x1="6" y1="6" x2="18" y2="18"/>
+            </svg>
+          </button>
         </div>
 
         <!-- Gateway Content Body -->
@@ -495,7 +500,11 @@ onMounted(loadBooking)
             </div>
 
             <div class="pin-security-hint">
-              🔒 Encrypted directly with Central Bank payment gateway switch.
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#0d9488" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:text-bottom;margin-right:4px;">
+                <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+                <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+              </svg>
+              Encrypted directly with Central Bank payment gateway switch.
             </div>
 
             <div class="gw-actions mt-4">

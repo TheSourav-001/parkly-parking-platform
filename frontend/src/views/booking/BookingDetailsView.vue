@@ -85,30 +85,46 @@ const vehicleRates = computed(() => {
   return facility.value?.vehicle_rates || facility.value?.vehicleRates || []
 })
 
-// Compute rates from the loaded facility
+function resolveVehicleTypeId(r, index) {
+  if (r.vehicle_type_id) return Number(r.vehicle_type_id)
+  if (r.vehicle_type?.id) return Number(r.vehicle_type.id)
+  const slug = String(r.vehicle_type?.slug || '').toLowerCase()
+  const name = String(r.vehicle_type?.name || '').toLowerCase()
+  if (slug === 'car' || name.includes('car') || name.includes('sedan')) return 1
+  if (slug === 'suv' || name.includes('suv') || name.includes('4x4')) return 2
+  if (slug === 'bike' || name.includes('bike') || name.includes('motor')) return 3
+  if (slug === 'ev' || name.includes('ev')) return 4
+  return r.id || index + 1
+}
+
+function isHourlyRate(r) {
+  const u = String(r.rate_unit || 'hour').toLowerCase()
+  return u === 'hour' || u === 'hourly'
+}
+
+// Compute rates from the loaded facility (prefer hourly rate per vehicle type, keep all vehicles)
 const displayRates = computed(() => {
   if (vehicleRates.value.length > 0) {
-    const seen = new Set()
-    const unique = []
-    for (const r of vehicleRates.value) {
-      const vId = r.vehicle_type_id || r.vehicle_type?.id || r.id
-      if (!seen.has(vId)) {
-        seen.add(vId)
-        unique.push({
-          id: r.id,
+    const byVehicle = new Map()
+    vehicleRates.value.forEach((r, idx) => {
+      const vId = resolveVehicleTypeId(r, idx)
+      const existing = byVehicle.get(vId)
+      if (!existing || (!isHourlyRate(existing) && isHourlyRate(r))) {
+        byVehicle.set(vId, {
+          id: r.id || vId,
           vehicle_type_id: vId,
-          vehicle_type: r.vehicle_type || { name: 'Vehicle', icon: 'car' },
+          vehicle_type: r.vehicle_type || { name: 'Vehicle', slug: 'car' },
           rate_amount: Number(r.rate_amount) || 50,
-          rate_unit: r.rate_unit || 'hour',
+          rate_unit: isHourlyRate(r) ? 'hour' : (r.rate_unit || 'hour'),
         })
       }
-    }
-    return unique
+    })
+    return Array.from(byVehicle.values())
   }
   return [
-    { id: 1, vehicle_type_id: 1, vehicle_type: { name: 'Car / Sedan', icon: 'car' }, rate_amount: 50 },
-    { id: 2, vehicle_type_id: 2, vehicle_type: { name: 'SUV / 4x4', icon: 'suv' }, rate_amount: 70 },
-    { id: 3, vehicle_type_id: 3, vehicle_type: { name: 'Motorbike', icon: 'bike' }, rate_amount: 20 },
+    { id: 1, vehicle_type_id: 1, vehicle_type: { name: 'Car / Sedan', slug: 'car' }, rate_amount: 50, rate_unit: 'hour' },
+    { id: 2, vehicle_type_id: 2, vehicle_type: { name: 'SUV / 4x4', slug: 'suv' }, rate_amount: 70, rate_unit: 'hour' },
+    { id: 3, vehicle_type_id: 3, vehicle_type: { name: 'Motorbike', slug: 'bike' }, rate_amount: 20, rate_unit: 'hour' },
   ]
 })
 
@@ -253,13 +269,35 @@ onMounted(loadFacility)
                 @click="selectedVehicleTypeId = rate.vehicle_type_id"
               >
                 <div class="vehicle-card-check" v-if="selectedVehicleTypeId === rate.vehicle_type_id">
-                  ✓
+                  <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="20 6 9 17 4 12"></polyline>
+                  </svg>
                 </div>
                 <div class="vehicle-icon-box">
-                  <span v-if="rate.vehicle_type?.icon === 'car' || rate.vehicle_type?.name?.toLowerCase().includes('car')">🚗</span>
-                  <span v-else-if="rate.vehicle_type?.icon === 'suv' || rate.vehicle_type?.name?.toLowerCase().includes('suv')">🚙</span>
-                  <span v-else-if="rate.vehicle_type?.icon === 'bike' || rate.vehicle_type?.name?.toLowerCase().includes('bike')">🏍️</span>
-                  <span v-else>🚗</span>
+                  <!-- SUV / 4x4 -->
+                  <svg v-if="rate.vehicle_type?.slug === 'suv' || rate.vehicle_type?.name?.toLowerCase().includes('suv')" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M5 17h14v-5l-2-5H7L5 12v5z"/>
+                    <path d="M3 12h18"/>
+                    <circle cx="7.5" cy="17" r="2"/>
+                    <circle cx="16.5" cy="17" r="2"/>
+                  </svg>
+                  <!-- Motorbike -->
+                  <svg v-else-if="rate.vehicle_type?.slug === 'bike' || rate.vehicle_type?.name?.toLowerCase().includes('bike')" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="5.5" cy="17.5" r="3"/>
+                    <circle cx="18.5" cy="17.5" r="3"/>
+                    <path d="M15 6h3l2 5h-4l-4 6H5.5"/>
+                    <path d="M8 17.5L11 11h4"/>
+                  </svg>
+                  <!-- EV -->
+                  <svg v-else-if="rate.vehicle_type?.slug === 'ev' || rate.vehicle_type?.name?.toLowerCase().includes('ev')" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>
+                  </svg>
+                  <!-- Car / Sedan -->
+                  <svg v-else width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2"/>
+                    <circle cx="7" cy="17" r="2"/>
+                    <circle cx="17" cy="17" r="2"/>
+                  </svg>
                 </div>
                 <strong class="vehicle-title">{{ rate.vehicle_type?.name }}</strong>
                 <span class="vehicle-rate-teal font-mono">৳{{ Number(rate.rate_amount) }}/{{ rate.rate_unit || 'hr' }}</span>
@@ -273,7 +311,12 @@ onMounted(loadFacility)
                   License Plate Number <span class="req-star">*</span>
                 </label>
                 <div class="input-with-icon">
-                  <span class="icon-prefix">🚗</span>
+                  <span class="icon-prefix" aria-hidden="true">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <rect x="2" y="7" width="20" height="10" rx="2"/>
+                      <path d="M6 12h12"/>
+                    </svg>
+                  </span>
                   <input
                     id="plateNumber"
                     type="text"
@@ -291,7 +334,12 @@ onMounted(loadFacility)
                   Make &amp; Model <span class="req-star">*</span>
                 </label>
                 <div class="input-with-icon">
-                  <span class="icon-prefix">🏷️</span>
+                  <span class="icon-prefix" aria-hidden="true">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/>
+                      <line x1="7" y1="7" x2="7.01" y2="7"/>
+                    </svg>
+                  </span>
                   <input
                     id="vehicleModel"
                     type="text"
@@ -309,7 +357,11 @@ onMounted(loadFacility)
                   Vehicle Exterior Color
                 </label>
                 <div class="input-with-icon">
-                  <span class="icon-prefix">🎨</span>
+                  <span class="icon-prefix" aria-hidden="true">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/>
+                    </svg>
+                  </span>
                   <input
                     id="vehicleColor"
                     type="text"
@@ -330,7 +382,14 @@ onMounted(loadFacility)
               <div class="input-field-group">
                 <label for="parkingDate">Parking Date <span class="req-star">*</span></label>
                 <div class="input-with-icon">
-                  <span class="icon-prefix">📅</span>
+                  <span class="icon-prefix" aria-hidden="true">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/>
+                      <line x1="16" y1="2" x2="16" y2="6"/>
+                      <line x1="8" y1="2" x2="8" y2="6"/>
+                      <line x1="3" y1="10" x2="21" y2="10"/>
+                    </svg>
+                  </span>
                   <input
                     id="parkingDate"
                     type="date"
@@ -343,7 +402,12 @@ onMounted(loadFacility)
               <div class="input-field-group">
                 <label for="parkingTime">Entry Window Start <span class="req-star">*</span></label>
                 <div class="input-with-icon">
-                  <span class="icon-prefix">⏰</span>
+                  <span class="icon-prefix" aria-hidden="true">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <circle cx="12" cy="12" r="10"/>
+                      <polyline points="12 6 12 12 16 14"/>
+                    </svg>
+                  </span>
                   <input
                     id="parkingTime"
                     type="time"
@@ -391,7 +455,12 @@ onMounted(loadFacility)
               <div class="input-field-group">
                 <label for="fullName">Primary Driver Name <span class="req-star">*</span></label>
                 <div class="input-with-icon">
-                  <span class="icon-prefix">👤</span>
+                  <span class="icon-prefix" aria-hidden="true">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+                      <circle cx="12" cy="7" r="4"/>
+                    </svg>
+                  </span>
                   <input
                     id="fullName"
                     type="text"
@@ -406,7 +475,11 @@ onMounted(loadFacility)
               <div class="input-field-group">
                 <label for="phoneNo">Primary Mobile Number <span class="req-star">*</span></label>
                 <div class="input-with-icon">
-                  <span class="icon-prefix">📞</span>
+                  <span class="icon-prefix" aria-hidden="true">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/>
+                    </svg>
+                  </span>
                   <input
                     id="phoneNo"
                     type="tel"
@@ -421,7 +494,12 @@ onMounted(loadFacility)
               <div class="input-field-group">
                 <label for="emailAddr">Tax Invoice Email <span class="req-star">*</span></label>
                 <div class="input-with-icon">
-                  <span class="icon-prefix">✉️</span>
+                  <span class="icon-prefix" aria-hidden="true">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/>
+                      <polyline points="22,6 12,13 2,6"/>
+                    </svg>
+                  </span>
                   <input
                     id="emailAddr"
                     type="email"
@@ -435,7 +513,14 @@ onMounted(loadFacility)
               <div class="input-field-group">
                 <label for="drivingLicense">Driving License No. (BRTA)</label>
                 <div class="input-with-icon">
-                  <span class="icon-prefix">🪪</span>
+                  <span class="icon-prefix" aria-hidden="true">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <rect x="2" y="4" width="20" height="16" rx="2"/>
+                      <circle cx="8" cy="11" r="2"/>
+                      <path d="M14 10h4"/>
+                      <path d="M14 14h4"/>
+                    </svg>
+                  </span>
                   <input
                     id="drivingLicense"
                     type="text"
@@ -449,7 +534,13 @@ onMounted(loadFacility)
               <div class="input-field-group">
                 <label for="emergencyContact">Emergency Phone</label>
                 <div class="input-with-icon">
-                  <span class="icon-prefix">🆘</span>
+                  <span class="icon-prefix" aria-hidden="true">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                      <line x1="12" y1="8" x2="12" y2="12"/>
+                      <line x1="12" y1="16" x2="12.01" y2="16"/>
+                    </svg>
+                  </span>
                   <input
                     id="emergencyContact"
                     type="tel"
@@ -463,7 +554,14 @@ onMounted(loadFacility)
               <div class="input-field-group">
                 <label for="notes">Marshal Note / Gate Request</label>
                 <div class="input-with-icon">
-                  <span class="icon-prefix">📝</span>
+                  <span class="icon-prefix" aria-hidden="true">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                      <polyline points="14 2 14 8 20 8"/>
+                      <line x1="16" y1="13" x2="8" y2="13"/>
+                      <line x1="16" y1="17" x2="8" y2="17"/>
+                    </svg>
+                  </span>
                   <input
                     id="notes"
                     type="text"
@@ -787,8 +885,15 @@ onMounted(loadFacility)
 }
 
 .vehicle-icon-box {
-  font-size: 26px;
-  margin-bottom: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #475569;
+  margin-bottom: 8px;
+}
+
+.vehicle-card-btn.is-selected .vehicle-icon-box {
+  color: #0d9488;
 }
 
 .vehicle-title {
@@ -848,9 +953,11 @@ onMounted(loadFacility)
 .icon-prefix {
   position: absolute;
   left: 12px;
-  font-size: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #64748b;
   pointer-events: none;
-  opacity: 0.8;
 }
 
 .styled-text-input {
