@@ -5,6 +5,7 @@ import { useAuthStore } from '../../stores/auth'
 import api from '../../services/api'
 import { bookingService } from '../../services/bookingService'
 import CheckoutProgress from '../../components/booking/CheckoutProgress.vue'
+import { dhakaFacilities } from '../../data/dhakaFacilities'
 
 const route = useRoute()
 const router = useRouter()
@@ -152,6 +153,15 @@ const parkingCharge = computed(() => {
 async function loadFacility() {
   loading.value = true
   try {
+    // A stale local ID may not exist in a reseeded database. Keep the matching
+    // local facility as a fallback so its stable name is still sent on booking.
+    const localFacility = dhakaFacilities.find(
+      (item) => String(item.id) === String(route.params.facilityId)
+    )
+    if (localFacility) {
+      facility.value = localFacility
+    }
+
     // 1. If facility object was passed in query, use it first
     if (route.query.facility) {
       try {
