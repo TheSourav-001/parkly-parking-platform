@@ -50,6 +50,8 @@ class BookingController extends Controller
      */
     public function calculate(Request $request): JsonResponse
     {
+        $this->ensureSeededData();
+
         $validated = $request->validate([
             'parking_facility_id' => 'required|exists:parking_facilities,id',
             'vehicle_type_id'     => 'required|exists:vehicle_types,id',
@@ -83,6 +85,8 @@ class BookingController extends Controller
      */
     public function store(Request $request): JsonResponse
     {
+        $this->ensureSeededData();
+
         $user = $request->user('sanctum') ?? $request->user();
 
         $validated = $request->validate([
@@ -242,5 +246,15 @@ class BookingController extends Controller
                 'currency'         => 'BDT',
             ],
         ];
+    }
+
+    /**
+     * Ensure vehicle types and parking facilities are seeded if a teammate's DB is empty.
+     */
+    protected function ensureSeededData(): void
+    {
+        if (VehicleType::count() === 0 || ParkingFacility::count() === 0) {
+            (new \Database\Seeders\ParkingFacilitySeeder())->run();
+        }
     }
 }
