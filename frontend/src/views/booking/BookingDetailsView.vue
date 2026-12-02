@@ -184,7 +184,11 @@ async function handleContinue() {
   try {
     const payload = {
       parking_facility_id: facility.value?.id || Number(route.params.facilityId) || 1,
+      // The database ID can differ from the local fallback dataset after reseeding.
+      // Send stable identifiers so the API can resolve the correct database records.
+      parking_facility_name: facility.value?.name || '',
       vehicle_type_id: selectedRate.value?.vehicle_type_id || 1,
+      vehicle_type_slug: selectedRate.value?.vehicle_type?.slug || '',
       vehicle_plate_number: plateNumber.value.trim() || 'DHA-11-2024',
       customer_name: customerInfo.name.trim() || 'Adnan Rahman',
       customer_phone: customerInfo.phone.trim() || '+880 1712-345678',
