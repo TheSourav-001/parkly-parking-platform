@@ -23,6 +23,7 @@ import {
   dhakaAreaMap,
 } from '../../data/dhakaFacilities'
 import { useStreetImagery } from '../../composables/useStreetImagery'
+import { sendAskParklyMessage } from '../../services/parklyAiService'
 
 const router = useRouter()
 const { loadPhotosForFacilities, getPhotoForFacility, getSourceForFacility } = useStreetImagery()
@@ -88,7 +89,11 @@ const selectedAreaCountHint = computed(() => {
 })
 
 onMounted(async () => {
-  searchFilters.initFromUrlAndStorage()
+  // Always start clean on page refresh: nothing pre-selected or pre-searched
+  searchFilters.selectedThana = ''
+  searchFilters.selectedArea = ''
+  hasSearched.value = false
+  searchResults.value = []
 
   // Optionally sync with live backend inventory if available
   try {
@@ -102,11 +107,6 @@ onMounted(async () => {
     }
   } catch {
     // Graceful fallback to complete Dhaka directory
-  }
-
-  if (searchFilters.selectedThana) {
-    updateAreasForThana(searchFilters.selectedThana)
-    handleSearch()
   }
 })
 
@@ -189,20 +189,88 @@ function openFacilityStreetView(facility) {
   }
 }
 
-function handleAiSubmit() {
-  if (!aiQuery.value.trim()) return
-  emit('aiSearch', aiQuery.value)
-  const q = aiQuery.value.toLowerCase()
-  const matched = allFacilitiesInventory.value.filter(f =>
-    f.name.toLowerCase().includes(q) ||
-    f.address_text.toLowerCase().includes(q) ||
-    (f.thana && q.includes(f.thana))
-  )
-  hasSearched.value = true
-  searchResults.value = matched.length > 0 ? matched : allFacilitiesInventory.value.slice(0, 8)
+const aiChatBodyRef = ref(null)
+const isAiSending = ref(false)
+const isAiListening = ref(false)
+const aiVoiceLang = ref('bn-BD')
+const aiMessages = ref([
+  {
+    id: 1,
+    role: 'assistant',
+    content: 'আসসালামু আলাইকুম! আলতু-ফালতু পিরিতের আলাপ না করে দরকারি কথা বলেন — ঢাকার কোন এলাকায়, কোন গাড়ির জন্য পার্কিং খুঁজছেন বা কী জানতে চান?',
+    facilities: [],
+  },
+])
+
+function scrollAiToBottom() {
   nextTick(() => {
-    if (mapRef.value?.fitBoundsToFacilities) {
-      mapRef.value.fitBoundsToFacilities(searchResults.value)
+    if (aiChatBodyRef.value) {
+      aiChatBodyRef.value.scrollTop = aiChatBodyRef.value.scrollHeight
+    }
+  })
+}
+
+async function handleAiSubmit() {
+  const text = aiQuery.value.trim()
+  if (!text || isAiSending.value) return
+  emit('aiSearch', text)
+
+  aiMessages.value.push({ id: Date.now(), role: 'user', content: text, facilities: [] })
+  aiQuery.value = ''
+  isAiSending.value = true
+  scrollAiToBottom()
+
+  try {
+    const history = aiMessages.value.map((m) => ({ role: m.role, content: m.content }))
+    const { reply, facilities } = await sendAskParklyMessage(history)
+    aiMessages.value.push({
+      id: Date.now() + 1,
+      role: 'assistant',
+      content: reply,
+      facilities: facilities || [],
+    })
+    if (facilities && facilities.length > 0) {
+      searchResults.value = facilities
+      hasSearched.value = true
+      loadPhotosForFacilities(facilities)
+      nextTick(() => {
+        if (mapRef.value?.fitBoundsToFacilities) {
+          mapRef.value.fitBoundsToFacilities(facilities)
+        }
+      })
+    }
+  } finally {
+    isAiSending.value = false
+    scrollAiToBottom()
+  }
+}
+
+function toggleInlineVoice() {
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition
+  if (!SpeechRecognition) return
+  const rec = new SpeechRecognition()
+  rec.lang = aiVoiceLang.value
+  rec.interimResults = false
+  rec.onstart = () => { isAiListening.value = true }
+  rec.onresult = (e) => {
+    const t = e.results?.[0]?.[0]?.transcript || ''
+    if (t) {
+      aiQuery.value = t
+      handleAiSubmit()
+    }
+  }
+  rec.onerror = () => { isAiListening.value = false }
+  rec.onend = () => { isAiListening.value = false }
+  rec.start()
+}
+
+function previewAiFacilityOnMap(fac) {
+  searchResults.value = [fac]
+  hasSearched.value = true
+  selectedFacilityId.value = fac.id
+  nextTick(() => {
+    if (mapRef.value?.flyTo) {
+      mapRef.value.flyTo(parseFloat(fac.latitude), parseFloat(fac.longitude), 17)
     }
   })
 }
@@ -416,13 +484,55 @@ function openFacilityDetails(id) {
             </AppButton>
           </div>
 
-          <!-- Mode 2: AI Search Form -->
+          <!-- Mode 2: Compact Inline AI Chatbot (Same Size as Search Card) -->
           <div v-else class="search-ai-card">
+            <div ref="aiChatBodyRef" class="inline-ai-messages">
+              <div
+                v-for="msg in aiMessages"
+                :key="msg.id"
+                class="inline-msg-row"
+                :class="msg.role === 'user' ? 'is-user' : 'is-ai'"
+              >
+                <div class="inline-msg-bubble">
+                  <p class="inline-msg-text">{{ msg.content }}</p>
+                  <div v-if="msg.facilities && msg.facilities.length > 0" class="inline-ai-facs">
+                    <div v-for="fac in msg.facilities" :key="fac.id" class="inline-fac-pill">
+                      <span class="inline-fac-name">{{ fac.name }} (৳{{ fac.vehicle_rates?.[0]?.rate_amount || 50 }}/hr)</span>
+                      <div class="inline-fac-btns">
+                        <button type="button" class="inline-fac-btn" @click="previewAiFacilityOnMap(fac)">Map</button>
+                        <button type="button" class="inline-fac-btn is-primary" @click="router.push(`/parking/${fac.id}`)">Details →</button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div v-if="isAiSending" class="inline-msg-row is-ai">
+                <div class="inline-msg-bubble">Thinking...</div>
+              </div>
+            </div>
+
             <div class="ai-input-wrapper">
+              <button
+                type="button"
+                class="inline-mic-btn"
+                :class="{ 'is-listening': isAiListening }"
+                title="Voice Input (Bangla / English)"
+                @click="toggleInlineVoice"
+              >
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
+                  <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+                  <line x1="12" y1="19" x2="12" y2="22" />
+                </svg>
+              </button>
+              <select v-model="aiVoiceLang" class="inline-lang-sel" aria-label="Voice Language">
+                <option value="bn-BD">বাং</option>
+                <option value="en-US">EN</option>
+              </select>
               <input
                 v-model="aiQuery"
                 type="text"
-                placeholder="Ask e.g. 'Covered parking near Gulshan-2 for an SUV'..."
+                placeholder="যেকোনো ভাষায় লিখুন বা মাইকে বলুন..."
                 class="ai-input-control"
                 @keyup.enter="handleAiSubmit"
               />
@@ -431,30 +541,16 @@ function openFacilityDetails(id) {
                 size="sm"
                 pill
                 class="ai-submit-btn"
+                :disabled="isAiSending"
                 @click="handleAiSubmit"
               >
-                Ask AI
+                Send
               </AppButton>
-            </div>
-
-            <div class="ai-suggestions-row">
-              <span class="suggestions-label">Try asking:</span>
-              <div class="suggestions-chips">
-                <button
-                  v-for="(prompt, index) in sampleAiPrompts"
-                  :key="index"
-                  type="button"
-                  class="suggestion-chip"
-                  @click="pickAiPrompt(prompt)"
-                >
-                  "{{ prompt }}"
-                </button>
-              </div>
             </div>
           </div>
 
-          <!-- Search Results List (Shown on Search) -->
-          <div class="discovery-results">
+          <!-- Search Results List (Only shown in Direct Search mode) -->
+          <div v-if="!isAiMode" class="discovery-results">
             <div class="results-top-bar">
               <span class="results-heading">
                 {{ hasSearched ? 'Search Results' : 'Search Required' }}
@@ -1031,5 +1127,129 @@ function openFacilityDetails(id) {
   border-radius: var(--radius-xl, 16px);
   overflow: hidden;
   border: 1px solid var(--color-border);
+}
+
+/* Compact Inline AI Chatbot Styles */
+.inline-ai-messages {
+  height: 360px;
+  max-height: 360px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-right: 4px;
+}
+
+.inline-msg-row {
+  display: flex;
+}
+
+.inline-msg-row.is-user {
+  justify-content: flex-end;
+}
+
+.inline-msg-row.is-ai {
+  justify-content: flex-start;
+}
+
+.inline-msg-bubble {
+  max-width: 88%;
+  padding: 8px 12px;
+  border-radius: 12px;
+  font-size: 0.8125rem;
+  line-height: 1.45;
+}
+
+.inline-msg-row.is-user .inline-msg-bubble {
+  background-color: var(--color-primary);
+  color: #FFFFFF;
+}
+
+.inline-msg-row.is-ai .inline-msg-bubble {
+  background-color: var(--color-bg);
+  color: var(--color-text);
+  border: 1px solid var(--color-border);
+}
+
+.inline-msg-text {
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+.inline-ai-facs {
+  margin-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.inline-fac-pill {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  font-size: 0.72rem;
+}
+
+.inline-fac-name {
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.inline-fac-btns {
+  display: inline-flex;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.inline-fac-btn {
+  padding: 3px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--color-border);
+  background-color: var(--color-bg);
+  color: var(--color-text);
+  font-size: 0.68rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.inline-fac-btn.is-primary {
+  background-color: var(--color-primary);
+  border-color: var(--color-primary);
+  color: #FFFFFF;
+}
+
+.inline-mic-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 1px solid var(--color-border);
+  background-color: var(--color-bg);
+  color: var(--color-text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.inline-mic-btn.is-listening {
+  background-color: #DC2626;
+  border-color: #DC2626;
+  color: #FFFFFF;
+}
+
+.inline-lang-sel {
+  padding: 4px 6px;
+  border-radius: 8px;
+  border: 1px solid var(--color-border);
+  background-color: var(--color-bg);
+  color: var(--color-text);
+  font-size: 0.72rem;
+  font-weight: 600;
 }
 </style>

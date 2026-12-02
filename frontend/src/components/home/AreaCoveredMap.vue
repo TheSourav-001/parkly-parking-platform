@@ -20,20 +20,23 @@ let mapInstance = null
 let tileLayer = null
 const mapMode = ref('street') // 'street' | 'satellite'
 
-// Real GPS coordinates for all 11 covered Dhaka zones
+// Real GPS coordinates for all 11 covered Dhaka zones (counts synced dynamically from dhakaFacilities)
 const dhakaZoneCoords = [
-  { slug: 'uttara', name: 'Uttara & Airport', count: 6, lat: 23.8720, lng: 90.3980 },
-  { slug: 'mirpur', name: 'Mirpur', count: 5, lat: 23.8069, lng: 90.3687 },
-  { slug: 'badda', name: 'Badda & Kuril', count: 4, lat: 23.8139, lng: 90.4256 },
-  { slug: 'gulshan', name: 'Gulshan', count: 6, lat: 23.7865, lng: 90.4160 },
-  { slug: 'banani', name: 'Banani & Mohakhali', count: 5, lat: 23.7937, lng: 90.4066 },
-  { slug: 'mohammadpur', name: 'Mohammadpur', count: 2, lat: 23.7658, lng: 90.3584 },
-  { slug: 'tejgaon', name: 'Tejgaon & Farmgate', count: 5, lat: 23.7535, lng: 90.3915 },
-  { slug: 'khilgaon', name: 'Khilgaon & Malibagh', count: 2, lat: 23.7516, lng: 90.4223 },
-  { slug: 'dhanmondi', name: 'Dhanmondi', count: 6, lat: 23.7466, lng: 90.3738 },
-  { slug: 'shahbagh', name: 'Shahbagh & Ramna', count: 2, lat: 23.7378, lng: 90.3953 },
-  { slug: 'motijheel', name: 'Motijheel & Old Dhaka', count: 5, lat: 23.7294, lng: 90.4175 },
-]
+  { slug: 'uttara', name: 'Uttara & Airport', lat: 23.8720, lng: 90.3980 },
+  { slug: 'mirpur', name: 'Mirpur', lat: 23.8069, lng: 90.3687 },
+  { slug: 'badda', name: 'Badda & Kuril', lat: 23.8139, lng: 90.4256 },
+  { slug: 'gulshan', name: 'Gulshan', lat: 23.7865, lng: 90.4160 },
+  { slug: 'banani', name: 'Banani & Mohakhali', lat: 23.7937, lng: 90.4066 },
+  { slug: 'mohammadpur', name: 'Mohammadpur', lat: 23.7658, lng: 90.3584 },
+  { slug: 'tejgaon', name: 'Tejgaon & Farmgate', lat: 23.7535, lng: 90.3915 },
+  { slug: 'khilgaon', name: 'Khilgaon & Malibagh', lat: 23.7516, lng: 90.4223 },
+  { slug: 'dhanmondi', name: 'Dhanmondi', lat: 23.7466, lng: 90.3738 },
+  { slug: 'shahbagh', name: 'Shahbagh & Ramna', lat: 23.7378, lng: 90.3953 },
+  { slug: 'motijheel', name: 'Motijheel & Old Dhaka', lat: 23.7294, lng: 90.4175 },
+].map((z) => ({
+  ...z,
+  count: dhakaFacilities.filter((f) => f.thana === z.slug).length,
+}))
 
 function selectZone(slug) {
   searchFilters.setThana(slug)

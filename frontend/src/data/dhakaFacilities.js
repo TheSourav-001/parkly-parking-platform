@@ -881,6 +881,116 @@ export const dhakaFacilities = [
   },
 ]
 
+// 60+ Additional Real Dhaka Parking Locations (Total: 108 Real Dhaka Hubs)
+const extraRealDhakaLocations = [
+  // Gulshan (+6 -> 12)
+  [49, 'The Westin Dhaka Basement Parking', 'gulshan', 'gulshan-2', 'Hotel Basement', 'Main Gulshan Ave, Plot 01, Road 45, Gulshan-2, Dhaka 1212', 23.7933, 90.4149, 80, 100, 30, 120, 42],
+  [50, 'Renaissance Dhaka Gulshan Hotel Parking', 'gulshan', 'gulshan-1', 'Hotel Basement', '78 Gulshan Ave, Gulshan-1, Dhaka 1212', 23.7819, 90.4170, 80, 100, 30, 90, 31],
+  [51, 'Amari Dhaka Basement Parking', 'gulshan', 'gulshan-2', 'Hotel Basement', '47 Road 41, Gulshan-2, Dhaka 1212', 23.7912, 90.4158, 70, 90, 25, 70, 22],
+  [52, 'Unimart & Chef’s Table Gulshan-2 Parking', 'gulshan', 'gulshan-2', 'Mall Basement', 'Road 90, Gulshan-2, Dhaka 1212', 23.7955, 90.4177, 60, 80, 20, 110, 38],
+  [53, 'United Hospital Visitor Parking Lot', 'gulshan', 'gulshan-2', 'Hospital Visitor Lot', 'Plot 15, Road 71, Gulshan-2, Dhaka 1212', 23.8047, 90.4156, 60, 80, 20, 130, 44],
+  [54, 'Labaid / Gulshan-1 Link Rd Commercial Bay', 'gulshan', 'gulshan-1', 'Commercial Garage', 'Plot 16, Road 136, Gulshan-1, Dhaka 1212', 23.7795, 90.4188, 70, 90, 25, 50, 17],
+
+  // Banani & Mohakhali (+5 -> 10)
+  [55, 'Sheraton Dhaka (Banani) Basement Garage', 'banani', 'kemal-ataturk', 'Hotel Basement', '44 Kemal Ataturk Ave, Banani, Dhaka 1213', 23.7939, 90.4055, 80, 100, 30, 140, 48],
+  [56, 'Abedin Tower & Kemal Ataturk Parking', 'banani', 'kemal-ataturk', 'Commercial Garage', '35 Kemal Ataturk Ave, Banani, Dhaka 1213', 23.7933, 90.4045, 70, 90, 25, 60, 19],
+  [57, 'Banani Chairman Bari Public Parking', 'banani', 'banani-road-11', 'Public Lot', 'Airport Rd, Chairman Bari, Banani, Dhaka 1213', 23.7885, 90.4021, 50, 70, 20, 55, 21],
+  [58, 'icddr,b / Mohakhali Health Complex Parking', 'banani', 'mohakhali', 'Hospital Visitor Lot', '68 Shaheed Tajuddin Ahmed Sarani, Mohakhali, Dhaka 1212', 23.7770, 90.4002, 40, 60, 15, 80, 29],
+  [59, 'Titumir College & Mohakhali Bus Terminal Lot', 'banani', 'mohakhali', 'Public Transit Lot', 'AK Khandakar Rd, Mohakhali, Dhaka 1212', 23.7787, 90.4084, 40, 60, 15, 75, 24],
+
+  // Dhanmondi & New Market (+6 -> 12)
+  [60, 'Labaid Specialized Hospital Parking (Dhanmondi)', 'dhanmondi', 'dhanmondi-lake', 'Hospital Visitor Lot', 'House 06, Road 04, Dhanmondi, Dhaka 1205', 23.7412, 90.3827, 60, 80, 20, 95, 28],
+  [61, 'Ibn Sina Hospital Parking (Dhanmondi 15)', 'dhanmondi', 'dhanmondi-lake', 'Hospital Visitor Lot', 'House 48, Road 9/A, Satmasjid Rd, Dhanmondi 1209', 23.7445, 90.3712, 50, 70, 20, 70, 21],
+  [62, 'Genetic Plaza & Dhanmondi 27 Parking', 'dhanmondi', 'dhanmondi-27', 'Mall Basement', 'Plot 16, Road 27 (old), Dhanmondi, Dhaka 1209', 23.7538, 90.3749, 60, 80, 20, 55, 16],
+  [63, 'Orchard Point Basement Parking (Road 7)', 'dhanmondi', 'dhanmondi-lake', 'Mall Basement', 'Plot 17, Road 7, Mirpur Rd, Dhanmondi 1205', 23.7438, 90.3820, 50, 70, 20, 50, 18],
+  [64, 'Mascot / Science Lab City College Zone', 'dhanmondi', 'new-market', 'Public Lot', 'Mirpur Rd, Science Laboratory Intersection, Dhaka 1205', 23.7389, 90.3834, 40, 60, 15, 65, 23],
+  [65, 'Nilkhet & Katabon Book Market Parking', 'dhanmondi', 'new-market', 'On-Street Zone (DSCC)', 'Nilkhet Rd, Near Dhaka University Gate, Dhaka 1205', 23.7336, 90.3861, 40, 60, 15, 70, 20],
+
+  // Tejgaon, Panthapath & Farmgate (+6 -> 11)
+  [66, 'BRB Hospital Basement Parking (Panthapath)', 'tejgaon', 'panthapath', 'Hospital Visitor Lot', '77/A East Rajabazar, West Panthapath, Dhaka 1215', 23.7524, 90.3835, 60, 80, 20, 80, 27],
+  [67, 'Hotel Sonargaon (Pan Pacific) Parking', 'tejgaon', 'kawran-bazar', 'Hotel Basement', '107 Kazi Nazrul Islam Ave, Kawran Bazar, Dhaka 1215', 23.7495, 90.3941, 80, 100, 30, 180, 65],
+  [68, 'SAARC Fountain & PetroBangla Zone Parking', 'tejgaon', 'kawran-bazar', 'On-Street Zone (DNCC)', 'Kawran Bazar C/A, Dhaka 1215', 23.7501, 90.3924, 50, 70, 20, 60, 19],
+  [69, 'Bijoy Sarani & Bangabandhu Novo Theatre Lot', 'tejgaon', 'farmgate', 'Public Lot', 'Bijoy Sarani, Tejgaon, Dhaka 1215', 23.7634, 90.3887, 40, 60, 15, 120, 54],
+  [70, 'Nakhalpara / Tejgaon Rail Crossing Hub', 'tejgaon', 'tejgaon-link', 'Public Lot', 'Shaheed Tajuddin Ahmed Sarani, Tejgaon, Dhaka 1208', 23.7652, 90.3992, 40, 60, 15, 50, 18],
+  [71, 'Aarong Tejgaon Flagship Basement Parking', 'tejgaon', 'tejgaon-link', 'Mall Basement', 'Tejgaon-Gulshan Link Rd, Dhaka 1208', 23.7690, 90.4071, 50, 70, 20, 85, 32],
+
+  // Motijheel, Paltan & Old Dhaka (+7 -> 12)
+  [72, 'Bangladesh Bank & Sena Kalyan Bhaban Parking', 'motijheel', 'motijheel-ca', 'Commercial Garage', '195 Motijheel C/A, Dhaka 1000', 23.7263, 90.4209, 60, 80, 20, 110, 36],
+  [73, 'Kamalapur Railway Station Public Parking', 'motijheel', 'motijheel-ca', 'Park & Ride', 'Atish Dipankar Rd, Kamalapur, Dhaka 1217', 23.7320, 90.4264, 40, 60, 15, 160, 59],
+  [74, 'Bangabandhu National Stadium & Polton Lot', 'motijheel', 'paltan', 'Public Lot', 'Stadium Market, Purana Paltan, Dhaka 1000', 23.7282, 90.4133, 40, 60, 15, 130, 48],
+  [75, 'Gulistan & Bangabhaban North Zone Parking', 'motijheel', 'paltan', 'On-Street Zone (DSCC)', 'Bangabandhu Ave, Gulistan, Dhaka 1000', 23.7252, 90.4114, 40, 60, 15, 85, 22],
+  [76, 'Ahsan Manzil & Islampur Public Lot', 'motijheel', 'old-dhaka', 'Public Lot', 'Islampur Rd, Old Dhaka 1100', 23.7086, 90.4060, 40, 60, 15, 55, 14],
+  [77, 'Lalbagh Fort Visitor Parking Zone', 'motijheel', 'old-dhaka', 'Public Lot', 'Lalbagh Rd, Old Dhaka 1211', 23.7189, 90.3881, 40, 60, 15, 70, 25],
+  [78, 'Mitford Hospital & Babubazar Bridge Lot', 'motijheel', 'old-dhaka', 'Hospital Visitor Lot', 'Mitford Rd, Old Dhaka 1100', 23.7116, 90.4012, 40, 60, 15, 65, 18],
+
+  // Uttara & Airport (+7 -> 13)
+  [79, 'Hazrat Shahjalal Int’l Airport Multi-Level Car Park', 'uttara', 'nikunja-airport', 'Multi-Level Garage', 'Airport Rd, Kurmitola, Dhaka 1229', 23.8433, 90.4029, 80, 100, 30, 400, 145],
+  [80, 'Le Méridien Dhaka Basement Garage', 'uttara', 'nikunja-airport', 'Hotel Basement', '79/A Commercial Area, Airport Rd, Nikunja-2, Dhaka 1229', 23.8315, 90.4170, 80, 100, 30, 150, 58],
+  [81, 'Radisson Blu Water Garden Parking', 'uttara', 'nikunja-airport', 'Hotel Basement', 'Airport Rd, Dhaka Cantonment, Dhaka 1206', 23.8165, 90.4083, 80, 100, 30, 160, 62],
+  [82, 'Uttara Sector 11 Zamzam & Milestone Zone', 'uttara', 'uttara-sec-13', 'Public Lot', 'Gareeb-E-Newaz Ave, Sector 11, Uttara, Dhaka 1230', 23.8758, 90.3897, 50, 70, 20, 65, 24],
+  [83, 'Uttara Center Metro Station Park & Ride', 'uttara', 'uttara-sec-13', 'Park & Ride', 'Avenue 4, Sector 15, Uttara, Dhaka 1230', 23.8601, 90.3563, 40, 60, 15, 140, 66],
+  [84, 'Jasimuddin Road / Uttara Sector 3 Hub', 'uttara', 'uttara-sec-3', 'Public Lot', 'Jasimuddin Ave, Sector 3, Uttara, Dhaka 1230', 23.8615, 90.4005, 50, 70, 20, 60, 21],
+  [85, 'House Building & Azampur Market Parking', 'uttara', 'uttara-sec-7', 'Public Market Lot', 'Dhaka-Mymensingh Hwy, Azampur, Uttara, Dhaka 1230', 23.8687, 90.4009, 40, 60, 15, 75, 23],
+
+  // Mirpur (+7 -> 12)
+  [86, 'Bangladesh National Zoo Public Parking (Mirpur 1)', 'mirpur', 'mirpur-1', 'Public Lot', 'Chiriakhana Rd, Mirpur-1, Dhaka 1216', 23.8124, 90.3471, 40, 60, 15, 180, 76],
+  [87, 'National Botanical Garden Visitor Lot', 'mirpur', 'mirpur-1', 'Public Lot', 'Botanical Garden Rd, Mirpur-1, Dhaka 1216', 23.8169, 90.3484, 40, 60, 15, 120, 52],
+  [88, 'Mirpur 12 Metro Station Park & Ride', 'mirpur', 'mirpur-dohs', 'Park & Ride', 'Pallabi / Mirpur 12 Bus Stand, Dhaka 1216', 23.8286, 90.3640, 40, 60, 15, 110, 44],
+  [89, 'Shewrapara Metro & Begum Rokeya Sarani Lot', 'mirpur', 'mirpur-10', 'Park & Ride', 'West Shewrapara, Mirpur, Dhaka 1216', 23.7916, 90.3752, 40, 60, 15, 70, 27],
+  [90, 'Kazipara Metro Corridor Parking Bay', 'mirpur', 'mirpur-10', 'Park & Ride', 'Kazipara, Begum Rokeya Sarani, Mirpur, Dhaka 1216', 23.7985, 90.3728, 40, 60, 15, 65, 22],
+  [91, 'Agargaon IDB Bhaban (BCS Computer City) Parking', 'mirpur', 'mirpur-10', 'Commercial Garage', 'E/8-A Begum Rokeya Sarani, Agargaon, Dhaka 1207', 23.7782, 90.3802, 50, 70, 20, 130, 46],
+  [92, 'Liberation War Museum & Agargaon Civic Lot', 'mirpur', 'mirpur-10', 'Public Lot', 'F-11/A & F-11/B Civic Sector, Agargaon, Dhaka 1207', 23.7760, 90.3765, 40, 60, 15, 90, 38],
+
+  // Badda, Kuril & Baridhara (+6 -> 10)
+  [93, 'Bashundhara R/A North South University Gate Lot', 'badda', 'bashundhara-ra', 'Public Lot', 'Plot 15, Block B, Bashundhara R/A, Dhaka 1229', 23.8151, 90.4255, 50, 70, 20, 80, 29],
+  [94, 'IUB & Grameenphone House Zone Parking', 'badda', 'bashundhara-ra', 'Commercial Garage', 'Plot 16, Block B, Bashundhara R/A, Dhaka 1229', 23.8156, 90.4275, 50, 70, 20, 75, 24],
+  [95, 'Natun Bazar & Madani Ave (100 Feet) Lot', 'badda', 'baridhara', 'Public Lot', 'Madani Ave, Vatara / Natun Bazar, Dhaka 1212', 23.7976, 90.4239, 40, 60, 15, 65, 21],
+  [96, 'Baridhara DOHS Convention Center Parking', 'badda', 'baridhara', 'Commercial Garage', 'Road 1, Baridhara DOHS, Dhaka 1206', 23.8123, 90.4121, 50, 70, 20, 95, 37],
+  [97, 'Badda Link Road & Gulshan-Badda Bridge Lot', 'badda', 'merul-badda', 'Public Lot', 'Pragati Sarani, Middle Badda, Dhaka 1212', 23.7805, 90.4263, 40, 60, 15, 55, 17],
+  [98, 'BRAC University Merul Badda Campus Zone', 'badda', 'merul-badda', 'Public Lot', 'Kha 224 Bir Uttam Rafiqul Islam Ave, Merul Badda, Dhaka 1212', 23.7723, 90.4244, 50, 70, 20, 80, 26],
+
+  // Shahbagh & Ramna (+4 -> 6)
+  [99, 'BIRDEM General Hospital Parking (Shahbagh)', 'shahbagh', 'shahbagh-square', 'Hospital Visitor Lot', '122 Kazi Nazrul Islam Ave, Shahbagh, Dhaka 1000', 23.7393, 90.3964, 50, 70, 20, 90, 27],
+  [100, 'Dhaka Medical College Hospital Visitor Lot', 'shahbagh', 'du-tsc', 'Hospital Visitor Lot', 'Secretariat Rd, Dhaka 1000', 23.7258, 90.3976, 40, 60, 15, 110, 31],
+  [101, 'Bangladesh Shilpakala Academy Parking (Segunbagicha)', 'shahbagh', 'shahbagh-square', 'Public Lot', '14/3 Segunbagicha, Ramna, Dhaka 1000', 23.7366, 90.4039, 40, 60, 15, 85, 34],
+  [102, 'Banglamotor & Eskaton Garden Civic Parking', 'shahbagh', 'shahbagh-square', 'Public Lot', 'Kazi Nazrul Islam Ave, Banglamotor, Dhaka 1000', 23.7460, 90.3951, 50, 70, 20, 60, 19],
+
+  // Mohammadpur & Shyamoli (+3 -> 5)
+  [103, 'Tajmahal Road & Town Hall Market Lot', 'mohammadpur', 'mohammadpur-town-hall', 'Public Market Lot', 'Tajmahal Rd, Mohammadpur, Dhaka 1207', 23.7634, 90.3627, 40, 60, 15, 65, 22],
+  [104, 'Suhrawardy Medical College & Hospital Lot', 'mohammadpur', 'shyamoli', 'Hospital Visitor Lot', 'Sher-e-Bangla Nagar, College Gate, Dhaka 1207', 23.7697, 90.3712, 40, 60, 15, 100, 34],
+  [105, 'National Parliament (Jatiya Sangsad) South Plaza Lot', 'mohammadpur', 'shyamoli', 'Public Lot', 'Manik Mia Ave, Sher-e-Bangla Nagar, Dhaka 1207', 23.7615, 90.3788, 40, 60, 15, 140, 61],
+
+  // Khilgaon & Malibagh (+3 -> 5)
+  [106, 'Mouchak Market & Siddheshwari Zone Parking', 'khilgaon', 'malibagh-mouchak', 'Public Market Lot', 'Malibagh Moor, Outer Circular Rd, Dhaka 1217', 23.7453, 90.4119, 40, 60, 15, 60, 18],
+  [107, 'Rampura TV Bhaban & Hatirjheel East Gate Lot', 'khilgaon', 'khilgaon-taltola', 'Public Lot', 'DIT Road, Rampura, Dhaka 1219', 23.7612, 90.4204, 40, 60, 15, 70, 25],
+  [108, 'Bashabo & Khilgaon Railgate Community Parking', 'khilgaon', 'khilgaon-taltola', 'Public Lot', 'Khilgaon Chowdhurypara, Dhaka 1219', 23.7492, 90.4258, 40, 60, 15, 55, 20],
+]
+
+for (const [id, name, thana, area, category, address_text, latitude, longitude, carRate, suvRate, bikeRate, totalSlots, availSlots] of extraRealDhakaLocations) {
+  dhakaFacilities.push({
+    id,
+    name,
+    thana,
+    area,
+    category,
+    address_text,
+    latitude,
+    longitude,
+    distance: Number((1.0 + (id % 40) * 0.1).toFixed(1)),
+    vehicle_rates: [
+      { rate_amount: String(carRate), vehicle_type: { name: 'Car/Sedan', slug: 'car' } },
+      { rate_amount: String(suvRate), vehicle_type: { name: 'SUV/4x4', slug: 'suv' } },
+      { rate_amount: String(bikeRate), vehicle_type: { name: 'Motorbike', slug: 'bike' } },
+    ],
+    availabilities: [{ total_slots: totalSlots, available_slots: availSlots }],
+  })
+}
+
+// Keep dhakaThanaOptions facility counts dynamically synced with dhakaFacilities
+for (const opt of dhakaThanaOptions) {
+  opt.facility_count = dhakaFacilities.filter((f) => f.thana === opt.id).length
+}
+
 /**
  * Generates Google Street View embed URL for a given coordinate.
  */
