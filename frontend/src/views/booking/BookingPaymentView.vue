@@ -10,6 +10,7 @@ import nagadLogo from '../../assets/payment-logos/nagad.svg'
 import rocketLogo from '../../assets/payment-logos/rocket.svg'
 import upayLogo from '../../assets/payment-logos/upay.svg'
 import cardsLogo from '../../assets/payment-logos/cards.svg'
+import sslcommerzLogo from '../../assets/payment-logos/sslcommerz.svg'
 
 const route = useRoute()
 const router = useRouter()
@@ -66,6 +67,12 @@ const paymentMethods = [
     name: 'Visa, Mastercard & American Express',
     desc: 'Local & International card checkout with 3D Secure 2.0 OTP',
     logo: cardsLogo,
+  },
+  {
+    id: 'sslcommerz',
+    name: 'SSLCommerz Aggregated Gateway',
+    desc: 'All Bangladeshi Banks, Mobile Wallets & EMI plans via SSLCommerz',
+    logo: sslcommerzLogo,
   },
 ]
 
@@ -630,8 +637,8 @@ onMounted(loadBooking)
 
 .method-brand-badge-box {
   flex-shrink: 0;
-  width: 130px;
-  height: 48px;
+  width: 146px;
+  height: 50px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -641,8 +648,7 @@ onMounted(loadBooking)
   width: 100%;
   height: 100%;
   object-fit: contain;
-  border-radius: 6px;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+  border-radius: 8px;
 }
 
 .method-info {
@@ -868,6 +874,7 @@ onMounted(loadBooking)
 .gateway-header.rocket { background: #faf0fc; }
 .gateway-header.upay { background: #eef7ff; }
 .gateway-header.card { background: #f8fafc; }
+.gateway-header.sslcommerz { background: #eff6ff; }
 
 .header-brand-wrap {
   display: flex;
@@ -876,9 +883,9 @@ onMounted(loadBooking)
 }
 
 .gw-brand-logo {
-  height: 38px;
+  height: 40px;
   width: auto;
-  border-radius: 4px;
+  border-radius: 6px;
 }
 
 .merchant-info {
