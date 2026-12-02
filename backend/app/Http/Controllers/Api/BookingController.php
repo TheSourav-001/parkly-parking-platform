@@ -1,0 +1,220 @@
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Http\Controllers\Controller;
+use App\Models\Booking;
+use App\Models\FacilityAvailability;
+use App\Models\FacilityVehicleRate;
+use App\Models\Invoice;
+use App\Models\ParkingFacility;
+use App\Models\Payment;
+use App\Models\VehicleType;
+use Carbon\Carbon;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+
+class BookingController extends Controller
+{
+    /**
+     * POST /api/v1/bookings/calculate
+     * Validate and calculate pricing and availability before creating a booking.
+     */
+    public function calculate(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'parking_facility_id' => 'required|exists:parking_facilities,id',
+            'vehicle_type_id'     => 'required|exists:vehicle_types,id',
+            'planned_start_at'    => 'required|date|after_or_equal:today',
+            'duration_minutes'    => 'required|integer|min:30|max:1440',
+        ]);
+
+        $calculation = $this->calculateBookingValues(
+            $validated['parking_facility_id'],
+            $validated['vehicle_type_id'],
+            $validated['planned_start_at'],
+            $validated['duration_minutes']
+        );
+
+        if (!$calculation['success']) {
+            return response()->json([
+                'status'  => 'error',
+                'message' => $calculation['message'],
+            ], 422);
+        }
+
+        return response()->json([
+            'status' => 'success',
+            'data'   => $calculation['data'],
+        ]);
+    }
+
+    /**
+     * POST /api/v1/bookings
+     * Create a new booking with temporary hold.
+     */
+    public function store(Request $request): JsonResponse
+    {
+        $user = $request->user();
+
+        $validated = $request->validate([
+            'parking_facility_id'   => 'required|exists:parking_facilities,id',
+            'vehicle_type_id'       => 'required|exists:vehicle_types,id',
+            'vehicle_plate_number'  => 'nullable|string|max:32',
+            'customer_name'         => 'required|string|max:128',
+            'customer_phone'        => 'required|string|max:32',
+            'customer_email'        => 'nullable|email|max:128',
+            'planned_start_at'      => 'required|date|after_or_equal:today',
+            'duration_minutes'      => 'required|integer|min:30|max:1440',
+        ]);
+
+        return DB::transaction(function () use ($validated, $user) {
+            // Lock availability row for concurrency protection
+            $availability = FacilityAvailability::where('parking_facility_id', $validated['parking_facility_id'])
+                ->where('vehicle_type_id', $validated['vehicle_type_id'])
+                ->lockForUpdate()
+                ->first();
+
+            if ($availability && $availability->available_slots <= 0) {
+                return response()->json([
+                    'status'  => 'error',
+                    'message' => 'No parking slots currently available for this vehicle type at this facility.',
+                ], 422);
+            }
+
+            $calc = $this->calculateBookingValues(
+                $validated['parking_facility_id'],
+                $validated['vehicle_type_id'],
+                $validated['planned_start_at'],
+                $validated['duration_minutes']
+            );
+
+            if (!$calc['success']) {
+                return response()->json([
+                    'status'  => 'error',
+                    'message' => $calc['message'],
+                ], 422);
+            }
+
+            $details = $calc['data'];
+
+            $bookingReference = 'PK-' . strtoupper(Str::random(4)) . '-' . rand(1000, 9999);
+
+            $booking = Booking::create([
+                'booking_reference'    => $bookingReference,
+                'user_id'              => $user?->id,
+                'parking_facility_id'  => $validated['parking_facility_id'],
+                'vehicle_type_id'      => $validated['vehicle_type_id'],
+                'vehicle_plate_number' => $validated['vehicle_plate_number'] ?? null,
+                'customer_name'        => $validated['customer_name'],
+                'customer_phone'       => $validated['customer_phone'],
+                'customer_email'       => $validated['customer_email'] ?? $user?->email,
+                'planned_start_at'     => $details['planned_start_at'],
+                'duration_minutes'     => $validated['duration_minutes'],
+                'planned_end_at'       => $details['planned_end_at'],
+                'unit_rate'            => $details['unit_rate'],
+                'rate_unit'            => $details['rate_unit'],
+                'base_amount'          => $details['base_amount'],
+                'total_amount'         => $details['total_amount'],
+                'currency'             => 'BDT',
+                'booking_status'       => 'pending_payment',
+                'payment_status'       => 'initiated',
+                'capacity_held'        => true,
+                'hold_expires_at'      => now()->addMinutes(15),
+            ]);
+
+            // Decrement available slots temporarily
+            if ($availability && $availability->available_slots > 0) {
+                $availability->decrement('available_slots');
+            }
+
+            $booking->load(['parkingFacility.location', 'vehicleType']);
+
+            return response()->json([
+                'status'  => 'success',
+                'message' => 'Booking created. Proceed to payment.',
+                'data'    => $booking,
+            ], 201);
+        });
+    }
+
+    /**
+     * GET /api/v1/bookings/{id}
+     */
+    public function show($id, Request $request): JsonResponse
+    {
+        $user = $request->user();
+
+        $booking = Booking::with([
+            'parkingFacility.location',
+            'parkingFacility.vehicleRates.vehicleType',
+            'vehicleType',
+            'payments',
+            'invoice',
+        ])->findOrFail($id);
+
+        // Security: ensure booking belongs to user if authenticated
+        if ($booking->user_id && $user && $booking->user_id !== $user->id) {
+            return response()->json([
+                'status'  => 'error',
+                'message' => 'Unauthorized access to this booking.',
+            ], 403);
+        }
+
+        return response()->json([
+            'status' => 'success',
+            'data'   => $booking,
+        ]);
+    }
+
+    /**
+     * Helper to compute prices server-side.
+     */
+    protected function calculateBookingValues(int $facilityId, int $vehicleTypeId, string $startAt, int $durationMinutes): array
+    {
+        $rate = FacilityVehicleRate::where('parking_facility_id', $facilityId)
+            ->where('vehicle_type_id', $vehicleTypeId)
+            ->where('is_active', true)
+            ->orderByRaw("CASE WHEN rate_unit IN ('hourly', 'hour') THEN 0 ELSE 1 END")
+            ->first();
+
+        if (!$rate) {
+            return [
+                'success' => false,
+                'message' => 'No active parking rate found for this vehicle type.',
+            ];
+        }
+
+        $startDate = Carbon::parse($startAt);
+        $endDate = $startDate->copy()->addMinutes($durationMinutes);
+
+        // Duration in hours (rounded up to nearest hour or fractional)
+        $hours = ceil($durationMinutes / 60);
+        $baseAmount = round($hours * (float) $rate->rate_amount, 2);
+
+        if ($rate->min_charge_amount && $baseAmount < (float) $rate->min_charge_amount) {
+            $baseAmount = (float) $rate->min_charge_amount;
+        }
+
+        $serviceFee = 0.00;
+        $totalAmount = $baseAmount + $serviceFee;
+
+        return [
+            'success' => true,
+            'data'    => [
+                'planned_start_at' => $startDate->toDateTimeString(),
+                'planned_end_at'   => $endDate->toDateTimeString(),
+                'duration_hours'   => $hours,
+                'duration_minutes' => $durationMinutes,
+                'unit_rate'        => (float) $rate->rate_amount,
+                'rate_unit'        => $rate->rate_unit ?: 'hour',
+                'base_amount'      => $baseAmount,
+                'service_fee'      => $serviceFee,
+                'total_amount'     => $totalAmount,
+                'currency'         => 'BDT',
+            ],
+        ];
+    }
+}

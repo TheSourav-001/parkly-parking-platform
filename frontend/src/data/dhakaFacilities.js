@@ -79,8 +79,7 @@ export const dhakaAreaMap = {
 
 export const dhakaFacilities = [
   // ── 1. GULSHAN (6) ──────────────────────────────────────────────
-  {
-    id: 1,
+  { id: 1,
     name: 'Gulshan-2 Smart On-Street Zone (DNCC)',
     thana: 'gulshan',
     area: 'gulshan-2',
@@ -96,8 +95,7 @@ export const dhakaFacilities = [
     ],
     availabilities: [{ total_slots: 60, available_slots: 24 }],
   },
-  {
-    id: 2,
+  { id: 2,
     name: 'Gulshan-1 DIT Commercial Hub (Navana Tower)',
     thana: 'gulshan',
     area: 'gulshan-1',
@@ -113,8 +111,7 @@ export const dhakaFacilities = [
     ],
     availabilities: [{ total_slots: 45, available_slots: 12 }],
   },
-  {
-    id: 10,
+  { id: 3,
     name: 'Police Plaza Concord Basement Parking',
     thana: 'gulshan',
     area: 'gulshan-south',
@@ -130,8 +127,7 @@ export const dhakaFacilities = [
     ],
     availabilities: [{ total_slots: 140, available_slots: 52 }],
   },
-  {
-    id: 11,
+  { id: 4,
     name: 'Pink City Shopping Complex Garage',
     thana: 'gulshan',
     area: 'gulshan-2',
@@ -146,8 +142,7 @@ export const dhakaFacilities = [
     ],
     availabilities: [{ total_slots: 55, available_slots: 18 }],
   },
-  {
-    id: 12,
+  { id: 5,
     name: 'Gulshan-1 DNCC South Market Parking',
     thana: 'gulshan',
     area: 'gulshan-1',
@@ -162,8 +157,7 @@ export const dhakaFacilities = [
     ],
     availabilities: [{ total_slots: 80, available_slots: 29 }],
   },
-  {
-    id: 13,
+  { id: 6,
     name: 'Jabbar Tower & Road 42 Parking Bay',
     thana: 'gulshan',
     area: 'gulshan-2',
@@ -180,8 +174,7 @@ export const dhakaFacilities = [
   },
 
   // ── 2. BANANI & MOHAKHALI (5) ───────────────────────────────────
-  {
-    id: 3,
+  { id: 7,
     name: 'Banani Kemal Ataturk Bay (Iqbal Centre)',
     thana: 'banani',
     area: 'kemal-ataturk',
@@ -197,8 +190,7 @@ export const dhakaFacilities = [
     ],
     availabilities: [{ total_slots: 50, available_slots: 15 }],
   },
-  {
-    id: 14,
+  { id: 8,
     name: 'Banani Road 11 Commercial Zone (DNCC)',
     thana: 'banani',
     area: 'banani-road-11',
@@ -213,8 +205,7 @@ export const dhakaFacilities = [
     ],
     availabilities: [{ total_slots: 70, available_slots: 21 }],
   },
-  {
-    id: 15,
+  { id: 9,
     name: 'Banani Super Market Basement Garage',
     thana: 'banani',
     area: 'kemal-ataturk',
@@ -229,8 +220,7 @@ export const dhakaFacilities = [
     ],
     availabilities: [{ total_slots: 65, available_slots: 27 }],
   },
-  {
-    id: 16,
+  { id: 10,
     name: 'SKS Tower Basement Parking (Mohakhali)',
     thana: 'banani',
     area: 'mohakhali',
@@ -246,8 +236,7 @@ export const dhakaFacilities = [
     ],
     availabilities: [{ total_slots: 110, available_slots: 43 }],
   },
-  {
-    id: 17,
+  { id: 11,
     name: 'Mohakhali DOHS Gate Visitor Parking',
     thana: 'banani',
     area: 'mohakhali',
@@ -264,8 +253,7 @@ export const dhakaFacilities = [
   },
 
   // ── 3. DHANMONDI & NEW MARKET (6) ───────────────────────────────
-  {
-    id: 6,
+  { id: 12,
     name: 'Rapa Plaza & Dhanmondi 27 Square Parking',
     thana: 'dhanmondi',
     area: 'dhanmondi-27',
@@ -281,8 +269,7 @@ export const dhakaFacilities = [
     ],
     availabilities: [{ total_slots: 65, available_slots: 19 }],
   },
-  {
-    id: 18,
+  { id: 13,
     name: 'Shimanto Square (Rifles Square) Multi-Level Parking',
     thana: 'dhanmondi',
     area: 'shimanto-square',
@@ -298,8 +285,7 @@ export const dhakaFacilities = [
     ],
     availabilities: [{ total_slots: 120, available_slots: 46 }],
   },
-  {
-    id: 19,
+  { id: 14,
     name: 'Dhanmondi Lake / Rabindra Sarobar Public Parking',
     thana: 'dhanmondi',
     area: 'dhanmondi-lake',
@@ -314,8 +300,7 @@ export const dhakaFacilities = [
     ],
     availabilities: [{ total_slots: 45, available_slots: 17 }],
   },
-  {
-    id: 20,
+  { id: 15,
     name: 'Anam Rangs Plaza & Satmasjid Rd Parking',
     thana: 'dhanmondi',
     area: 'dhanmondi-lake',
@@ -330,8 +315,7 @@ export const dhakaFacilities = [
     ],
     availabilities: [{ total_slots: 48, available_slots: 11 }],
   },
-  {
-    id: 21,
+  { id: 16,
     name: 'Metro Shopping Mall Basement Parking',
     thana: 'dhanmondi',
     area: 'dhanmondi-27',
@@ -346,8 +330,7 @@ export const dhakaFacilities = [
     ],
     availabilities: [{ total_slots: 60, available_slots: 22 }],
   },
-  {
-    id: 22,
+  { id: 17,
     name: 'New Market & Gausia Municipal Parking Lot',
     thana: 'dhanmondi',
     area: 'new-market',
@@ -364,8 +347,7 @@ export const dhakaFacilities = [
   },
 
   // ── 4. TEJGAON, PANTHAPATH & FARMGATE (5) ───────────────────────
-  {
-    id: 5,
+  { id: 18,
     name: 'Bashundhara City Shopping Mall Parking Complex',
     thana: 'tejgaon',
     area: 'panthapath',
@@ -381,8 +363,7 @@ export const dhakaFacilities = [
     ],
     availabilities: [{ total_slots: 250, available_slots: 92 }],
   },
-  {
-    id: 23,
+  { id: 19,
     name: 'Kawran Bazar TCB Bhaban & Trade Center Parking',
     thana: 'tejgaon',
     area: 'kawran-bazar',
@@ -398,8 +379,7 @@ export const dhakaFacilities = [
     ],
     availabilities: [{ total_slots: 85, available_slots: 26 }],
   },
-  {
-    id: 24,
+  { id: 20,
     name: 'Square Hospital & Panthapath Visitor Parking',
     thana: 'tejgaon',
     area: 'panthapath',
@@ -414,8 +394,7 @@ export const dhakaFacilities = [
     ],
     availabilities: [{ total_slots: 75, available_slots: 19 }],
   },
-  {
-    id: 25,
+  { id: 21,
     name: 'Farmgate Khamarbari & Flyover Parking Hub',
     thana: 'tejgaon',
     area: 'farmgate',
@@ -430,8 +409,7 @@ export const dhakaFacilities = [
     ],
     availabilities: [{ total_slots: 65, available_slots: 23 }],
   },
-  {
-    id: 26,
+  { id: 22,
     name: 'Shanta Western Tower Parking (Tejgaon Link Rd)',
     thana: 'tejgaon',
     area: 'tejgaon-link',
@@ -448,8 +426,7 @@ export const dhakaFacilities = [
   },
 
   // ── 5. MOTIJHEEL, PALTAN & OLD DHAKA (5) ────────────────────────
-  {
-    id: 4,
+  { id: 23,
     name: 'City Centre Multi-Level Automated Garage (DSCC)',
     thana: 'motijheel',
     area: 'motijheel-ca',
@@ -465,8 +442,7 @@ export const dhakaFacilities = [
     ],
     availabilities: [{ total_slots: 200, available_slots: 64 }],
   },
-  {
-    id: 27,
+  { id: 24,
     name: 'Dilkusha & Shapla Chattar DSCC Parking Zone',
     thana: 'motijheel',
     area: 'motijheel-ca',
@@ -481,8 +457,7 @@ export const dhakaFacilities = [
     ],
     availabilities: [{ total_slots: 110, available_slots: 31 }],
   },
-  {
-    id: 28,
+  { id: 25,
     name: 'Baitul Mukarram & Purana Paltan Parking Plaza',
     thana: 'motijheel',
     area: 'paltan',
@@ -497,8 +472,7 @@ export const dhakaFacilities = [
     ],
     availabilities: [{ total_slots: 90, available_slots: 28 }],
   },
-  {
-    id: 29,
+  { id: 26,
     name: 'Kakrail & Ramna Civic Parking Bay',
     thana: 'motijheel',
     area: 'paltan',
@@ -513,8 +487,7 @@ export const dhakaFacilities = [
     ],
     availabilities: [{ total_slots: 50, available_slots: 19 }],
   },
-  {
-    id: 30,
+  { id: 27,
     name: 'Sadarghat & Bahadur Shah Park Public Parking',
     thana: 'motijheel',
     area: 'old-dhaka',
@@ -531,8 +504,7 @@ export const dhakaFacilities = [
   },
 
   // ── 6. UTTARA & AIRPORT (6) ─────────────────────────────────────
-  {
-    id: 8,
+  { id: 28,
     name: 'Rajlaxmi Complex Parking Zone (Uttara Sec 3)',
     thana: 'uttara',
     area: 'uttara-sec-3',
@@ -548,8 +520,7 @@ export const dhakaFacilities = [
     ],
     availabilities: [{ total_slots: 55, available_slots: 19 }],
   },
-  {
-    id: 31,
+  { id: 29,
     name: 'Mascot Plaza Basement Parking (Uttara Sec 7)',
     thana: 'uttara',
     area: 'uttara-sec-7',
@@ -564,8 +535,7 @@ export const dhakaFacilities = [
     ],
     availabilities: [{ total_slots: 70, available_slots: 26 }],
   },
-  {
-    id: 32,
+  { id: 30,
     name: 'North Tower Commercial Garage (Uttara Sec 7)',
     thana: 'uttara',
     area: 'uttara-sec-7',
@@ -580,8 +550,7 @@ export const dhakaFacilities = [
     ],
     availabilities: [{ total_slots: 85, available_slots: 33 }],
   },
-  {
-    id: 33,
+  { id: 31,
     name: 'Zamzam Tower Parking Bay (Uttara Sec 13)',
     thana: 'uttara',
     area: 'uttara-sec-13',
@@ -596,8 +565,7 @@ export const dhakaFacilities = [
     ],
     availabilities: [{ total_slots: 60, available_slots: 24 }],
   },
-  {
-    id: 34,
+  { id: 32,
     name: 'Nikunja-2 Airport Road Park & Ride',
     thana: 'uttara',
     area: 'nikunja-airport',
@@ -612,8 +580,7 @@ export const dhakaFacilities = [
     ],
     availabilities: [{ total_slots: 100, available_slots: 47 }],
   },
-  {
-    id: 35,
+  { id: 33,
     name: 'Uttara North (Diabari) Metro Station Park & Ride',
     thana: 'uttara',
     area: 'uttara-sec-13',
@@ -630,8 +597,7 @@ export const dhakaFacilities = [
   },
 
   // ── 7. MIRPUR (5) ───────────────────────────────────────────────
-  {
-    id: 9,
+  { id: 34,
     name: 'Mirpur DOHS Avenue 3 Secure Parking',
     thana: 'mirpur',
     area: 'mirpur-dohs',
@@ -646,8 +612,7 @@ export const dhakaFacilities = [
     ],
     availabilities: [{ total_slots: 60, available_slots: 22 }],
   },
-  {
-    id: 36,
+  { id: 35,
     name: 'Mirpur 10 Circle & Shah Ali Plaza Parking',
     thana: 'mirpur',
     area: 'mirpur-10',
@@ -662,8 +627,7 @@ export const dhakaFacilities = [
     ],
     availabilities: [{ total_slots: 75, available_slots: 21 }],
   },
-  {
-    id: 37,
+  { id: 36,
     name: 'Sony Square (Mirpur 1) Basement Parking',
     thana: 'mirpur',
     area: 'mirpur-1',
@@ -678,8 +642,7 @@ export const dhakaFacilities = [
     ],
     availabilities: [{ total_slots: 95, available_slots: 37 }],
   },
-  {
-    id: 38,
+  { id: 37,
     name: 'Mirpur 2 Sher-e-Bangla Stadium Public Lot',
     thana: 'mirpur',
     area: 'mirpur-2',
@@ -694,8 +657,7 @@ export const dhakaFacilities = [
     ],
     availabilities: [{ total_slots: 130, available_slots: 58 }],
   },
-  {
-    id: 39,
+  { id: 38,
     name: 'Mirpur 11 & Pallabi Metro Corridor Parking',
     thana: 'mirpur',
     area: 'mirpur-dohs',
@@ -712,8 +674,7 @@ export const dhakaFacilities = [
   },
 
   // ── 8. BADDA, KURIL & BARIDHARA (4) ─────────────────────────────
-  {
-    id: 7,
+  { id: 39,
     name: 'Jamuna Future Park Multi-Level Basement Bay',
     thana: 'badda',
     area: 'kuril-jamuna',
@@ -729,8 +690,7 @@ export const dhakaFacilities = [
     ],
     availabilities: [{ total_slots: 300, available_slots: 128 }],
   },
-  {
-    id: 40,
+  { id: 40,
     name: 'Evercare Hospital & Bashundhara R/A Block D Parking',
     thana: 'badda',
     area: 'bashundhara-ra',
@@ -745,8 +705,7 @@ export const dhakaFacilities = [
     ],
     availabilities: [{ total_slots: 110, available_slots: 34 }],
   },
-  {
-    id: 41,
+  { id: 41,
     name: 'Baridhara UN Road & Diplomatic Zone Parking',
     thana: 'badda',
     area: 'baridhara',
@@ -761,8 +720,7 @@ export const dhakaFacilities = [
     ],
     availabilities: [{ total_slots: 45, available_slots: 16 }],
   },
-  {
-    id: 42,
+  { id: 42,
     name: 'Merul Badda Pragati Sarani Commercial Lot',
     thana: 'badda',
     area: 'merul-badda',
@@ -779,8 +737,7 @@ export const dhakaFacilities = [
   },
 
   // ── 9. SHAHBAGH & RAMNA (2) ─────────────────────────────────────
-  {
-    id: 43,
+  { id: 43,
     name: 'Shahbagh National Museum & BSMMU Visitor Parking',
     thana: 'shahbagh',
     area: 'shahbagh-square',
@@ -795,8 +752,7 @@ export const dhakaFacilities = [
     ],
     availabilities: [{ total_slots: 80, available_slots: 27 }],
   },
-  {
-    id: 44,
+  { id: 44,
     name: 'Dhaka University TSC & Suhrawardy Gate Parking',
     thana: 'shahbagh',
     area: 'du-tsc',
@@ -813,8 +769,7 @@ export const dhakaFacilities = [
   },
 
   // ── 10. MOHAMMADPUR & SHYAMOLI (2) ──────────────────────────────
-  {
-    id: 45,
+  { id: 45,
     name: 'Tokyo Square & Japan Garden City Parking',
     thana: 'mohammadpur',
     area: 'mohammadpur-town-hall',
@@ -829,8 +784,7 @@ export const dhakaFacilities = [
     ],
     availabilities: [{ total_slots: 110, available_slots: 42 }],
   },
-  {
-    id: 46,
+  { id: 46,
     name: 'Shyamoli Square Shopping Mall Basement Parking',
     thana: 'mohammadpur',
     area: 'shyamoli',
@@ -847,8 +801,7 @@ export const dhakaFacilities = [
   },
 
   // ── 11. KHILGAON & MALIBAGH (2) ─────────────────────────────────
-  {
-    id: 47,
+  { id: 47,
     name: 'Khilgaon Taltola City Corporation Market Parking',
     thana: 'khilgaon',
     area: 'khilgaon-taltola',
@@ -863,8 +816,7 @@ export const dhakaFacilities = [
     ],
     availabilities: [{ total_slots: 50, available_slots: 19 }],
   },
-  {
-    id: 48,
+  { id: 48,
     name: 'Fortune Shopping Mall Parking (Mouchak / Malibagh)',
     thana: 'khilgaon',
     area: 'malibagh-mouchak',

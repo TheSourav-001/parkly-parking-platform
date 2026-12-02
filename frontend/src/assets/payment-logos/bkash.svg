@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 156 54" width="156" height="54">
+  <rect x="0.75" y="0.75" width="154.5" height="52.5" rx="8" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.5"/>
+  <!-- bKash Wordmark (Left, exactly as in reference) -->
+  <text x="14" y="31" fill="#374151" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif" font-weight="600" font-size="23" letter-spacing="-0.8">bKash</text>
+  <text x="14.5" y="42" fill="#6B7280" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif" font-weight="500" font-size="6.8">a BRAC Bank company</text>
+  <!-- bKash Multi-Faceted Origami Bird (Right) -->
+  <g transform="translate(88, 6)">
+    <!-- Left Wing Upper -->
+    <polygon points="4,4 30,10 21,22" fill="#E2136E"/>
+    <!-- Left Wing Inner Fold -->
+    <polygon points="4,4 21,22 15,27" fill="#C40D5C"/>
+    <!-- Body / Belly -->
+    <polygon points="21,22 30,10 38,20 24,31" fill="#F04E98"/>
+    <!-- Lower Tail -->
+    <polygon points="15,27 24,31 12,42" fill="#A6084D"/>
+    <!-- Tail Edge -->
+    <polygon points="24,31 32,26 12,42" fill="#D11264"/>
+    <!-- Head -->
+    <polygon points="30,10 43,15 38,20" fill="#D11264"/>
+    <!-- Beak -->
+    <polygon points="43,15 51,18 41,19" fill="#9E0B4B"/>
+  </g>
+</svg>

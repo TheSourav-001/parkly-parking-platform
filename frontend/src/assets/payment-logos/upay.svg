@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 156 54" width="156" height="54">
+  <rect x="0.75" y="0.75" width="154.5" height="52.5" rx="8" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.5"/>
+  <!-- Upay Icon Tile (Left, matching reference) -->
+  <rect x="10" y="7" width="40" height="40" rx="8" fill="#F1F5F9"/>
+  <g transform="translate(15, 12)">
+    <!-- Left Yellow U Arc -->
+    <path d="M5,7 L5,17 C5,22.5 9.5,27 15,27" stroke="#FDB913" stroke-width="5.2" stroke-linecap="round" fill="none"/>
+    <!-- Right Blue U Arc -->
+    <path d="M25,13 L25,17 C25,22.5 20.5,27 15,27" stroke="#005BAA" stroke-width="5.2" stroke-linecap="round" fill="none"/>
+    <!-- Upay Blue Accent Dots -->
+    <circle cx="25" cy="6.5" r="2.8" fill="#005BAA"/>
+    <circle cx="19" cy="11" r="2.2" fill="#008FD5"/>
+  </g>
+  <!-- উপায় / upay Wordmark (Right) -->
+  <text x="60" y="31" fill="#0F172A" font-family="'Kohinoor Bangla', 'Bangla Sangam MN', 'Noto Sans Bengali', sans-serif" font-weight="800" font-size="22">উপায়</text>
+  <text x="61" y="42" fill="#005BAA" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-weight="800" font-size="9.5" letter-spacing="0.4">upay</text>
+</svg>
