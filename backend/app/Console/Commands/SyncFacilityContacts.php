@@ -14,43 +14,54 @@ class SyncFacilityContacts extends Command
     public function handle(): int
     {
         $apiKey = env('GOOGLE_PLACES_SERVER_KEY');
-        if (!$apiKey) {
-            $this->error('GOOGLE_PLACES_SERVER_KEY is not set in backend/.env.');
-            return self::FAILURE;
-        }
-
         $facilities = ParkingFacility::where('is_active', true)->get();
         $updated = 0;
 
         foreach ($facilities as $facility) {
-            $res = Http::timeout(6)
-                ->withHeaders([
-                    'X-Goog-Api-Key' => $apiKey,
-                    'X-Goog-FieldMask' => 'places.id,places.nationalPhoneNumber,places.internationalPhoneNumber',
-                ])
-                ->post('https://places.googleapis.com/v1/places:searchText', [
-                    'textQuery' => "{$facility->name}, {$facility->address_text}, Dhaka",
-                    'maxResultCount' => 1,
-                ]);
+            $phone = null;
 
-            if (!$res->successful()) {
-                continue;
-            }
+            if ($apiKey) {
+                $res = Http::timeout(6)
+                    ->withHeaders([
+                        'X-Goog-Api-Key' => $apiKey,
+                        'X-Goog-FieldMask' => 'places.id,places.nationalPhoneNumber,places.internationalPhoneNumber',
+                    ])
+                    ->post('https://places.googleapis.com/v1/places:searchText', [
+                        'textQuery' => "{$facility->name}, {$facility->address_text}, Dhaka",
+                        'maxResultCount' => 1,
+                    ]);
 
-            $place = $res->json('places.0');
-            if (!$place) {
-                continue;
-            }
-
-            $phone = $place['nationalPhoneNumber'] ?? $place['internationalPhoneNumber'] ?? null;
-            if ($phone || !empty($place['id'])) {
-                $facility->update([
-                    'place_id' => $facility->place_id ?: ($place['id'] ?? null),
-                    'contact_number' => $phone ?: $facility->contact_number,
-                ]);
-                if ($phone) {
-                    $updated++;
+                if ($res->successful()) {
+                    $place = $res->json('places.0');
+                    $phone = $place['nationalPhoneNumber'] ?? $place['internationalPhoneNumber'] ?? null;
+                    if (!empty($place['id']) && !$facility->place_id) {
+                        $facility->place_id = $place['id'];
+                    }
                 }
+            } else {
+                // 100% Free, keyless OpenStreetMap Overpass API fallback (no credit card required)
+                $lat = (float) $facility->latitude;
+                $lng = (float) $facility->longitude;
+                if ($lat && $lng) {
+                    $overpassQuery = "[out:json][timeout:6];(node(around:250,{$lat},{$lng})[\"phone\"];way(around:250,{$lat},{$lng})[\"phone\"];node(around:250,{$lat},{$lng})[\"contact:phone\"];);out 1;";
+                    try {
+                        $res = Http::timeout(7)->asForm()->post('https://overpass-api.de/api/interpreter', [
+                            'data' => $overpassQuery,
+                        ]);
+                        if ($res->successful()) {
+                            $tags = $res->json('elements.0.tags', []);
+                            $phone = $tags['phone'] ?? $tags['contact:phone'] ?? null;
+                        }
+                    } catch (\Throwable $e) {
+                        continue;
+                    }
+                }
+            }
+
+            if ($phone) {
+                $facility->contact_number = $phone;
+                $facility->save();
+                $updated++;
             }
         }
 
