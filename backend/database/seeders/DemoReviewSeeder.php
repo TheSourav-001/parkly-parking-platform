@@ -15,7 +15,7 @@ class DemoReviewSeeder extends Seeder
             return;
         }
 
-        $facilityIds = ParkingFacility::where('is_active', true)->limit(6)->pluck('id')->all();
+        $facilityIds = ParkingFacility::where('is_active', true)->pluck('id')->all();
         if (empty($facilityIds)) {
             return;
         }

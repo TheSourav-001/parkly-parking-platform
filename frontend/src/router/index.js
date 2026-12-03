@@ -40,6 +40,12 @@ const routes = [
   meta: { title: 'Parking Details — Parkly' },
   },
   {
+    path: '/parking/:id/reviews',
+    name: 'parking-reviews',
+    component: () => import('../views/ParkingReviewsView.vue'),
+    meta: { title: 'Parking Reviews — Parkly' },
+  },
+  {
     path: '/booking/:facilityId',
     name: 'booking-details',
     component: () => import('../views/booking/BookingDetailsView.vue'),
