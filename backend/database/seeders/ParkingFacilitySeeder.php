@@ -16,15 +16,26 @@ class ParkingFacilitySeeder extends Seeder
     {
         $now = Carbon::now();
 
-        // ── Vehicle Types ──────────────────────────────────────────────
+        // ── Vehicle Types (Bangladesh-ready, idempotent) ───────────────
         $vehicleTypes = [
-            ['name' => 'Car/Sedan', 'slug' => 'car', 'icon' => '🚗', 'is_active' => true, 'created_at' => $now, 'updated_at' => $now],
-            ['name' => 'SUV/4x4',   'slug' => 'suv', 'icon' => '🚙', 'is_active' => true, 'created_at' => $now, 'updated_at' => $now],
-            ['name' => 'Motorbike', 'slug' => 'bike', 'icon' => '🏍️', 'is_active' => true, 'created_at' => $now, 'updated_at' => $now],
-            ['name' => 'EV',        'slug' => 'ev',   'icon' => '⚡', 'is_active' => true, 'created_at' => $now, 'updated_at' => $now],
+            ['name' => 'Motorcycle / Scooter', 'slug' => 'bike',        'icon' => 'bike',        'is_active' => true],
+            ['name' => 'Bicycle',              'slug' => 'bicycle',     'icon' => 'bicycle',     'is_active' => true],
+            ['name' => 'Hatchback',            'slug' => 'hatchback',   'icon' => 'hatchback',   'is_active' => true],
+            ['name' => 'Sedan',                'slug' => 'car',         'icon' => 'car',         'is_active' => true],
+            ['name' => 'SUV / Crossover',      'slug' => 'suv',         'icon' => 'suv',         'is_active' => true],
+            ['name' => 'MPV / Family Car',     'slug' => 'mpv',         'icon' => 'mpv',         'is_active' => true],
+            ['name' => 'Microbus',             'slug' => 'microbus',    'icon' => 'microbus',    'is_active' => true],
+            ['name' => 'Pickup',               'slug' => 'pickup',      'icon' => 'pickup',      'is_active' => true],
+            ['name' => 'Covered Van',          'slug' => 'covered_van', 'icon' => 'covered_van', 'is_active' => true],
+            ['name' => 'EV / Hybrid',          'slug' => 'ev',          'icon' => 'ev',          'is_active' => true],
         ];
 
-        DB::table('vehicle_types')->insert($vehicleTypes);
+        foreach ($vehicleTypes as $vt) {
+            DB::table('vehicle_types')->updateOrInsert(
+                ['slug' => $vt['slug']],
+                array_merge($vt, ['created_at' => $now, 'updated_at' => $now])
+            );
+        }
 
         $vtCar  = DB::table('vehicle_types')->where('slug', 'car')->value('id');
         $vtSuv  = DB::table('vehicle_types')->where('slug', 'suv')->value('id');

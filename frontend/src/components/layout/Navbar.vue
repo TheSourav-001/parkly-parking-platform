@@ -103,6 +103,7 @@ onUnmounted(() => {
       <!-- Desktop Links: Airy pill spacing -->
       <nav class="nav-links" aria-label="Main Navigation">
         <a href="/#discovery" class="nav-link" @click.prevent="handleSectionNav('discovery')">Find Parking</a>
+        <router-link to="/ask-parkly" class="nav-link">Parkly AI</router-link>
         <a href="/#journey" class="nav-link" @click.prevent="handleSectionNav('journey')">How It Works</a>
         <a href="/#locations" class="nav-link" @click.prevent="handleSectionNav('locations')">Locations</a>
         <a href="/#operators" class="nav-link" @click.prevent="handleSectionNav('operators')">For Operators</a>
@@ -235,6 +236,7 @@ onUnmounted(() => {
           </div>
           <div class="mobile-drawer-links">
             <a href="/#discovery" class="mobile-link" @click.prevent="handleSectionNav('discovery')">Find Parking</a>
+            <router-link to="/ask-parkly" class="mobile-link" @click="closeMobileMenu">Parkly AI</router-link>
             <a href="/#journey" class="mobile-link" @click.prevent="handleSectionNav('journey')">How It Works</a>
             <a href="/#locations" class="mobile-link" @click.prevent="handleSectionNav('locations')">Locations</a>
             <a href="/#operators" class="mobile-link" @click.prevent="handleSectionNav('operators')">For Operators</a>
