@@ -3,10 +3,14 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\FacilityPhoto;
 use App\Models\ParkingFacility;
+use App\Services\GooglePlacePhotosService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 
 class ParkingFacilityController extends Controller
 {
@@ -83,18 +87,47 @@ class ParkingFacilityController extends Controller
     /**
      * GET /api/v1/facilities/{id}
      *
-     * Returns a single facility with all relations.
+     * Returns a single facility with all eager-loaded relations (short-TTL cached, zero N+1).
      */
     public function show($id): JsonResponse
     {
-        $facility = ParkingFacility::with([
-            'location',
-            'vehicleRates.vehicleType',
-            'availabilities.vehicleType',
-        ])->findOrFail($id);
+        $cacheKey = "parkly_facility_details_{$id}";
+        $facility = Cache::remember($cacheKey, 30, function () use ($id) {
+            return ParkingFacility::with([
+                'location',
+                'vehicleRates.vehicleType',
+                'availabilities.vehicleType',
+                'photos',
+            ])->where('is_active', true)->findOrFail($id);
+        });
 
         return response()->json([
             'data' => $facility,
         ]);
+    }
+
+    /**
+     * GET /api/v1/parking-facilities/{id}/photos/{photo}
+     *
+     * Server-side proxy for Google Places photos with Cache-Control.
+     */
+    public function photoProxy(Request $request, $id, $photoId, GooglePlacePhotosService $photoService)
+    {
+        $photo = FacilityPhoto::where('parking_facility_id', $id)->findOrFail($photoId);
+        $maxWidth = min(1600, max(200, (int) $request->query('w', 1200)));
+        $mediaUrl = $photoService->buildMediaUrl($photo->photo_name, $maxWidth);
+
+        if (!$mediaUrl) {
+            return response()->json(['message' => 'Photo service unavailable'], 503);
+        }
+
+        $res = Http::timeout(8)->get($mediaUrl);
+        if (!$res->successful()) {
+            return response()->json(['message' => 'Photo not found'], 404);
+        }
+
+        return response($res->body(), 200)
+            ->header('Content-Type', $res->header('Content-Type') ?: 'image/jpeg')
+            ->header('Cache-Control', 'public, max-age=86400');
     }
 }
