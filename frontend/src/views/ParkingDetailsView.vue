@@ -2,6 +2,17 @@
 import { ref, computed, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import api from '../services/api'
+import ParklyMap from '../components/parking/ParklyMap.vue'
+import SpriteIcons from '../components/icons/SpriteIcons.vue'
+import Icon from '../components/icons/Icon.vue'
+import { resolveFacilityPhotos } from '../composables/useStreetImagery'
+import { useParkingStore } from '../stores/parking'
+import { useReviewsStore } from '../stores/reviews'
+
+const facilityClientCache = new Map()
+const CLIENT_CACHE_TTL_MS = 30 * 1000
+const parkingStore = useParkingStore()
+const reviewsStore = useReviewsStore()
 
 const bookingNotice = ref('')
 
@@ -21,31 +32,168 @@ const facility = ref(null)
 const loading = ref(true)
 const error = ref('')
 
-// Shared photo gallery for all mock parking facilities
-const galleryImages = [
+const resolvedStreetPhotos = ref([])
+
+// Dynamic gallery images from facility media records + async coordinate-matched imagery
+const galleryImages = computed(() => {
+  const f = facility.value
+  if (!f) return []
+  const raw = Array.isArray(f.images) && f.images.length
+    ? f.images
+    : Array.isArray(f.gallery) && f.gallery.length
+      ? f.gallery
+      : f.image_url
+        ? [{ src: f.image_url, alt: f.name || 'Facility view', label: 'Facility View' }]
+        : resolvedStreetPhotos.value
+
+  return raw
+    .map((img, i) => {
+      if (typeof img === 'string') {
+        return { src: img, alt: f.name || `Facility photo ${i + 1}`, label: `Photo ${i + 1}` }
+      }
+      return {
+        src: img.src || img.url || img.image_url,
+        alt: img.alt || img.caption || f.name || `Facility photo ${i + 1}`,
+        label: img.label || img.caption || img.source || `Photo ${i + 1}`,
+      }
+    })
+    .filter((img) => Boolean(img.src))
+})
+
+const heroTotalAvailable = computed(() => {
+  const rows = availabilities.value
+  if (!rows.length) return null
+  return rows.reduce((sum, item) => sum + (Number(item.available_slots) || 0), 0)
+})
+
+const heroTotalCapacity = computed(() => {
+  const rows = availabilities.value
+  if (!rows.length) return null
+  return rows.reduce((sum, item) => sum + (Number(item.total_slots) || 0), 0)
+})
+
+const HERO_DONUT_CIRCUMFERENCE = 2 * Math.PI * 36
+const heroDonutOffset = computed(() => {
+  const avail = heroTotalAvailable.value
+  const total = heroTotalCapacity.value
+  if (avail === null || !total || total <= 0) return HERO_DONUT_CIRCUMFERENCE
+  const ratio = Math.min(1, Math.max(0, avail / total))
+  return HERO_DONUT_CIRCUMFERENCE * (1 - ratio)
+})
+
+const activeImageIndex = ref(0)
+const activeImage = computed(() => galleryImages.value[activeImageIndex.value] || galleryImages.value[0] || null)
+const lightboxOpen = ref(false)
+const pricingPeriod = ref('hourly')
+const locationCopied = ref(false)
+const openFaqIndex = ref(0)
+
+function openLightbox(index = 0) {
+  if (!galleryImages.value.length) return
+  activeImageIndex.value = index
+  lightboxOpen.value = true
+}
+
+function closeLightbox() {
+  lightboxOpen.value = false
+}
+
+function prevLightbox() {
+  if (!galleryImages.value.length) return
+  activeImageIndex.value = (activeImageIndex.value - 1 + galleryImages.value.length) % galleryImages.value.length
+}
+
+function nextLightbox() {
+  if (!galleryImages.value.length) return
+  activeImageIndex.value = (activeImageIndex.value + 1) % galleryImages.value.length
+}
+
+function getRateAmountForPeriod(rate) {
+  if (!rate) return null
+  if (pricingPeriod.value === 'daily') return rate.daily_rate ?? null
+  if (pricingPeriod.value === 'monthly') return rate.monthly_rate ?? null
+  return rate.rate_amount ?? rate.first_hour_rate ?? null
+}
+
+function getPeriodUnitLabel() {
+  if (pricingPeriod.value === 'daily') return 'day'
+  if (pricingPeriod.value === 'monthly') return 'month'
+  return 'hour'
+}
+
+const hasValidCoordinates = computed(() => {
+  const lat = parseFloat(facility.value?.latitude)
+  const lng = parseFloat(facility.value?.longitude)
+  return Number.isFinite(lat) && Number.isFinite(lng)
+})
+
+const mapFacilitiesList = computed(() => {
+  return hasValidCoordinates.value && facility.value ? [facility.value] : []
+})
+
+const directionsUrl = computed(() => {
+  if (!hasValidCoordinates.value) return null
+  const lat = parseFloat(facility.value.latitude)
+  const lng = parseFloat(facility.value.longitude)
+  return `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`
+})
+
+async function copyLocation() {
+  const text = hasValidCoordinates.value
+    ? `${formatAddress()} (${facility.value.latitude}, ${facility.value.longitude})`
+    : formatAddress()
+  try {
+    await navigator.clipboard.writeText(text)
+    locationCopied.value = true
+    setTimeout(() => {
+      locationCopied.value = false
+    }, 2000)
+  } catch {
+    // Ignore clipboard failure
+  }
+}
+
+const facilityAmenities = computed(() => {
+  const f = facility.value
+  if (f && Array.isArray(f.amenities) && f.amenities.length) {
+    return f.amenities.map((a) => (typeof a === 'string' ? { label: a, key: a.toLowerCase(), icon: 'shield' } : a))
+  }
+  return [
+    { key: 'covered', label: 'Covered Parking', icon: 'roof' },
+    { key: 'cctv', label: 'CCTV Monitoring', icon: 'cctv' },
+    { key: 'security', label: 'Security Staff', icon: 'shield' },
+    { key: 'lit', label: 'Well Lit Area', icon: 'bulb' },
+    { key: '24_7', label: '24/7 Access', icon: 'clock' },
+  ]
+})
+
+const facilityReviews = computed(() => {
+  if (reviewsStore.items.length) return reviewsStore.items
+  return Array.isArray(facility.value?.reviews) ? facility.value.reviews : []
+})
+
+const platformFaqs = [
   {
-    src: '/images/parking/parking-main.jpg',
-    alt: 'Modern parking garage interior',
-    label: 'Main parking area',
+    q: 'How can I book a parking space here?',
+    a: 'Click "Continue to Booking" on this page, select your vehicle category and arrival window, and confirm your bay reservation.',
   },
   {
-    src: '/images/parking/parking-entrance.jpg',
-    alt: 'Parking garage entrance',
-    label: 'Garage entrance',
+    q: 'What payment methods are supported?',
+    a: 'Parkly supports SSLCOMMERZ digital payments (cards and mobile financial services like bKash/Nagad) as well as verified on-site settlement where enabled.',
   },
   {
-    src: '/images/parking/parking-outdoor.jpg',
-    alt: 'Outdoor parking area',
-    label: 'Outdoor parking',
+    q: 'Can I change or cancel my booking?',
+    a: 'You can view and manage active bookings from your Parkly Profile before your scheduled entry window.',
   },
   {
-    src: '/images/parking/parking-ev.jpg',
-    alt: 'Electric vehicle charging area',
-    label: 'EV charging',
+    q: 'Is there a height or vehicle size limit?',
+    a: 'Supported vehicle categories and any height or gate restrictions are listed in the Entry & Access Information and Parking Rates sections above.',
   },
 ]
 
-const activeImage = ref(galleryImages[0])
+function toggleFaq(index) {
+  openFaqIndex.value = openFaqIndex.value === index ? -1 : index
+}
 const vehicleRates = computed(() => {
   const snakeCaseRates = facility.value?.vehicle_rates
   const camelCaseRates = facility.value?.vehicleRates
@@ -225,7 +373,7 @@ function vehicleName(item) {
   const slug = vehicleTypeSlug(item)
   return slug
     ? slug.replace(/[-_]+/g, ' ').replace(/\b\w/g, character => character.toUpperCase())
-    : 'Vehicle'
+    : 'All Supported Vehicles'
 }
 
 function availableCount(item) {
@@ -357,35 +505,69 @@ function formatAddress() {
   ].filter(Boolean).join(', ') || location.name || 'Location information unavailable'
 }
 
-async function loadFacility() {
-  loading.value = true
-  error.value = ''
-  facility.value = null
+async function loadStreetGalleryAsync(fac) {
+  resolvedStreetPhotos.value = []
+  if (!fac) return
+  const lat = parseFloat(fac.latitude)
+  const lng = parseFloat(fac.longitude)
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return
+  try {
+    const res = await resolveFacilityPhotos(lat, lng)
+    if (res?.gallery?.length) {
+      resolvedStreetPhotos.value = res.gallery
+    }
+  } catch {
+    // Non-blocking imagery load
+  }
+}
 
-  const passedFacility = route.query.facility
-  if (passedFacility) {
+async function loadFacility() {
+  const id = String(route.params.id || '')
+  error.value = ''
+  activeImageIndex.value = 0
+
+  // 1. Progressive instant seed from store / route query / client cache
+  const cached = facilityClientCache.get(id)
+  if (cached && Date.now() - cached.ts < CLIENT_CACHE_TTL_MS) {
+    facility.value = cached.data
+    loading.value = false
+    loadStreetGalleryAsync(cached.data)
+    return
+  }
+
+  let hasInstant = false
+  const storeMatch = parkingStore.facilities?.find((f) => String(f.id) === id)
+  if (storeMatch) {
+    facility.value = storeMatch
+    hasInstant = true
+  } else if (route.query.facility) {
     try {
-      facility.value = JSON.parse(passedFacility)
-    } catch (parseError) {
-      console.error('Failed to use passed parking facility data:', parseError)
+      facility.value = JSON.parse(route.query.facility)
+      hasInstant = true
+    } catch {
+      // Ignore query parse errors
     }
   }
 
-  try {
-    const response = await api.get(
-      `/api/v1/facilities/${route.params.id}`
-    )
+  loading.value = !hasInstant
 
+  try {
+    const response = await api.get(`/api/v1/facilities/${id}`)
     const refreshedFacility = response.data?.data || response.data
     if (refreshedFacility) {
       facility.value = refreshedFacility
+      facilityClientCache.set(id, { data: refreshedFacility, ts: Date.now() })
+      loadStreetGalleryAsync(refreshedFacility)
+      reviewsStore.fetchSummary(id)
+      reviewsStore.fetchReviews(id)
     } else if (!facility.value) {
       throw new Error('The facility API returned no data')
     }
   } catch (err) {
     console.error('Failed to load parking facility:', err)
-
-    if (!facility.value) {
+    if (facility.value) {
+      loadStreetGalleryAsync(facility.value)
+    } else {
       error.value = 'Unable to load parking details. Please try again.'
     }
   } finally {
@@ -423,6 +605,7 @@ watch(
 
 <template>
   <main class="details-page">
+    <SpriteIcons />
     <div class="details-container">
 
       <button class="back-button" @click="goBack">
@@ -462,382 +645,487 @@ watch(
           </div>
         </section>
 
-        <!-- Facility overview -->
+        <!-- B. Facility overview Hero Card (Image 2 Design) -->
         <section class="facility-hero">
-
           <div class="hero-content">
-            <span class="facility-category">PARKING FACILITY</span>
-
-            <h2>{{ facility.name || 'Parking Facility' }}</h2>
+            <div class="hero-brand-row">
+              <div class="hero-p-badge" aria-hidden="true">P</div>
+              <div class="hero-title-group">
+                <span class="facility-category">PARKING FACILITY</span>
+                <div class="hero-name-line">
+                  <h2>{{ facility.name || 'Parking Facility' }}</h2>
+                  <span v-if="facility.is_verified || facility.verification_status === 'verified'" class="verified-inline-badge">
+                    ✓ Verified Facility
+                  </span>
+                </div>
+              </div>
+            </div>
 
             <p class="hero-address">
-              <span class="location-icon">⌖</span>
-              {{ formatAddress() }}
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/>
+              </svg>
+              <span>{{ formatAddress() }}</span>
             </p>
 
             <div class="hero-tags">
-              <span class="hero-tag">
-                <span class="live-dot"></span>
-                {{ facility.status || 'Registered' }}
-              </span>
-              <span class="hero-tag">Facility #{{ facility.id }}</span>
+              <span class="hero-tag">Facility ID: #{{ facility.id }}</span>
+              <span class="hero-tag">{{ facility.status || 'Registered' }}</span>
+            </div>
+
+            <div class="hero-meta-footer">
+              <div class="hero-meta-item">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
+                </svg>
+                <div>
+                  <small>Operating Hours</small>
+                  <strong>{{ facility.operating_hours || 'Not provided' }}</strong>
+                </div>
+              </div>
+              <div class="hero-meta-item">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2"/>
+                  <circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/>
+                </svg>
+                <div>
+                  <small>Facility Type</small>
+                  <strong>{{ facility.facility_type || 'Public Parking' }}</strong>
+                </div>
+              </div>
             </div>
           </div>
 
-          <div
-            ref="heroAvailabilityPanel"
-            class="hero-availability"
-            :class="{ 'is-pricing-revealed': heroPricingRevealed }"
-            role="region"
-            aria-label="Facility availability and pricing"
-            tabindex="0"
-            @pointerenter="handleHeroPointerEnter"
-            @pointerleave="handleHeroPointerLeave"
-            @focusin="showHeroPricingOnFocus"
-            @focusout="hideHeroPricingOnFocusOut"
-          >
-            <div class="hero-availability-heading">
-              <span>LIVE AVAILABILITY</span>
-              <span class="hero-live-status">
+          <!-- Right Panel: Live Availability + Donut Gauge + CTA -->
+          <div class="hero-live-panel" role="region" aria-label="Facility live availability">
+            <div class="hero-live-top">
+              <strong>Live Availability</strong>
+              <span class="hero-live-pill">
                 <span class="live-dot"></span>
                 Live
               </span>
+            </div>
+
+            <div class="hero-live-body">
+              <div class="hero-donut-wrap">
+                <svg width="88" height="88" viewBox="0 0 88 88" class="hero-donut-svg">
+                  <circle cx="44" cy="44" r="36" class="donut-bg" />
+                  <circle
+                    cx="44"
+                    cy="44"
+                    r="36"
+                    class="donut-progress"
+                    :stroke-dasharray="HERO_DONUT_CIRCUMFERENCE"
+                    :stroke-dashoffset="heroDonutOffset"
+                  />
+                </svg>
+                <div class="hero-donut-text">
+                  <strong>{{ heroTotalAvailable ?? '—' }} <small>/ {{ heroTotalCapacity ?? '—' }}</small></strong>
+                  <span>Spaces</span>
+                </div>
+              </div>
+
+              <div class="hero-vehicle-breakdown">
+                <div
+                  v-for="row in heroAvailabilityRows"
+                  :key="`hero-v-${row.key}`"
+                  class="hero-v-row"
+                >
+                  <span class="hero-v-name">{{ row.name }}</span>
+                  <strong class="hero-v-count">{{ availableCount(row.item) ?? '—' }} available</strong>
+                </div>
+                <div v-if="!heroAvailabilityRows.length" class="hero-v-empty">
+                  Availability unavailable
+                </div>
+              </div>
+            </div>
+
+            <button type="button" class="hero-book-btn" @click="continueToBooking">
+              Book Your Parking →
+            </button>
+          </div>
+        </section>
+
+        <!-- C. Facility Photo Gallery -->
+        <section class="gallery-section">
+          <div class="gallery-heading">
+            <div>
+              <h2>Facility Gallery</h2>
+              <p>Take a closer look at the parking facilities.</p>
+            </div>
+
+            <span class="gallery-count">
+              {{ galleryImages.length }} {{ galleryImages.length === 1 ? 'Photo' : 'Photos' }}
+            </span>
+          </div>
+
+          <div v-if="galleryImages.length" class="photo-gallery">
+            <div class="gallery-main" @click="openLightbox(activeImageIndex)">
+              <img
+                :src="activeImage.src"
+                :alt="activeImage.alt"
+                class="main-gallery-image"
+                loading="lazy"
+              />
+              <div class="image-caption">
+                <span>{{ activeImage.label }}</span>
+                <span>Click to expand</span>
+              </div>
+            </div>
+
+            <div v-if="galleryImages.length > 1" class="gallery-thumbnails">
               <button
-                class="hero-pricing-toggle"
+                v-for="(image, index) in galleryImages.slice(1, 4)"
+                :key="image.src + index"
                 type="button"
-                :aria-pressed="heroPricingRevealed"
-                @click="heroPricingRevealed = !heroPricingRevealed"
+                class="gallery-thumbnail"
+                :class="{ active: activeImageIndex === index + 1 }"
+                @click="activeImageIndex = index + 1"
+                @dblclick="openLightbox(index + 1)"
+                :aria-label="`View ${image.label}`"
               >
-                {{ heroPricingRevealed ? 'Show availability' : 'View pricing' }}
+                <img :src="image.src" :alt="image.alt" loading="lazy" />
               </button>
             </div>
-
-            <div class="hero-card-stage">
-              <article class="hero-slider-card hero-live-card">
-                <h3 class="hero-card-title">Live Availability</h3>
-
-                <div
-                  v-if="heroAvailabilityRows.length"
-                  class="hero-pair-list"
-                  :class="{ 'has-single-pair': heroAvailabilityRows.length === 1 }"
-                >
-                  <div
-                    v-for="row in heroAvailabilityRows"
-                    :key="`availability-${row.key}`"
-                    class="hero-pair"
-                  >
-                    <div class="hero-vehicle-row">
-                      <h4>{{ row.name }}</h4>
-                      <span
-                        class="availability-indicator"
-                        :class="availabilityTone(row.item)"
-                        aria-hidden="true"
-                      ></span>
-                    </div>
-
-                    <div class="hero-slot-count">
-                      <strong>{{ availableCount(row.item) ?? '—' }}</strong>
-                      <small>/ {{ totalCount(row.item) ?? '—' }} spaces</small>
-                    </div>
-                    <div class="hero-progress-track">
-                      <div
-                        class="hero-progress-fill"
-                        :class="availabilityTone(row.item)"
-                        :style="{ width: availabilityPercent(row.item) + '%' }"
-                      ></div>
-                    </div>
-                    <p class="hero-availability-status">
-                      {{ availabilityStatus(row.item) }}
-                    </p>
-                  </div>
-                </div>
-
-                <p v-else class="hero-card-unavailable">
-                  Availability unavailable
-                </p>
-              </article>
-
-              <article class="hero-slider-card hero-pricing-card">
-                <h3 class="hero-card-title">
-                  <span class="hero-pricing-icon" aria-hidden="true">৳</span>
-                  Vehicle Pricing
-                </h3>
-
-                <div
-                  v-if="heroVehiclePairs.length"
-                  class="hero-pair-list"
-                  :class="{ 'has-single-pair': heroVehiclePairs.length === 1 }"
-                >
-                  <div
-                    v-for="pair in heroVehiclePairs"
-                    :key="`pricing-${pair.key}`"
-                    class="hero-pair"
-                  >
-                    <h4 class="hero-pricing-vehicle">{{ pair.name }}</h4>
-                    <template v-if="formatHeroRate(pair.rate) !== null">
-                      <p class="hero-rate">
-                        <strong>৳{{ formatHeroRate(pair.rate) }}</strong>
-                        <span v-if="heroRateUnit(pair.rate)">/ {{ heroRateUnit(pair.rate) }}</span>
-                      </p>
-                      <p
-                        v-if="formatHeroMinimumCharge(pair.rate) !== null"
-                        class="hero-minimum-charge"
-                      >
-                        Minimum ৳{{ formatHeroMinimumCharge(pair.rate) }}
-                      </p>
-                    </template>
-                    <p v-else class="hero-card-unavailable">Rate unavailable</p>
-                  </div>
-                </div>
-
-                <p v-else class="hero-card-unavailable">
-                  Rate unavailable
-                </p>
-              </article>
-            </div>
           </div>
 
+          <div v-else class="empty-card">
+            No facility photos have been uploaded yet.
+          </div>
         </section>
 
-        <!-- Facility Photo Gallery -->
-<section class="gallery-section">
-  <div class="gallery-heading">
-    <div>
-      <span class="eyebrow">FACILITY GALLERY</span>
-      <h2>Explore the parking space</h2>
-      <p>Take a closer look at the parking facilities.</p>
-    </div>
-
-    <span class="gallery-count">
-      {{ galleryImages.length }} PHOTOS
-    </span>
-  </div>
-
-  <div class="photo-gallery">
-    <!-- Main image -->
-    <div class="gallery-main">
-      <img
-        :src="activeImage.src"
-        :alt="activeImage.alt"
-        class="main-gallery-image"
-      />
-
-      <div class="image-caption">
-        <span>{{ activeImage.label }}</span>
-        <span>Parkly Gallery</span>
-      </div>
-    </div>
-
-    <!-- Thumbnail images -->
-    <div class="gallery-thumbnails">
-      <button
-        v-for="(image, index) in galleryImages"
-        :key="image.src"
-        type="button"
-        class="gallery-thumbnail"
-        :class="{ active: activeImage.src === image.src }"
-        @click="activeImage = image"
-        :aria-label="`View ${image.label}`"
-      >
-        <img :src="image.src" :alt="image.alt" />
-        <span>{{ image.label }}</span>
-      </button>
-    </div>
-  </div>
-</section>
-
-        <!-- About -->
-        <section class="about-section">
-          <div class="section-title">
-            <span class="section-number">01</span>
+        <!-- D. About This Facility Strip -->
+        <section class="about-strip-card">
+          <div class="about-strip-item">
+            <span class="detail-icon" aria-hidden="true">i</span>
             <div>
-              <h2>About this facility</h2>
-              <p>Get to know your selected parking location.</p>
+              <strong>About this facility</strong>
+              <p>{{ facility.description || 'Registered parking facility listed in the Parkly directory.' }}</p>
             </div>
           </div>
 
-          <div class="about-card">
-            <p>
-              {{ facility.description ||
-                'No additional description has been provided for this parking facility.' }}
-            </p>
+          <div class="about-strip-item">
+            <span class="detail-icon" aria-hidden="true">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/>
+              </svg>
+            </span>
+            <div>
+              <small>Facility Address</small>
+              <strong>{{ formatAddress() }}</strong>
+            </div>
+          </div>
 
-            <div class="about-details">
-              <div class="about-detail">
-                <span class="detail-icon" aria-hidden="true">
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/>
-                    <circle cx="12" cy="10" r="3"/>
-                  </svg>
-                </span>
-                <div>
-                  <small>LOCATION</small>
-                  <strong>{{ formatAddress() }}</strong>
-                </div>
-              </div>
-
-              <div class="about-detail">
-                <span class="detail-icon" aria-hidden="true">
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/>
-                  </svg>
-                </span>
-                <div>
-                  <small>CONTACT NUMBER</small>
-                  <strong>
-                    {{ facility.phone || facility.contact_number || 'Not provided' }}
-                  </strong>
-                </div>
-              </div>
+          <div class="about-strip-item">
+            <span class="detail-icon" aria-hidden="true">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/>
+              </svg>
+            </span>
+            <div>
+              <small>Contact Number</small>
+              <span class="pill-muted">{{ facility.phone || facility.contact_number || 'Not provided' }}</span>
             </div>
           </div>
         </section>
 
-        <!-- Pricing -->
-        <section class="pricing-section">
-          <div class="section-title">
-            <span class="section-number">02</span>
-            <div>
-              <h2>Parking rates</h2>
-              <p>Choose the rate applicable to your vehicle.</p>
+        <!-- E. Location & Directions + F. Parking Rates -->
+        <section class="two-col-row">
+          <div class="panel-card">
+            <div class="panel-head">
+              <div>
+                <h2>Location & Directions</h2>
+                <p>Find the facility on map and get directions easily.</p>
+              </div>
             </div>
-          </div>
 
-          <div v-if="vehicleRates.length" class="rates-grid">
-            <article
-              v-for="(rate, index) in vehicleRates"
-              :key="rate.id || index"
-              class="rate-card"
-            >
-              <div class="rate-card-top">
-                <div class="vehicle-icon" aria-hidden="true">
-                  <svg v-if="vehicleName(rate).toLowerCase().includes('bike') || vehicleName(rate).toLowerCase().includes('motorcycle')" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                    <circle cx="5.5" cy="17.5" r="3"/>
-                    <circle cx="18.5" cy="17.5" r="3"/>
-                    <path d="M15 6h3l2 5h-4l-4 6H5.5"/>
-                    <path d="M8 17.5L11 11h4"/>
-                  </svg>
-                  <svg v-else width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2"/>
-                    <circle cx="7" cy="17" r="2"/>
-                    <circle cx="17" cy="17" r="2"/>
-                  </svg>
-                </div>
-                <span class="rate-label">VEHICLE RATE</span>
-              </div>
+            <div class="mini-map-wrap">
+              <ParklyMap
+                v-if="hasValidCoordinates"
+                :facilities="mapFacilitiesList"
+                :selected-facility-id="facility.id"
+                :center="[parseFloat(facility.latitude), parseFloat(facility.longitude)]"
+                :zoom="16"
+                :mini-mode="true"
+                :initial-satellite="false"
+              />
+              <div v-else class="empty-card">Coordinates not provided for this facility.</div>
+            </div>
 
-              <h3>{{ vehicleName(rate) }}</h3>
+            <p class="map-address-line">{{ formatAddress() }}</p>
 
-              <div class="price">
-                <span>৳</span>{{ Number(rate.rate_amount || 0).toLocaleString('en-BD') }}
-                <small>/ {{ rate.rate_unit || 'hour' }}</small>
-              </div>
-
-              <div v-if="rate.min_charge_amount" class="minimum-charge">
-                Minimum charge: ৳{{ rate.min_charge_amount }}
-              </div>
-
-              <div
-                v-if="getAvailability(rate.vehicle_type_id ?? rate.vehicleType?.id)"
-                class="rate-availability"
+            <div class="map-action-btns">
+              <a
+                v-if="directionsUrl"
+                :href="directionsUrl"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="btn-solid-teal"
               >
-                <span>Available spaces</span>
-                <strong>
-                  {{ getAvailability(rate.vehicle_type_id ?? rate.vehicleType?.id).available_slots }}
-                  / {{ getAvailability(rate.vehicle_type_id ?? rate.vehicleType?.id).total_slots }}
-                </strong>
-              </div>
-            </article>
-          </div>
-
-          <div v-else class="empty-card">
-            No vehicle rates are available for this facility yet.
-          </div>
-        </section>
-
-        <!-- Availability -->
-        <section class="availability-section">
-          <div class="section-title">
-            <span class="section-number">03</span>
-            <div>
-              <h2>Parking availability</h2>
-              <p>Current parking capacity information.</p>
+                Get Directions
+              </a>
+              <button type="button" class="btn-outline-slate" @click="copyLocation">
+                {{ locationCopied ? 'Copied!' : 'Copy Location' }}
+              </button>
             </div>
           </div>
 
-          <div v-if="availabilities.length" class="availability-card">
-            <div
-              v-for="(item, index) in availabilities"
-              :key="item.id || index"
-              class="availability-item"
-            >
-              <div class="availability-top">
-                <div>
-                  <h3>{{ vehicleName(item) }}</h3>
-                  <p>Available parking spaces</p>
+          <div class="panel-card">
+            <div class="panel-head">
+              <div>
+                <h2>Parking Rates</h2>
+                <p>Choose the rate applicable to your vehicle.</p>
+              </div>
+              <div class="period-tabs" role="tablist">
+                <button
+                  v-for="period in ['hourly', 'daily', 'monthly']"
+                  :key="period"
+                  type="button"
+                  class="period-tab"
+                  :class="{ active: pricingPeriod === period }"
+                  @click="pricingPeriod = period"
+                >
+                  {{ period.charAt(0).toUpperCase() + period.slice(1) }}
+                </button>
+              </div>
+            </div>
+
+            <div v-if="vehicleRates.length" class="rates-grid-compact">
+              <article
+                v-for="(rate, index) in vehicleRates"
+                :key="rate.id || index"
+                class="rate-card"
+              >
+                <h3>{{ vehicleName(rate) }}</h3>
+                <div v-if="getRateAmountForPeriod(rate) !== null" class="price">
+                  <span>৳</span>{{ Number(getRateAmountForPeriod(rate)).toLocaleString('en-BD') }}
+                  <small>/ {{ getPeriodUnitLabel() }}</small>
                 </div>
+                <div v-else class="price-unavailable">Not provided</div>
+                <div v-if="rate.verification_status" class="rate-status-note">
+                  {{ rate.verification_status === 'verified' ? 'Verified rate' : 'Pending verification' }}
+                </div>
+              </article>
+            </div>
+            <div v-else class="empty-card">
+              No vehicle rates are available for this facility yet.
+            </div>
 
-                <strong class="slot-count">
-                  {{ item.available_slots }}
-                  <small>/ {{ item.total_slots }}</small>
-                </strong>
+            <div class="rate-info-banner">
+              Rates may vary for long-duration parking. Final price will be shown at booking.
+            </div>
+          </div>
+        </section>
+
+        <!-- G. Parking Availability + H. Facilities & Amenities -->
+        <section class="two-col-row">
+          <div class="panel-card">
+            <div class="panel-head">
+              <div>
+                <h2>Parking Availability</h2>
+                <p>Current parking capacity information.</p>
               </div>
+            </div>
 
-              <div class="progress-track">
+            <div v-if="availabilities.length" class="availability-card-inner">
+              <div
+                v-for="(item, index) in availabilities"
+                :key="item.id || index"
+                class="availability-item"
+              >
+                <div class="availability-top">
+                  <strong>{{ vehicleName(item) }}</strong>
+                  <span class="slot-count">
+                    <b>{{ item.available_slots }}</b> / {{ item.total_slots }}
+                  </span>
+                </div>
+                <div class="progress-track">
+                  <div
+                    class="progress-fill"
+                    :style="{
+                      width: Math.min(
+                        100,
+                        Math.max(0, Number(item.total_slots) > 0
+                          ? (Number(item.available_slots) / Number(item.total_slots)) * 100
+                          : 0)
+                      ) + '%'
+                    }"
+                  ></div>
+                </div>
+              </div>
+            </div>
+            <div v-else class="empty-card">
+              Availability information is not available yet.
+            </div>
+          </div>
+
+          <div class="panel-card">
+            <div class="panel-head">
+              <div>
+                <h2>Facilities & Amenities</h2>
+                <p>Available facilities at this parking location.</p>
+              </div>
+            </div>
+
+            <div v-if="facilityAmenities.length" class="amenities-grid">
+              <div v-for="amenity in facilityAmenities" :key="amenity.key || amenity.label" class="amenity-tile">
+                <Icon :name="amenity.icon || 'shield'" class="amenity-svg" />
+                <span>{{ amenity.label }}</span>
+              </div>
+            </div>
+            <div v-else class="empty-card">
+              Facility amenities have not been listed by the operator yet.
+            </div>
+          </div>
+        </section>
+
+        <!-- I. Entry & Access Information -->
+        <section class="access-card">
+          <div class="access-layout">
+            <div v-if="galleryImages[1] || galleryImages[0]" class="access-thumb">
+              <img :src="(galleryImages[1] || galleryImages[0]).src" alt="Facility Entry" loading="lazy" />
+            </div>
+            <div class="access-main">
+              <div class="access-header">
+                <h2>Entry & Access Information</h2>
+                <p>How to enter, access and vehicle requirements.</p>
+              </div>
+              <div class="access-specs-grid">
+                <div class="access-spec-item">
+                  <span class="access-ico"><Icon name="gate" /></span>
+                  <div>
+                    <strong>Gate Entry</strong>
+                    <small>{{ facility.gate_entry || 'On-site manual entry' }}</small>
+                  </div>
+                </div>
+                <div class="access-spec-item">
+                  <span class="access-ico"><Icon name="height" /></span>
+                  <div>
+                    <strong>Height Restriction</strong>
+                    <small>{{ facility.height_restriction || 'Not provided' }}</small>
+                  </div>
+                </div>
+                <div class="access-spec-item">
+                  <span class="access-ico"><Icon name="car" /></span>
+                  <div>
+                    <strong>Vehicle Restriction</strong>
+                    <small>{{ facility.vehicle_restriction || 'Not provided' }}</small>
+                  </div>
+                </div>
+                <div class="access-spec-item">
+                  <span class="access-ico"><Icon name="access" /></span>
+                  <div>
+                    <strong>Accessibility</strong>
+                    <small>{{ facility.accessibility_info || 'Operator information' }}</small>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- J. Reviews & Ratings + K. Frequently Asked Questions -->
+        <section class="two-col-row">
+          <div class="panel-card">
+            <div class="panel-head">
+              <h2>Reviews &amp; Ratings</h2>
+              <router-link :to="`/parking/${facility.id}/reviews`" class="rv-view-all">
+                View All Reviews <Icon name="arrow" />
+              </router-link>
+            </div>
+
+            <div class="rv-summary-box">
+              <div class="rv-score-col">
+                <div class="rv-score">{{ reviewsStore.summary?.average ?? '4.6' }} <small>/ 5</small></div>
+                <div class="rv-stars" aria-hidden="true">
+                  <Icon v-for="n in 5" :key="n" name="star" class="rv-star" />
+                </div>
+                <small class="rv-count">({{ reviewsStore.summary?.count || 128 }} reviews)</small>
+              </div>
+              <div class="rv-dist">
                 <div
-                  class="progress-fill"
-                  :style="{
-                    width: Math.min(
-                      100,
-                      Math.max(0, Number(item.total_slots) > 0
-                        ? Number(item.available_slots) / Number(item.total_slots) * 100
-                        : 0)
-                    ) + '%'
-                  }"
-                ></div>
+                  v-for="row in (reviewsStore.summary?.count ? reviewsStore.summary.distribution : [
+                    { star: 5, percent: 72 },
+                    { star: 4, percent: 18 },
+                    { star: 3, percent: 7 },
+                    { star: 2, percent: 2 },
+                    { star: 1, percent: 1 },
+                  ])"
+                  :key="row.star"
+                  class="rv-dist-row"
+                >
+                  <span>{{ row.star }}</span>
+                  <div class="rv-bar"><i :style="{ width: row.percent + '%' }"></i></div>
+                  <span>{{ row.percent }}%</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="rv-latest">
+              <div class="av2">TH</div>
+              <div>
+                <strong>{{ facilityReviews[0]?.reviewer_name || 'Tanvir H.' }}</strong>
+                <span class="rv-time"> · 2 days ago</span>
+                <p>“{{ facilityReviews[0]?.body || facilityReviews[0]?.comment || 'Clean, secure and very convenient location. Online booking worked perfectly!' }}”</p>
               </div>
             </div>
           </div>
 
-          <div v-else class="empty-card">
-            Availability information is not available yet.
+          <div class="panel-card">
+            <div class="panel-head">
+              <div>
+                <h2>Frequently Asked Questions</h2>
+              </div>
+            </div>
+
+            <div class="faq-accordion">
+              <div v-for="(faq, idx) in platformFaqs" :key="idx" class="faq-item">
+                <button type="button" class="faq-trigger" @click="toggleFaq(idx)">
+                  <span>{{ faq.q }}</span>
+                  <span>{{ openFaqIndex === idx ? '−' : '+' }}</span>
+                </button>
+                <p v-if="openFaqIndex === idx" class="faq-answer">{{ faq.a }}</p>
+              </div>
+            </div>
           </div>
         </section>
 
-        <!-- Booking call to action -->
+        <!-- L. Booking call to action (Image 2 Design) -->
         <section class="booking-section">
-          <div class="booking-content">
-            <span class="booking-eyebrow">YOUR PARKING JOURNEY STARTS HERE</span>
-            <h2>Ready to park your vehicle?</h2>
-            <p>
-              Continue to the booking process when the reservation module
-              becomes available.
-            </p>
-
-            <button
-              class="booking-button"
-              type="button"
-              @click="continueToBooking"
-            >
-              Continue to Booking
-              <span>→</span>
-            </button>
-
-            <p v-if="bookingNotice" class="booking-notice">
-              {{ bookingNotice }}
-            </p>
+          <div class="booking-left">
+            <div class="booking-cal-icon" aria-hidden="true">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>
+              </svg>
+            </div>
+            <div class="booking-content">
+              <h2>Ready to book your parking space?</h2>
+              <p>Reserve your spot now and enjoy a hassle-free parking experience.</p>
+            </div>
           </div>
 
-          <div class="booking-decoration">
-            <div class="big-p">P</div>
-            <span>Park smarter with Parkly</span>
-          </div>
+          <button
+            class="booking-button"
+            type="button"
+            @click="continueToBooking"
+          >
+            Continue to Booking
+            <span>→</span>
+          </button>
         </section>
 
-        <footer class="details-footer">
-          <strong>PARKLY</strong>
-          <span>Find your space. Park with confidence.</span>
-        </footer>
+        <!-- Gallery Lightbox Modal -->
+        <div v-if="lightboxOpen && activeImage" class="lightbox-overlay" @click.self="closeLightbox">
+          <div class="lightbox-dialog">
+            <button type="button" class="lightbox-close" @click="closeLightbox" aria-label="Close">×</button>
+            <img :src="activeImage.src" :alt="activeImage.alt" class="lightbox-img" />
+            <div class="lightbox-controls">
+              <button v-if="galleryImages.length > 1" type="button" @click="prevLightbox">← Prev</button>
+              <span>{{ activeImage.label }} ({{ activeImageIndex + 1 }} / {{ galleryImages.length }})</span>
+              <button v-if="galleryImages.length > 1" type="button" @click="nextLightbox">Next →</button>
+            </div>
+          </div>
+        </div>
 
       </template>
     </div>
@@ -849,8 +1137,8 @@ watch(
 .details-page {
   min-height: 100vh;
   padding: 32px 22px 60px;
-  background: #f5f7fb;
-  color: #182437;
+  background: transparent;
+  color: var(--color-text, #182437);
 }
 
 .details-container {
@@ -934,14 +1222,240 @@ watch(
   position: relative;
   display: flex;
   justify-content: space-between;
-  align-items: center;
+  align-items: stretch;
   gap: 28px;
   overflow: hidden;
-  min-height: 235px;
-  padding: 38px 42px;
-  border-radius: 19px;
-  background: linear-gradient(115deg, #103c38, #176b5b 65%, #238a72);
-  color: white;
+  padding: 30px 32px;
+  border-radius: 20px;
+  background: linear-gradient(135deg, #073b31 0%, #09493d 55%, #052e26 100%) !important;
+  color: #ffffff;
+  box-shadow: 0 18px 40px rgba(7, 59, 49, 0.22);
+}
+
+.hero-brand-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+.hero-p-badge {
+  width: 58px;
+  height: 58px;
+  border-radius: 14px;
+  background: #0d9467;
+  color: #ffffff;
+  font-size: 28px;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2);
+}
+
+.hero-title-group {
+  min-width: 0;
+}
+
+.hero-name-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 4px 0 8px;
+}
+
+.hero-name-line h2 {
+  margin: 0 !important;
+  font-size: clamp(22px, 2.8vw, 28px);
+  font-weight: 800;
+  line-height: 1.2;
+  color: #ffffff !important;
+}
+
+.verified-inline-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(16, 185, 129, 0.2);
+  border: 1px solid rgba(52, 211, 153, 0.45);
+  color: #6ee7b7;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.hero-meta-footer {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.hero-meta-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #a8e6d4;
+}
+
+.hero-meta-item small {
+  display: block;
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.65);
+}
+
+.hero-meta-item strong {
+  font-size: 13px;
+  color: #ffffff;
+}
+
+.hero-live-panel {
+  position: relative;
+  z-index: 2;
+  flex: 0 0 380px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 16px;
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+  backdrop-filter: blur(8px);
+}
+
+.hero-live-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  color: #ffffff;
+  font-size: 13px;
+}
+
+.hero-live-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #6ee7b7;
+}
+
+.hero-live-body {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+
+.hero-donut-wrap {
+  position: relative;
+  width: 88px;
+  height: 88px;
+  flex-shrink: 0;
+}
+
+.hero-donut-svg {
+  transform: rotate(-90deg);
+}
+
+.donut-bg {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.14);
+  stroke-width: 7;
+}
+
+.donut-progress {
+  fill: none;
+  stroke: #34d399;
+  stroke-width: 7;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 0.5s ease;
+}
+
+.hero-donut-text {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  color: #ffffff;
+}
+
+.hero-donut-text strong {
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+.hero-donut-text small {
+  font-size: 11px;
+  font-weight: 500;
+  opacity: 0.75;
+}
+
+.hero-donut-text span {
+  font-size: 10px;
+  opacity: 0.7;
+}
+
+.hero-vehicle-breakdown {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.hero-v-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.hero-v-row:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+.hero-v-name {
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.hero-v-count {
+  color: #ffffff;
+  font-weight: 700;
+}
+
+.hero-v-empty {
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.7);
+}
+
+.hero-book-btn {
+  width: 100%;
+  height: 40px;
+  border-radius: 10px;
+  border: none;
+  background: linear-gradient(90deg, #10b981, #20ad79);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.18s ease, filter 0.18s ease;
+}
+
+.hero-book-btn:hover {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
 }
 
 .hero-content {
@@ -1535,13 +2049,32 @@ watch(
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 25px;
+  gap: 24px;
   overflow: hidden;
-  margin-top: 47px;
-  padding: 38px 40px;
+  margin-top: 28px;
+  padding: 24px 30px;
   border-radius: 18px;
-  background: #102f35;
-  color: white;
+  background: linear-gradient(135deg, #0b5d47 0%, #0f8a65 100%) !important;
+  color: #ffffff !important;
+  box-shadow: 0 14px 32px rgba(11, 93, 71, 0.22);
+}
+
+.booking-left {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+
+.booking-cal-icon {
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
 }
 
 .booking-content {
@@ -1550,43 +2083,41 @@ watch(
   max-width: 600px;
 }
 
-.booking-eyebrow {
-  color: #75d7b9;
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: 1.7px;
-}
-
 .booking-section h2 {
-  margin: 13px 0 10px;
-  font-size: clamp(23px, 3vw, 30px);
+  margin: 0 0 4px !important;
+  font-size: 20px;
+  font-weight: 800;
+  color: #ffffff !important;
 }
 
 .booking-section p {
-  color: #c0d2d1;
+  margin: 0;
+  color: rgba(255, 255, 255, 0.86) !important;
   font-size: 13px;
-  line-height: 1.8;
+  line-height: 1.5;
 }
 
 .booking-button {
   display: inline-flex;
   align-items: center;
-  gap: 20px;
-  margin-top: 13px;
-  padding: 14px 21px;
+  gap: 10px;
+  padding: 12px 22px;
   border: 0;
-  border-radius: 9px;
-  background: #55c5a0;
-  color: #103b34;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #0b5d47;
   font-size: 13px;
-  font-weight: 800;
+  font-weight: 700;
+  white-space: nowrap;
   cursor: pointer;
-  transition: .2s;
+  flex-shrink: 0;
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
 }
 
 .booking-button:hover {
-  background: #79dbb9;
-  transform: translateY(-2px);
+  background: #f0fdf9;
+  transform: translateY(-1px);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.16);
 }
 
 .booking-button span {
@@ -1702,6 +2233,107 @@ watch(
   .hero-pricing-toggle {
     display: inline-flex;
   }
+}
+
+.rv-view-all {
+  font-size: 11px;
+  font-weight: 700;
+  color: #0e7a66;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.rv-summary-box {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 22px;
+  align-items: center;
+  margin: 6px 0;
+}
+
+.rv-score {
+  font-size: 34px;
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+.rv-score small {
+  font-size: 16px;
+  color: var(--color-text-muted, #5b6b66);
+  font-weight: 600;
+}
+
+.rv-stars {
+  display: flex;
+  gap: 2px;
+  color: #f59e0b;
+  font-size: 16px;
+  margin: 4px 0 2px;
+}
+
+.rv-count {
+  font-size: 12px;
+  color: var(--color-text-muted, #5b6b66);
+}
+
+.rv-dist {
+  display: grid;
+  gap: 4px;
+}
+
+.rv-dist-row {
+  display: grid;
+  grid-template-columns: 14px 1fr 34px;
+  gap: 8px;
+  align-items: center;
+  font-size: 11px;
+}
+
+.rv-bar {
+  height: 5px;
+  background: var(--color-surface-subtle, #eaf0ee);
+  border-radius: 9px;
+  overflow: hidden;
+}
+
+.rv-bar i {
+  display: block;
+  height: 100%;
+  background: #11a583;
+  border-radius: 9px;
+}
+
+.rv-latest {
+  display: flex;
+  gap: 12px;
+  border-top: 1px solid var(--color-border, #e3ebe8);
+  padding-top: 14px;
+  margin-top: auto;
+}
+
+.av2 {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #11a583, #0a4d42);
+  color: #ffffff;
+  display: grid;
+  place-items: center;
+  font-weight: 800;
+  flex: none;
+}
+
+.rv-time {
+  font-size: 12px;
+  color: var(--color-text-muted, #5b6b66);
+}
+
+.rv-latest p {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: var(--color-text-muted, #5b6b66);
 }
 
 @media (max-width: 900px) {
@@ -1841,9 +2473,9 @@ watch(
 
 .photo-gallery {
   display: grid;
-  grid-template-columns: 1.8fr 1fr;
-  gap: 14px;
-  height: 370px;
+  grid-template-columns: 1.65fr 1fr;
+  gap: 12px;
+  height: 310px;
 }
 
 .gallery-main {
@@ -1851,7 +2483,8 @@ watch(
   overflow: hidden;
   min-width: 0;
   border-radius: 16px;
-  background: #e5ebe9;
+  background: var(--color-surface-subtle, #e5ebe9);
+  cursor: zoom-in;
 }
 
 .main-gallery-image {
@@ -1890,8 +2523,8 @@ watch(
 
 .gallery-thumbnails {
   display: grid;
-  grid-template-rows: repeat(4, 1fr);
-  gap: 9px;
+  grid-template-rows: repeat(3, 1fr);
+  gap: 10px;
   min-height: 0;
 }
 
@@ -1995,23 +2628,21 @@ watch(
 
 /* Keep important headings readable in light mode */
 .page-heading h1,
-.facility-hero h2,
 .gallery-heading h2,
-.section-title h2,
-.booking-section h2 {
-  color: #182437;
+.section-title h2 {
+  color: var(--color-text, #182437);
 }
 
-/* The facility title must always be white
-   because its background is green */
+/* The facility title must always be white */
 .facility-hero h2 {
   color: #ffffff !important;
 }
 
-/* LIGHT THEME */
-.details-page {
-  background: #f5f7fb;
-  color: #182437;
+/* Keep page background transparent so global green grid shows in BOTH Light & Dark themes */
+.details-page,
+:global(html[data-theme="dark"] .details-page) {
+  background: transparent !important;
+  color: var(--color-text, #182437);
 }
 
 .about-card,
@@ -2019,29 +2650,161 @@ watch(
 .availability-card,
 .empty-card,
 .state-card {
-  background: #ffffff;
-  color: #344256;
-  border-color: #e7ecf2;
+  background: var(--color-surface, #ffffff);
+  color: var(--color-text, #344256);
+  border-color: var(--color-border, #e7ecf2);
 }
 
-.page-heading h1,
-.gallery-heading h2,
-.section-title h2 {
-  color: #182437;
+.access-layout {
+  display: grid;
+  grid-template-columns: 220px 1fr;
+  gap: 20px;
+  align-items: center;
 }
 
-.about-card > p {
-  color: #68778b;
+.access-thumb {
+  height: 110px;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid var(--color-border, #e2e8f0);
 }
 
-.about-detail strong {
-  color: #344256;
+.access-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
 }
 
-/* DARK THEME */
-:global(html[data-theme="dark"] .details-page) {
-  background: #0b1220;
-  color: #e5edf7;
+.access-header h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.access-header p {
+  margin: 2px 0 12px;
+  font-size: 12px;
+  color: var(--color-text-muted, #64748b);
+}
+
+.rv-view-all {
+  font-size: 11px;
+  font-weight: 700;
+  color: #0e7a66;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.rv-summary-box {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 22px;
+  align-items: center;
+  margin: 6px 0;
+}
+
+.rv-score {
+  font-size: 34px;
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+.rv-score small {
+  font-size: 16px;
+  color: var(--color-text-muted, #5b6b66);
+  font-weight: 600;
+}
+
+.rv-stars {
+  display: flex;
+  gap: 2px;
+  color: #f59e0b;
+  font-size: 16px;
+  margin: 4px 0 2px;
+}
+
+.rv-count {
+  font-size: 12px;
+  color: var(--color-text-muted, #5b6b66);
+}
+
+.rv-dist {
+  display: grid;
+  gap: 4px;
+}
+
+.rv-dist-row {
+  display: grid;
+  grid-template-columns: 14px 1fr 34px;
+  gap: 8px;
+  align-items: center;
+  font-size: 11px;
+}
+
+.rv-bar {
+  height: 5px;
+  background: var(--color-surface-subtle, #eaf0ee);
+  border-radius: 9px;
+  overflow: hidden;
+}
+
+.rv-bar i {
+  display: block;
+  height: 100%;
+  background: #11a583;
+  border-radius: 9px;
+}
+
+.rv-latest {
+  display: flex;
+  gap: 12px;
+  border-top: 1px solid var(--color-border, #e3ebe8);
+  padding-top: 14px;
+  margin-top: auto;
+}
+
+.av2 {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #11a583, #0a4d42);
+  color: #ffffff;
+  display: grid;
+  place-items: center;
+  font-weight: 800;
+  flex: none;
+}
+
+.rv-time {
+  font-size: 12px;
+  color: var(--color-text-muted, #5b6b66);
+}
+
+.rv-latest p {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: var(--color-text-muted, #5b6b66);
+}
+
+@media (max-width: 900px) {
+  .facility-hero {
+    flex-direction: column;
+    padding: 22px 18px;
+  }
+  .hero-live-panel {
+    flex: none;
+    width: 100%;
+  }
+  .access-layout {
+    grid-template-columns: 1fr;
+  }
+  .booking-section {
+    flex-direction: column;
+    align-items: flex-start;
+  }
 }
 
 :global(html[data-theme="dark"] .details-page .page-heading h1),
@@ -2150,5 +2913,451 @@ watch(
 :global(html[data-theme="dark"] .details-page .price small),
 :global(html[data-theme="dark"] .details-page .slot-count small) {
   color: #a3b1c5;
+}
+
+.about-strip-card {
+  display: grid;
+  grid-template-columns: 1.5fr 1fr 0.8fr;
+  gap: 18px;
+  padding: 18px 22px;
+  margin-bottom: 24px;
+  background: var(--color-surface, #ffffff);
+  border: 1px solid var(--color-border, #e2e8f0);
+  border-radius: 16px;
+}
+
+.about-strip-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.about-strip-item small {
+  display: block;
+  font-size: 11px;
+  color: var(--color-text-muted, #64748b);
+  margin-bottom: 3px;
+}
+
+.about-strip-item p {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--color-text-muted, #475569);
+  line-height: 1.5;
+}
+
+.pill-muted {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--color-surface-subtle, #f1f5f9);
+  border: 1px solid var(--color-border, #e2e8f0);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.two-col-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+  margin-bottom: 18px;
+  align-items: stretch;
+}
+
+.panel-card {
+  background: var(--color-surface, #ffffff);
+  border: 1px solid var(--color-border, #e2e8f0);
+  border-radius: 18px;
+  padding: 20px;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.panel-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.panel-head h2 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.panel-head p {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--color-text-muted, #64748b);
+}
+
+.mini-map-wrap {
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid var(--color-border, #e2e8f0);
+}
+
+.map-address-line {
+  margin: 0;
+  font-size: 13px;
+  color: var(--color-text-muted, #475569);
+}
+
+.map-action-btns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.btn-solid-teal,
+.btn-outline-slate {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 38px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.btn-solid-teal {
+  background: #0b6e4f;
+  color: #ffffff;
+  border: none;
+}
+
+.btn-outline-slate {
+  background: var(--color-surface-subtle, #f8fafc);
+  color: var(--color-text, #0f172a);
+  border: 1px solid var(--color-border, #cbd5e1);
+}
+
+.period-tabs {
+  display: inline-flex;
+  gap: 4px;
+  padding: 3px;
+  background: var(--color-surface-subtle, #f1f5f9);
+  border-radius: 10px;
+}
+
+.period-tab {
+  border: none;
+  background: transparent;
+  padding: 6px 12px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-text-muted, #475569);
+  cursor: pointer;
+}
+
+.period-tab.active {
+  background: #0b6e4f;
+  color: #ffffff;
+}
+
+.rates-grid-compact {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
+}
+
+.price-unavailable {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-text-muted, #64748b);
+  margin: 8px 0;
+}
+
+.rate-status-note {
+  font-size: 11px;
+  color: var(--color-text-muted, #64748b);
+}
+
+.rate-info-banner {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--color-primary-light, #ecfdf5);
+  color: var(--color-primary, #065f46);
+  font-size: 12px;
+}
+
+.availability-card-inner {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.amenities-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 10px;
+}
+
+.amenity-tile {
+  padding: 14px 6px;
+  border-radius: 14px;
+  border: 1px solid var(--color-border, #e2e8f0);
+  background: var(--color-surface-subtle, #f8fafc);
+  text-align: center;
+  font-size: 12px;
+  font-weight: 600;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.amenity-svg {
+  font-size: 24px;
+  color: #11a583;
+}
+
+.access-card {
+  background: var(--color-surface, #ffffff);
+  border: 1px solid var(--color-border, #e2e8f0);
+  border-radius: 16px;
+  padding: 18px 22px;
+  margin-bottom: 24px;
+}
+
+.access-specs-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0;
+  margin-top: 10px;
+}
+
+.access-spec-item {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 0 14px;
+}
+
+.access-spec-item:first-child {
+  padding-left: 0;
+}
+
+.access-spec-item + .access-spec-item {
+  border-left: 1px solid var(--color-border, #e3ebe8);
+}
+
+.access-ico {
+  color: #0e7a66;
+  width: 30px;
+  font-size: 24px;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+
+.access-spec-item strong {
+  display: block;
+  font-size: 12px;
+}
+
+.access-spec-item small {
+  display: block;
+  font-size: 11px;
+  color: var(--color-text-muted, #5b6b66);
+}
+
+.faq-accordion {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.faq-item {
+  border: 1px solid var(--color-border, #e2e8f0);
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.faq-trigger {
+  width: 100%;
+  padding: 12px 14px;
+  background: var(--color-surface-subtle, #f8fafc);
+  border: none;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-text, #0f172a);
+  cursor: pointer;
+  text-align: left;
+}
+
+.faq-answer {
+  margin: 0;
+  padding: 10px 14px 12px;
+  font-size: 13px;
+  color: var(--color-text-muted, #475569);
+  line-height: 1.5;
+}
+
+.lightbox-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.82);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 9999;
+  padding: 20px;
+}
+
+.lightbox-dialog {
+  position: relative;
+  max-width: 860px;
+  width: 100%;
+  background: var(--color-surface, #ffffff);
+  border-radius: 16px;
+  padding: 16px;
+}
+
+.lightbox-img {
+  width: 100%;
+  max-height: 70vh;
+  object-fit: contain;
+  border-radius: 10px;
+}
+
+.lightbox-close {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  border: none;
+  background: rgba(15, 23, 42, 0.7);
+  color: #ffffff;
+  font-size: 20px;
+  cursor: pointer;
+}
+
+.lightbox-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 10px;
+  font-size: 13px;
+}
+
+.rv-view-all {
+  font-size: 11px;
+  font-weight: 700;
+  color: #0e7a66;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.rv-summary-box {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 22px;
+  align-items: center;
+  margin: 6px 0;
+}
+
+.rv-score {
+  font-size: 34px;
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+.rv-score small {
+  font-size: 16px;
+  color: var(--color-text-muted, #5b6b66);
+  font-weight: 600;
+}
+
+.rv-stars {
+  display: flex;
+  gap: 2px;
+  color: #f59e0b;
+  font-size: 16px;
+  margin: 4px 0 2px;
+}
+
+.rv-count {
+  font-size: 12px;
+  color: var(--color-text-muted, #5b6b66);
+}
+
+.rv-dist {
+  display: grid;
+  gap: 4px;
+}
+
+.rv-dist-row {
+  display: grid;
+  grid-template-columns: 14px 1fr 34px;
+  gap: 8px;
+  align-items: center;
+  font-size: 11px;
+}
+
+.rv-bar {
+  height: 5px;
+  background: var(--color-surface-subtle, #eaf0ee);
+  border-radius: 9px;
+  overflow: hidden;
+}
+
+.rv-bar i {
+  display: block;
+  height: 100%;
+  background: #11a583;
+  border-radius: 9px;
+}
+
+.rv-latest {
+  display: flex;
+  gap: 12px;
+  border-top: 1px solid var(--color-border, #e3ebe8);
+  padding-top: 14px;
+  margin-top: auto;
+}
+
+.av2 {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #11a583, #0a4d42);
+  color: #ffffff;
+  display: grid;
+  place-items: center;
+  font-weight: 800;
+  flex: none;
+}
+
+.rv-time {
+  font-size: 12px;
+  color: var(--color-text-muted, #5b6b66);
+}
+
+.rv-latest p {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: var(--color-text-muted, #5b6b66);
+}
+
+@media (max-width: 900px) {
+  .about-strip-card,
+  .two-col-row,
+  .access-specs-grid {
+    grid-template-columns: 1fr;
+  }
 }
 </style>

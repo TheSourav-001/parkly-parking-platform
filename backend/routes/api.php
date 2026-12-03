@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\PaymentController;
 use App\Http\Controllers\Api\LocationController;
 use App\Http\Controllers\Api\LocationHierarchyController;
 use App\Http\Controllers\Api\ParkingFacilityController;
+use App\Http\Controllers\Api\ReviewController;
 use App\Http\Controllers\Api\PricingRangeController;
 use App\Http\Controllers\Api\StatsAndPricingController;
 use App\Http\Controllers\Api\SupportController;
@@ -54,6 +55,16 @@ Route::get('/facilities/search', [ParkingFacilityController::class, 'index']);
 Route::prefix('v1')->group(function () {
     Route::get('/facilities', [ParkingFacilityController::class, 'index']);
     Route::get('/facilities/{id}', [ParkingFacilityController::class, 'show']);
+    Route::get('/parking-facilities/{id}', [ParkingFacilityController::class, 'show']);
+    Route::get('/parking-facilities/{id}/photos/{photo}', [ParkingFacilityController::class, 'photoProxy']);
+    Route::get('/parking-facilities/{id}/reviews', [ReviewController::class, 'index']);
+    Route::get('/parking-facilities/{id}/reviews/summary', [ReviewController::class, 'summary']);
+    Route::middleware('auth:sanctum')->group(function () {
+        Route::post('/parking-facilities/{id}/reviews', [ReviewController::class, 'store']);
+        Route::put('/reviews/{review}', [ReviewController::class, 'update']);
+        Route::delete('/reviews/{review}', [ReviewController::class, 'destroy']);
+        Route::post('/reviews/{review}/report', [ReviewController::class, 'report']);
+    });
 
     // Booking Calculation (Public/Guest accessible for live quote)
     Route::post('/bookings/calculate', [BookingController::class, 'calculate']);

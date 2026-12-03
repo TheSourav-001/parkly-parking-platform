@@ -117,6 +117,11 @@ export const useSearchFiltersStore = defineStore('searchFilters', () => {
     syncState()
   }
 
+  function setVehicleType(vehicleSlug) {
+    selectedVehicle.value = vehicleSlug || 'car'
+    syncState()
+  }
+
   function clearAll() {
     selectedDistrict.value = 'dhaka-district'
     selectedThana.value = ''
@@ -247,6 +252,7 @@ export const useSearchFiltersStore = defineStore('searchFilters', () => {
     setDistrict,
     setThana,
     setArea,
+    setVehicleType,
     clearAll,
     requestGps,
     applyAiIntent,

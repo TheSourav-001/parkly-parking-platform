@@ -38,6 +38,22 @@ const props = defineProps({
     type: Object,
     default: null,
   },
+  miniMode: {
+    type: Boolean,
+    default: false,
+  },
+  initialSatellite: {
+    type: Boolean,
+    default: true,
+  },
+  center: {
+    type: Array,
+    default: null,
+  },
+  zoom: {
+    type: Number,
+    default: 15,
+  },
 })
 
 const emit = defineEmits(['select-facility', 'map-ready', 'view-details'])
@@ -49,7 +65,7 @@ let satelliteLayer = null
 let streetLayer = null
 let labelsLayer = null
 
-const isSatellite = ref(true)
+const isSatellite = ref(props.initialSatellite)
 const isStreetView = ref(false)
 const streetViewEmbedMode = ref('sv') // 'sv' (360 Street View) | 'gmaps' (Google Sat Embed)
 const streetViewGallery = ref([])
@@ -96,14 +112,15 @@ function createPinIcon(facility, isSelected = false) {
 function initMap() {
   if (!mapContainerRef.value || map) return
 
-  // Default Dhaka Gulshan center
-  const initialCenter = props.userLocation
-    ? [props.userLocation.lat, props.userLocation.lng]
-    : [23.7808, 90.4178]
+  const initialCenter = props.center
+    ? props.center
+    : props.userLocation
+      ? [props.userLocation.lat, props.userLocation.lng]
+      : [23.7808, 90.4178]
 
   map = L.map(mapContainerRef.value, {
     center: initialCenter,
-    zoom: 15,
+    zoom: props.zoom || 15,
     zoomControl: false,
     attributionControl: false,
   })
@@ -135,9 +152,12 @@ function initMap() {
     }
   )
 
-  // Start with satellite (Esri underneath + Google Hybrid on top)
-  labelsLayer.addTo(map)
-  satelliteLayer.addTo(map)
+  if (isSatellite.value) {
+    labelsLayer.addTo(map)
+    satelliteLayer.addTo(map)
+  } else {
+    streetLayer.addTo(map)
+  }
 
   markersGroup = L.layerGroup().addTo(map)
 
@@ -433,12 +453,17 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="parkly-map-container" role="application" aria-label="Dhaka interactive parking map">
+  <div
+    class="parkly-map-container"
+    :class="{ 'is-mini-mode': miniMode }"
+    role="application"
+    aria-label="Dhaka interactive parking map"
+  >
     <!-- Leaflet Canvas -->
     <div ref="mapContainerRef" class="map-canvas"></div>
 
     <!-- Top-Left View Mode Switcher (Satellite + Street Map + 360° Street View) -->
-    <div class="map-mode-switcher" role="tablist" aria-label="Map View Modes">
+    <div v-if="!miniMode" class="map-mode-switcher" role="tablist" aria-label="Map View Modes">
       <button
         type="button"
         role="tab"
@@ -480,6 +505,7 @@ onUnmounted(() => {
     <div class="map-controls">
       <!-- Satellite / Street Toggle -->
       <button
+        v-if="!miniMode"
         type="button"
         class="map-ctrl-btn mode-btn"
         :class="{ 'is-active': isSatellite && !isStreetView }"
@@ -613,7 +639,7 @@ onUnmounted(() => {
 
     <!-- Floating Info Card on Pin Click -->
     <transition name="info-slide">
-      <div v-if="selectedInfo && !isStreetView" class="map-info-card" role="dialog" :aria-label="selectedInfo.name">
+      <div v-if="selectedInfo && !isStreetView && !miniMode" class="map-info-card" role="dialog" :aria-label="selectedInfo.name">
         <button type="button" class="info-close-btn" aria-label="Close details" @click="closeInfo">
           &times;
         </button>
@@ -704,6 +730,13 @@ onUnmounted(() => {
   border: 1px solid var(--color-border);
   box-shadow: var(--shadow-sm);
   background-color: #0b1220;
+}
+
+.parkly-map-container.is-mini-mode {
+  height: 220px;
+  min-height: 220px;
+  border-radius: 14px;
+  background-color: var(--color-surface-subtle);
 }
 
 .map-canvas {
