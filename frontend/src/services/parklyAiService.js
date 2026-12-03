@@ -46,7 +46,15 @@ export function findMatchingFacilities(userText) {
     }
   }
 
-  // Score every facility using meaningful tokens (length >= 3) to avoid false substring hits like "hi" in "khilgaon"
+  const isParkingIntent =
+    Boolean(matchedZone) ||
+    /park|parking|garage|spot|slot|rate|price|fee|taka|bdt|near|পার্কিং|গ্যারেজ|ভাড়া|দাম|কত|কাছে|কোথায়/i.test(q)
+
+  if (!isParkingIntent) {
+    return { matched: [], matchedZone: null, isBroadAreaOnly: false, isGeneralChat: true }
+  }
+
+  // Score every facility using meaningful tokens (length >= 3) to avoid false substring hits
   const tokens = q.split(/[\s,?.!।]+/).filter((t) => t.length >= 3)
   const scored = dhakaFacilities
     .map((f) => {
@@ -86,7 +94,8 @@ function buildSystemPrompt(matched, matchedZone, isBroadAreaOnly) {
   return `You are "Ask Parkly", a friendly, natural, smart AI parking assistant in Dhaka (like ChatGPT/Gemini).
 Rules:
 1. Talk naturally in the exact same language/tone the user uses (natural Bangla, Banglish, or English).
-2. Understand Bangla numbers (১, ২, ১১, ২৭) and English numbers equally.
+2. Avoid raw Markdown symbols such as **, ###, ---, decorative stars, or excessive bullet points. Never use dashes between sentences or phrases. Prefer clean paragraphs and simple numbered lists only when necessary.
+3. Understand Bangla numbers (১, ২, ১১, ২৭) and English numbers equally.
 3. Ground your parking facts strictly in Parkly's 108 real Dhaka hubs below. Never invent fake prices or garages.
 4. ${
     isBroadAreaOnly
@@ -98,10 +107,88 @@ Grounded Dhaka Facilities Context:
 ${facilityContext}`
 }
 
-async function callGroq(messages) {
-  const key = import.meta.env?.VITE_GROQ_API_KEY
-  if (!key) return null
+const keyCooldownMap = new Map()
+const RATE_LIMIT_COOLDOWN_MS = 60 * 1000
+const AUTH_QUOTA_COOLDOWN_MS = 5 * 60 * 1000
 
+export function clearKeyCooldowns() {
+  keyCooldownMap.clear()
+}
+
+function isKeyOnCooldown(provider, key) {
+  const cacheKey = `${provider}:${key}`
+  const until = keyCooldownMap.get(cacheKey)
+  if (!until) return false
+  if (Date.now() >= until) {
+    keyCooldownMap.delete(cacheKey)
+    return false
+  }
+  return true
+}
+
+function markKeyCooldown(provider, key, status) {
+  const duration = status === 429 ? RATE_LIMIT_COOLDOWN_MS : AUTH_QUOTA_COOLDOWN_MS
+  keyCooldownMap.set(`${provider}:${key}`, Date.now() + duration)
+}
+
+function isQuotaOrAuthError(status) {
+  return status === 401 || status === 402 || status === 403 || status === 429
+}
+
+export function getKeysForProvider(singleKeyVar, multiKeyVar, env = import.meta.env || {}) {
+  const rawList = []
+  if (env[multiKeyVar]) {
+    rawList.push(...String(env[multiKeyVar]).split(','))
+  }
+  if (env[singleKeyVar]) {
+    rawList.push(String(env[singleKeyVar]))
+  }
+  return [...new Set(rawList.map((k) => k.trim()).filter(Boolean))]
+}
+
+export function selectCostOptimalPlan(query = '', isGeneralChat = false) {
+  const isSimple = isGeneralChat || String(query).trim().length < 40
+  if (isSimple) {
+    return [
+      { provider: 'groq', model: 'openai/gpt-oss-20b' },
+      { provider: 'gemini', model: 'gemini-2.0-flash-lite' },
+      { provider: 'openai', model: 'gpt-4o-mini' },
+      { provider: 'groq', model: 'openai/gpt-oss-120b' },
+      { provider: 'pollinations', model: 'openai' },
+    ]
+  }
+  return [
+    { provider: 'openai', model: 'gpt-4o-mini' },
+    { provider: 'groq', model: 'openai/gpt-oss-120b' },
+    { provider: 'gemini', model: 'gemini-2.0-flash' },
+    { provider: 'groq', model: 'openai/gpt-oss-20b' },
+    { provider: 'pollinations', model: 'openai' },
+  ]
+}
+
+async function callOpenAI(messages, key, model = 'gpt-4o-mini') {
+  const res = await fetch('https://api.openai.com/v1/chat/completions', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${key}`,
+    },
+    body: JSON.stringify({
+      model,
+      messages,
+      temperature: 0.5,
+      max_tokens: 1200,
+    }),
+  })
+  if (!res.ok) {
+    if (isQuotaOrAuthError(res.status)) markKeyCooldown('openai', key, res.status)
+    return null
+  }
+  const json = await res.json()
+  return json?.choices?.[0]?.message?.content || null
+}
+
+async function callGroq(messages, key, model = 'openai/gpt-oss-20b') {
   const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
     method: 'POST',
     headers: {
@@ -109,28 +196,28 @@ async function callGroq(messages) {
       Authorization: `Bearer ${key}`,
     },
     body: JSON.stringify({
-      model: 'llama-3.3-70b-versatile',
+      model,
       messages,
-      temperature: 0.4,
-      max_tokens: 350,
+      temperature: 0.5,
+      max_tokens: 1200,
     }),
   })
-  if (!res.ok) return null
+  if (!res.ok) {
+    if (isQuotaOrAuthError(res.status)) markKeyCooldown('groq', key, res.status)
+    return null
+  }
   const json = await res.json()
   return json?.choices?.[0]?.message?.content || null
 }
 
-async function callGemini(systemPrompt, history) {
-  const key = import.meta.env?.VITE_GEMINI_API_KEY
-  if (!key) return null
-
+async function callGemini(systemPrompt, history, key, model = 'gemini-2.0-flash') {
   const contents = history.map((m) => ({
     role: m.role === 'assistant' ? 'model' : 'user',
     parts: [{ text: m.content }],
   }))
 
   const res = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(key)}`,
+    `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(key)}`,
     {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -140,7 +227,10 @@ async function callGemini(systemPrompt, history) {
       }),
     }
   )
-  if (!res.ok) return null
+  if (!res.ok) {
+    if (isQuotaOrAuthError(res.status)) markKeyCooldown('gemini', key, res.status)
+    return null
+  }
   const json = await res.json()
   return json?.candidates?.[0]?.content?.parts?.[0]?.text || null
 }
@@ -157,6 +247,47 @@ async function callPollinationsFree(messages) {
   if (!res.ok) return null
   const json = await res.json()
   return json?.choices?.[0]?.message?.content || null
+}
+
+async function executeCostOptimalFailover({ apiMessages, systemPrompt, history, query, isGeneralChat }) {
+  const plan = selectCostOptimalPlan(query, isGeneralChat)
+  const providerKeys = {
+    groq: getKeysForProvider('VITE_GROQ_API_KEY', 'VITE_GROQ_API_KEYS'),
+    openai: getKeysForProvider('VITE_OPENAI_API_KEY', 'VITE_OPENAI_API_KEYS'),
+    gemini: getKeysForProvider('VITE_GEMINI_API_KEY', 'VITE_GEMINI_API_KEYS'),
+  }
+
+  for (const step of plan) {
+    if (step.provider === 'pollinations') {
+      try {
+        const reply = await callPollinationsFree(apiMessages)
+        if (reply) return reply
+      } catch {
+        // Continue to deterministic fallback
+      }
+      continue
+    }
+
+    const keys = providerKeys[step.provider] || []
+    for (const key of keys) {
+      if (isKeyOnCooldown(step.provider, key)) continue
+      try {
+        let reply = null
+        if (step.provider === 'openai') {
+          reply = await callOpenAI(apiMessages, key, step.model)
+        } else if (step.provider === 'groq') {
+          reply = await callGroq(apiMessages, key, step.model)
+        } else if (step.provider === 'gemini') {
+          reply = await callGemini(systemPrompt, history.slice(-8), key, step.model)
+        }
+        if (reply) return reply
+      } catch {
+        // Try next key or provider
+      }
+    }
+  }
+
+  return null
 }
 
 export async function sendAskParklyMessage(history) {
@@ -179,10 +310,13 @@ export async function sendAskParklyMessage(history) {
 
   let reply = null
   try {
-    reply =
-      (await callGroq(apiMessages)) ||
-      (await callGemini(systemPrompt, history.slice(-8))) ||
-      (await callPollinationsFree(apiMessages))
+    reply = await executeCostOptimalFailover({
+      apiMessages,
+      systemPrompt,
+      history,
+      query: lastUserMsg,
+      isGeneralChat,
+    })
   } catch {
     reply = null
   }

@@ -211,6 +211,14 @@ html {
   }
 }
 
+:root {
+  --parkly-grid-line: rgba(11, 135, 91, 0.1);
+}
+
+[data-theme='dark'] {
+  --parkly-grid-line: rgba(16, 185, 129, 0.12);
+}
+
 body {
   min-height: 100vh;
   min-height: 100dvh;
@@ -218,6 +226,19 @@ body {
   flex-direction: column;
   background-color: var(--color-bg);
   color: var(--color-text);
+  position: relative;
+}
+
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background-image:
+    linear-gradient(to right, var(--parkly-grid-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--parkly-grid-line) 1px, transparent 1px);
+  background-size: 32px 32px;
 }
 
 #app {
@@ -225,6 +246,37 @@ body {
   min-height: 100dvh;
   display: flex;
   flex-direction: column;
+  position: relative;
+  z-index: 1;
+  background: transparent;
+}
+
+/* Keep page/section wrappers transparent so body::before global grid shows through behind cards */
+main,
+main > section,
+main > div,
+main > div > section,
+.home-view,
+.home-page,
+.hero-section,
+.search-section,
+.how-it-works-section,
+.area-covered-section,
+.booking-invoice-section,
+.cta-banner-section,
+.dhaka-coverage-section,
+.featured-facilities-section,
+.privacy-safety-section,
+.faq-section,
+.find-parking-page,
+.parking-details-page,
+.contact-page,
+.operator-enquiry-page,
+.profile-page,
+.booking-page,
+.auth-page {
+  background-color: transparent !important;
+  background-image: none !important;
 }
 
 /* ==========================================================================

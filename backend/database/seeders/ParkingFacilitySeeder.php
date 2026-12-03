@@ -16,15 +16,37 @@ class ParkingFacilitySeeder extends Seeder
     {
         $now = Carbon::now();
 
-        // ── Vehicle Types ──────────────────────────────────────────────
+        // ── Vehicle Types (Bangladesh-ready hierarchy, idempotent) ─────
         $vehicleTypes = [
-            ['name' => 'Car/Sedan', 'slug' => 'car', 'icon' => '🚗', 'is_active' => true, 'created_at' => $now, 'updated_at' => $now],
-            ['name' => 'SUV/4x4',   'slug' => 'suv', 'icon' => '🚙', 'is_active' => true, 'created_at' => $now, 'updated_at' => $now],
-            ['name' => 'Motorbike', 'slug' => 'bike', 'icon' => '🏍️', 'is_active' => true, 'created_at' => $now, 'updated_at' => $now],
-            ['name' => 'EV',        'slug' => 'ev',   'icon' => '⚡', 'is_active' => true, 'created_at' => $now, 'updated_at' => $now],
+            // Two-Wheeler
+            ['name' => 'Motorcycle',             'slug' => 'bike',         'category_group' => 'two_wheeler',   'sort_order' => 10,  'icon' => 'bike',         'is_active' => true],
+            ['name' => 'Scooter',                'slug' => 'scooter',      'category_group' => 'two_wheeler',   'sort_order' => 20,  'icon' => 'scooter',      'is_active' => true],
+            ['name' => 'Bicycle',                'slug' => 'bicycle',      'category_group' => 'two_wheeler',   'sort_order' => 30,  'icon' => 'bicycle',      'is_active' => true],
+            // Three-Wheeler
+            ['name' => 'CNG / Auto-Rickshaw',    'slug' => 'cng',          'category_group' => 'three_wheeler', 'sort_order' => 40,  'icon' => 'cng',          'is_active' => true],
+            ['name' => 'Electric Three-Wheeler', 'slug' => 'ev_three',     'category_group' => 'three_wheeler', 'sort_order' => 50,  'icon' => 'ev_three',     'is_active' => true],
+            // Passenger Vehicles
+            ['name' => 'Hatchback',              'slug' => 'hatchback',    'category_group' => 'passenger',     'sort_order' => 60,  'icon' => 'hatchback',    'is_active' => true],
+            ['name' => 'Sedan',                  'slug' => 'car',          'category_group' => 'passenger',     'sort_order' => 70,  'icon' => 'car',          'is_active' => true],
+            ['name' => 'SUV / Crossover',        'slug' => 'suv',          'category_group' => 'passenger',     'sort_order' => 80,  'icon' => 'suv',          'is_active' => true],
+            ['name' => 'MPV / Family Car',       'slug' => 'mpv',          'category_group' => 'passenger',     'sort_order' => 90,  'icon' => 'mpv',          'is_active' => true],
+            ['name' => 'Jeep',                   'slug' => 'jeep',         'category_group' => 'passenger',     'sort_order' => 100, 'icon' => 'jeep',         'is_active' => true],
+            ['name' => 'Microbus',               'slug' => 'microbus',     'category_group' => 'passenger',     'sort_order' => 110, 'icon' => 'microbus',     'is_active' => true],
+            ['name' => 'EV / Hybrid',            'slug' => 'ev',           'category_group' => 'passenger',     'sort_order' => 120, 'icon' => 'ev',           'is_active' => true],
+            // Commercial Vehicles
+            ['name' => 'Pickup',                 'slug' => 'pickup',       'category_group' => 'commercial',    'sort_order' => 130, 'icon' => 'pickup',       'is_active' => true],
+            ['name' => 'Covered Van',            'slug' => 'covered_van',  'category_group' => 'commercial',    'sort_order' => 140, 'icon' => 'covered_van',  'is_active' => true],
+            ['name' => 'Mini Truck',             'slug' => 'mini_truck',   'category_group' => 'commercial',    'sort_order' => 150, 'icon' => 'mini_truck',   'is_active' => true],
+            ['name' => 'Truck',                  'slug' => 'truck',        'category_group' => 'commercial',    'sort_order' => 160, 'icon' => 'truck',        'is_active' => true],
+            ['name' => 'Bus / Minibus',          'slug' => 'bus',          'category_group' => 'commercial',    'sort_order' => 170, 'icon' => 'bus',          'is_active' => true],
         ];
 
-        DB::table('vehicle_types')->insert($vehicleTypes);
+        foreach ($vehicleTypes as $vt) {
+            DB::table('vehicle_types')->updateOrInsert(
+                ['slug' => $vt['slug']],
+                array_merge($vt, ['created_at' => $now, 'updated_at' => $now])
+            );
+        }
 
         $vtCar  = DB::table('vehicle_types')->where('slug', 'car')->value('id');
         $vtSuv  = DB::table('vehicle_types')->where('slug', 'suv')->value('id');
