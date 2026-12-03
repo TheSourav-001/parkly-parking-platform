@@ -374,6 +374,7 @@ onMounted(async () => {
     }
   }
 
+  loadSavedAvatar()
   await loadUserBookings()
 
   // Check email verification redirect parameters
@@ -404,9 +405,19 @@ onMounted(async () => {
   }
 })
 
-onBeforeUnmount(() => {
-  if (avatarPreview.value) URL.revokeObjectURL(avatarPreview.value)
-})
+function getAvatarStorageKey() {
+  const uid = user.value?.id || user.value?.email || 'guest'
+  return `parkly_profile_avatar_${uid}`
+}
+
+function loadSavedAvatar() {
+  try {
+    const saved = localStorage.getItem(getAvatarStorageKey())
+    if (saved) avatarPreview.value = saved
+  } catch {
+    // ignore storage errors
+  }
+}
 
 function chooseAvatar() {
   avatarInput.value?.click()
@@ -415,8 +426,19 @@ function chooseAvatar() {
 function handleAvatarChange(event) {
   const [file] = event.target.files || []
   if (!file || !file.type.startsWith('image/')) return
-  if (avatarPreview.value) URL.revokeObjectURL(avatarPreview.value)
-  avatarPreview.value = URL.createObjectURL(file)
+  const reader = new FileReader()
+  reader.onload = () => {
+    const dataUrl = String(reader.result || '')
+    avatarPreview.value = dataUrl
+    try {
+      localStorage.setItem(getAvatarStorageKey(), dataUrl)
+    } catch {
+      // ignore storage quota errors
+    }
+    window.dispatchEvent(new CustomEvent('parkly-avatar-updated', { detail: dataUrl }))
+    profileSuccessMsg.value = 'Profile photo updated and saved.'
+  }
+  reader.readAsDataURL(file)
 }
 
 function syncProfileFormFromUser() {
@@ -450,10 +472,13 @@ const livePreviewInitials = computed(() => {
 })
 
 function clearAvatarPreview() {
-  if (avatarPreview.value) {
-    URL.revokeObjectURL(avatarPreview.value)
-    avatarPreview.value = ''
+  avatarPreview.value = ''
+  try {
+    localStorage.removeItem(getAvatarStorageKey())
+  } catch {
+    // ignore
   }
+  window.dispatchEvent(new CustomEvent('parkly-avatar-updated', { detail: '' }))
   if (avatarInput.value) {
     avatarInput.value.value = ''
   }
@@ -3936,5 +3961,62 @@ async function handleSendEmailVerification() {
 .interactive-bar-row {
   cursor: pointer;
   transition: background 0.15s ease;
+}
+
+/* Dark Mode visibility fix for Change Photo / subtle buttons */
+[data-theme='dark'] .btn-subtle {
+  background: #1e293b;
+  color: #f8fafc;
+  border: 1px solid #334155;
+}
+
+[data-theme='dark'] .btn-subtle:hover {
+  background: #334155;
+  border-color: #0d9488;
+  color: #5eead4;
+}
+
+[data-theme='dark'] .btn-subtle-danger {
+  background: rgba(239, 68, 68, 0.12);
+  color: #fca5a5;
+  border: 1px solid rgba(239, 68, 68, 0.3);
+}
+
+/* Modern Edit Profile & Sign Out Header Buttons */
+.identity-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.identity-actions :deep(.app-btn),
+.identity-actions button {
+  border-radius: 999px !important;
+  padding: 8px 16px !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  transition: all 0.2s ease !important;
+}
+
+.identity-actions button:first-child {
+  background: rgba(13, 148, 136, 0.12) !important;
+  color: #14b8a6 !important;
+  border: 1px solid rgba(13, 148, 136, 0.35) !important;
+}
+
+.identity-actions button:first-child:hover {
+  background: rgba(13, 148, 136, 0.22) !important;
+  border-color: #14b8a6 !important;
+}
+
+.identity-actions button:last-child {
+  background: rgba(239, 68, 68, 0.1) !important;
+  color: #f87171 !important;
+  border: 1px solid rgba(239, 68, 68, 0.28) !important;
+}
+
+.identity-actions button:last-child:hover {
+  background: rgba(239, 68, 68, 0.2) !important;
+  border-color: #ef4444 !important;
 }
 </style>

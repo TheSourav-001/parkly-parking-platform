@@ -5,7 +5,7 @@
  * Uses Parkly's existing Navy + Teal tokens & light/dark theme switching.
  * Integrates Vue Router auth links and Pinia auth state.
  */
-import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import ThemeToggle from '../common/ThemeToggle.vue'
 import AppButton from '../common/AppButton.vue'
@@ -27,6 +27,29 @@ const authStore = useAuthStore()
 
 const isMobileMenuOpen = ref(false)
 const isScrolled = ref(false)
+const savedAvatar = ref('')
+
+function syncNavAvatar() {
+  const u = authStore.user
+  if (!u) {
+    savedAvatar.value = ''
+    return
+  }
+  const uid = u.id || u.email || 'guest'
+  try {
+    savedAvatar.value = localStorage.getItem(`parkly_profile_avatar_${uid}`) || u.avatar || ''
+  } catch {
+    savedAvatar.value = u.avatar || ''
+  }
+}
+
+function onAvatarUpdated(e) {
+  savedAvatar.value = e?.detail || ''
+}
+
+watch(() => authStore.user, syncNavAvatar, { immediate: true })
+onMounted(() => window.addEventListener('parkly-avatar-updated', onAvatarUpdated))
+onUnmounted(() => window.removeEventListener('parkly-avatar-updated', onAvatarUpdated))
 
 const userInitials = computed(() => {
   const name = authStore.userName
@@ -163,7 +186,9 @@ onUnmounted(() => {
             :title="`${authStore.userName} — My Profile`"
             :aria-label="`Open ${authStore.userName} profile`"
           >
+            <img v-if="savedAvatar" :src="savedAvatar" :alt="authStore.userName" class="nav-avatar-img" />
             <svg
+              v-else
               xmlns="http://www.w3.org/2000/svg"
               width="18"
               height="18"
@@ -460,6 +485,15 @@ onUnmounted(() => {
 
 .profile-icon-btn {
   text-decoration: none;
+  overflow: hidden;
+}
+
+.nav-avatar-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 50%;
+  display: block;
 }
 
 .profile-icon-btn.router-link-active {
