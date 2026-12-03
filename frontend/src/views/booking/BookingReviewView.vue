@@ -578,37 +578,37 @@ onMounted(loadBooking)
 }
 
 /* Dark mode adjustments */
-:global([data-theme='dark']) .review-view-page {
+[data-theme='dark'] .review-view-page {
   background-color: #0b1120;
   color: #f1f5f9;
 }
 
-:global([data-theme='dark']) .card-panel {
+[data-theme='dark'] .card-panel {
   background-color: #1e293b;
   border-color: #334155;
 }
 
-:global([data-theme='dark']) .page-title-box h1,
-:global([data-theme='dark']) .card-panel-header h2,
-:global([data-theme='dark']) .breakdown-title,
-:global([data-theme='dark']) .facility-info h3,
-:global([data-theme='dark']) .detail-val-col,
-:global([data-theme='dark']) .price-value,
-:global([data-theme='dark']) .total-label {
+[data-theme='dark'] .page-title-box h1,
+[data-theme='dark'] .card-panel-header h2,
+[data-theme='dark'] .breakdown-title,
+[data-theme='dark'] .facility-info h3,
+[data-theme='dark'] .detail-val-col,
+[data-theme='dark'] .price-value,
+[data-theme='dark'] .total-label {
   color: #f8fafc;
 }
 
-:global([data-theme='dark']) .facility-summary-row {
+[data-theme='dark'] .facility-summary-row {
   background-color: #0f172a;
   border-color: #334155;
 }
 
-:global([data-theme='dark']) .policy-card {
+[data-theme='dark'] .policy-card {
   background-color: rgba(13, 148, 136, 0.1);
   border-color: rgba(13, 148, 136, 0.25);
 }
 
-:global([data-theme='dark']) .policy-list {
+[data-theme='dark'] .policy-list {
   color: #cbd5e1;
 }
 </style>

@@ -1144,43 +1144,43 @@ onMounted(loadFacility)
 }
 
 /* Dark mode adjustments */
-:global([data-theme='dark']) .booking-view-page {
+[data-theme='dark'] .booking-view-page {
   background-color: #0b1120;
   color: #f1f5f9;
 }
 
-:global([data-theme='dark']) .card-panel {
+[data-theme='dark'] .card-panel {
   background-color: #1e293b;
   border-color: #334155;
 }
 
-:global([data-theme='dark']) .page-title-box h1,
-:global([data-theme='dark']) .panel-section-label,
-:global([data-theme='dark']) .facility-info h3,
-:global([data-theme='dark']) .vehicle-title,
-:global([data-theme='dark']) .summary-title,
-:global([data-theme='dark']) .sum-val,
-:global([data-theme='dark']) .total-label {
+[data-theme='dark'] .page-title-box h1,
+[data-theme='dark'] .panel-section-label,
+[data-theme='dark'] .facility-info h3,
+[data-theme='dark'] .vehicle-title,
+[data-theme='dark'] .summary-title,
+[data-theme='dark'] .sum-val,
+[data-theme='dark'] .total-label {
   color: #f8fafc;
 }
 
-:global([data-theme='dark']) .styled-text-input {
+[data-theme='dark'] .styled-text-input {
   background-color: #0f172a;
   border-color: #334155;
   color: #f8fafc;
 }
 
-:global([data-theme='dark']) .vehicle-card-btn {
+[data-theme='dark'] .vehicle-card-btn {
   background-color: #0f172a;
   border-color: #334155;
 }
 
-:global([data-theme='dark']) .vehicle-card-btn.is-selected {
+[data-theme='dark'] .vehicle-card-btn.is-selected {
   background-color: rgba(13, 148, 136, 0.15);
   border-color: #0d9488;
 }
 
-:global([data-theme='dark']) .readonly-box {
+[data-theme='dark'] .readonly-box {
   background-color: #0f172a;
   color: #94a3b8;
 }

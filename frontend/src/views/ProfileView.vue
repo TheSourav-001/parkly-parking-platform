@@ -203,6 +203,137 @@ const setupChecks = computed(() => {
 
 const completedSetupCount = computed(() => setupChecks.value.filter((item) => item.ok).length)
 
+// Interactive Chart Hover States
+const hoveredBarIdx = ref(null)
+const hoveredVehicleName = ref(null)
+const hoveredStatusKey = ref(null)
+const hoveredTimeSlotIdx = ref(null)
+const hoveredLocName = ref(null)
+
+const analyticsData = computed(() => {
+  const list = userBookings.value || []
+  if (!list.length) return null
+
+  const totalSpent = list.reduce((acc, b) => acc + (parseFloat(b.total_amount) || 0), 0)
+  const totalMinutes = list.reduce((acc, b) => acc + (parseInt(b.duration_minutes, 10) || 0), 0)
+  const totalHours = Math.round((totalMinutes / 60) * 10) / 10
+  const confirmedCount = list.filter((b) => b.booking_status === 'confirmed' || b.booking_status === 'completed' || b.payment_status === 'paid').length
+
+  const facMap = new Map()
+  const facSpendMap = new Map()
+  const vehMap = new Map()
+  const statusMap = { confirmed: { count: 0, amount: 0 }, pending: { count: 0, amount: 0 }, cancelled: { count: 0, amount: 0 } }
+  const timeBuckets = [
+    { label: 'Morning', range: '6AM–12PM', count: 0 },
+    { label: 'Afternoon', range: '12PM–5PM', count: 0 },
+    { label: 'Evening', range: '5PM–9PM', count: 0 },
+    { label: 'Night', range: '9PM–6AM', count: 0 },
+  ]
+
+  for (const b of list) {
+    const amt = parseFloat(b.total_amount) || 0
+    const fName = b.facility_name || 'Parking Facility'
+    facMap.set(fName, (facMap.get(fName) || 0) + 1)
+    facSpendMap.set(fName, (facSpendMap.get(fName) || 0) + amt)
+
+    const vName = b.vehicle_type?.name || b.vehicleType?.name || 'Car/Sedan'
+    vehMap.set(vName, (vehMap.get(vName) || 0) + 1)
+
+    if (b.booking_status === 'confirmed' || b.booking_status === 'completed' || b.payment_status === 'paid') {
+      statusMap.confirmed.count++
+      statusMap.confirmed.amount += amt
+    } else if (b.booking_status === 'cancelled' || b.booking_status === 'failed') {
+      statusMap.cancelled.count++
+      statusMap.cancelled.amount += amt
+    } else {
+      statusMap.pending.count++
+      statusMap.pending.amount += amt
+    }
+
+    const dt = b.planned_start_at || b.created_at
+    const hr = dt ? new Date(dt).getHours() : 12
+    if (hr >= 6 && hr < 12) timeBuckets[0].count++
+    else if (hr >= 12 && hr < 17) timeBuckets[1].count++
+    else if (hr >= 17 && hr < 21) timeBuckets[2].count++
+    else timeBuckets[3].count++
+  }
+
+  const topLocations = Array.from(facMap.entries())
+    .map(([name, count]) => ({
+      name,
+      count,
+      amount: facSpendMap.get(name) || 0,
+      pct: Math.round((count / list.length) * 100),
+    }))
+    .sort((a, b) => b.count - a.count)
+    .slice(0, 5)
+
+  const vehicleColors = ['#14b8a6', '#3b82f6', '#f59e0b', '#8b5cf6']
+  const radius = 42
+  const circumference = 2 * Math.PI * radius
+  let cumulativePct = 0
+
+  const vehicleBreakdown = Array.from(vehMap.entries())
+    .map(([name, count]) => ({ name, count, pct: Math.round((count / list.length) * 100) }))
+    .sort((a, b) => b.count - a.count)
+    .map((item, idx) => {
+      const dashLen = (item.pct / 100) * circumference
+      const dashOffset = -((cumulativePct / 100) * circumference)
+      cumulativePct += item.pct
+      return {
+        ...item,
+        color: vehicleColors[idx % vehicleColors.length],
+        dashArray: `${dashLen} ${circumference}`,
+        dashOffset,
+      }
+    })
+
+  const statusBreakdown = [
+    { key: 'confirmed', label: 'Confirmed & Paid', color: '#10b981', ...statusMap.confirmed, pct: Math.round((statusMap.confirmed.count / list.length) * 100) },
+    { key: 'pending', label: 'Pending Payment', color: '#f59e0b', ...statusMap.pending, pct: Math.round((statusMap.pending.count / list.length) * 100) },
+    { key: 'cancelled', label: 'Cancelled', color: '#ef4444', ...statusMap.cancelled, pct: Math.round((statusMap.cancelled.count / list.length) * 100) },
+  ].filter((s) => s.count > 0)
+
+  // Daily / Recent Spending Bar Chart (grouped by date, up to last 7 days)
+  const dayMap = new Map()
+  for (const b of [...list].reverse()) {
+    const label = b.created_at_formatted || (b.created_at ? new Date(b.created_at).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' }) : 'Recent')
+    dayMap.set(label, (dayMap.get(label) || 0) + (parseFloat(b.total_amount) || 0))
+  }
+  const dayEntries = Array.from(dayMap.entries()).slice(-7)
+  const maxDaySpend = Math.max(...dayEntries.map(([, v]) => v), 100)
+  const spendingBars = dayEntries.map(([label, amount]) => ({
+    label,
+    amount,
+    heightPct: Math.max(Math.round((amount / maxDaySpend) * 100), 10),
+  }))
+
+  // Time-of-Day Area/Line Chart points (viewBox 320x120)
+  const maxTimeCount = Math.max(...timeBuckets.map((t) => t.count), 1)
+  const timePoints = timeBuckets.map((t, i) => {
+    const x = 35 + i * 83
+    const y = 95 - Math.round((t.count / maxTimeCount) * 72)
+    return { ...t, x, y }
+  })
+  const linePath = timePoints.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x} ${p.y}`).join(' ')
+  const areaPath = `${linePath} L ${timePoints[timePoints.length - 1].x} 102 L ${timePoints[0].x} 102 Z`
+
+  return {
+    totalSpent,
+    totalHours,
+    confirmedCount,
+    topFacility: topLocations[0]?.name || '—',
+    topLocations,
+    vehicleBreakdown,
+    statusBreakdown,
+    spendingBars,
+    maxDaySpend,
+    timePoints,
+    linePath,
+    areaPath,
+  }
+})
+
 async function loadUserBookings() {
   try {
     const res = await api.get('/api/v1/bookings')
@@ -820,21 +951,38 @@ async function handleSendEmailVerification() {
               <!-- List or Empty State -->
               <div v-if="userBookings.length" class="bookings-list">
                 <div
-                  v-for="b in userBookings"
+                  v-for="b in userBookings.slice(0, 5)"
                   :key="b.id"
                   class="booking-item"
-                  style="cursor: pointer;"
                   @click="router.push(`/booking/${b.id}/confirmation`)"
                 >
-                  <div class="booking-info">
-                    <strong class="booking-facility">{{ b.facility_name }}</strong>
-                    <span class="booking-sub font-mono">{{ b.booking_reference }} • {{ b.created_at_formatted || b.created_at }}</span>
+                  <div class="booking-left">
+                    <div class="booking-icon-pill" aria-hidden="true">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2" />
+                        <circle cx="7" cy="17" r="2" />
+                        <circle cx="17" cy="17" r="2" />
+                      </svg>
+                    </div>
+                    <div class="booking-info">
+                      <strong class="booking-facility">{{ b.facility_name }}</strong>
+                      <span class="booking-sub font-mono">{{ b.booking_reference }} &bull; {{ b.created_at_formatted || b.created_at }}</span>
+                    </div>
                   </div>
                   <div class="booking-meta">
-                    <span class="booking-amount">৳{{ Number(b.total_amount).toLocaleString() }}</span>
-                    <span class="badge" :class="b.booking_status">{{ b.booking_status }}</span>
+                    <span class="booking-amount font-mono">৳{{ Number(b.total_amount).toLocaleString() }}</span>
+                    <span class="badge" :class="b.booking_status">{{ b.booking_status === 'pending_payment' ? 'Pending' : b.booking_status }}</span>
                   </div>
                 </div>
+
+                <button
+                  v-if="userBookings.length > 5"
+                  type="button"
+                  class="btn-view-all-bookings"
+                  @click="activeTab = 'activity'"
+                >
+                  View all {{ userBookings.length }} bookings &rarr;
+                </button>
               </div>
               <div v-else class="empty-state">
                 <div class="empty-icon-box">
@@ -1029,7 +1177,223 @@ async function handleSendEmailVerification() {
               <p class="panel-desc">Usage insights, expenditure telemetry, and duration statistics.</p>
             </div>
           </div>
-          <div class="empty-state">
+
+          <div v-if="analyticsData" class="analytics-dashboard">
+            <div class="analytics-kpi-grid">
+              <div class="analytics-kpi-card">
+                <span class="kpi-lbl">Total Expenditure</span>
+                <strong class="kpi-val font-mono">৳{{ analyticsData.totalSpent.toLocaleString() }}</strong>
+                <span class="kpi-sub">Across {{ userBookings.length }} bookings</span>
+              </div>
+              <div class="analytics-kpi-card">
+                <span class="kpi-lbl">Total Parking Time</span>
+                <strong class="kpi-val font-mono">{{ analyticsData.totalHours }} hrs</strong>
+                <span class="kpi-sub">Reserved bay duration</span>
+              </div>
+              <div class="analytics-kpi-card">
+                <span class="kpi-lbl">Paid &amp; Confirmed</span>
+                <strong class="kpi-val font-mono">{{ analyticsData.confirmedCount }}</strong>
+                <span class="kpi-sub">Verified gate passes</span>
+              </div>
+              <div class="analytics-kpi-card">
+                <span class="kpi-lbl">Top Parking Hub</span>
+                <strong class="kpi-val kpi-val-sm">{{ analyticsData.topFacility }}</strong>
+                <span class="kpi-sub">Most frequent destination</span>
+              </div>
+            </div>
+
+            <div class="analytics-charts-grid">
+              <!-- Chart 1: Interactive Vertical Bar Chart -->
+              <div class="analytics-box">
+                <div class="chart-head-row">
+                  <h4>1. Parking Expenditure Trend (BDT)</h4>
+                  <span class="chart-sub">Hover bars for details</span>
+                </div>
+                <div class="chart-canvas-wrap">
+                  <div class="y-axis-labels font-mono">
+                    <span>৳{{ analyticsData.maxDaySpend.toLocaleString() }}</span>
+                    <span>৳{{ Math.round(analyticsData.maxDaySpend / 2).toLocaleString() }}</span>
+                    <span>৳0</span>
+                  </div>
+                  <div class="vertical-bar-chart">
+                    <div class="grid-line top"></div>
+                    <div class="grid-line mid"></div>
+                    <div
+                      v-for="(bar, idx) in analyticsData.spendingBars"
+                      :key="bar.label"
+                      class="v-bar-col"
+                      :class="{ 'is-hovered': hoveredBarIdx === idx }"
+                      @mouseenter="hoveredBarIdx = idx"
+                      @mouseleave="hoveredBarIdx = null"
+                    >
+                      <div v-if="hoveredBarIdx === idx" class="chart-tooltip">
+                        <strong>{{ bar.label }}</strong>
+                        <span>৳{{ bar.amount.toLocaleString() }}</span>
+                      </div>
+                      <span class="v-bar-val font-mono">৳{{ bar.amount.toLocaleString() }}</span>
+                      <div class="v-bar-track">
+                        <div class="v-bar-fill" :style="{ height: bar.heightPct + '%' }"></div>
+                      </div>
+                      <span class="v-bar-lbl">{{ bar.label }}</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Chart 2: Interactive SVG Donut (Pie) Chart -->
+              <div class="analytics-box">
+                <div class="chart-head-row">
+                  <h4>2. Vehicle Distribution</h4>
+                  <span class="chart-sub">Hover slice or legend</span>
+                </div>
+                <div class="donut-chart-wrap">
+                  <svg class="donut-svg" viewBox="0 0 120 120">
+                    <circle cx="60" cy="60" r="42" fill="none" stroke="rgba(148,163,184,0.15)" stroke-width="14" />
+                    <circle
+                      v-for="seg in analyticsData.vehicleBreakdown"
+                      :key="seg.name"
+                      cx="60"
+                      cy="60"
+                      r="42"
+                      fill="none"
+                      :stroke="seg.color"
+                      :stroke-width="hoveredVehicleName === seg.name ? 18 : 14"
+                      :opacity="hoveredVehicleName && hoveredVehicleName !== seg.name ? 0.35 : 1"
+                      :stroke-dasharray="seg.dashArray"
+                      :stroke-dashoffset="seg.dashOffset"
+                      transform="rotate(-90 60 60)"
+                      style="cursor: pointer; transition: all 0.2s ease;"
+                      @mouseenter="hoveredVehicleName = seg.name"
+                      @mouseleave="hoveredVehicleName = null"
+                    />
+                    <text x="60" y="57" text-anchor="middle" class="donut-center-num">
+                      {{ hoveredVehicleName ? analyticsData.vehicleBreakdown.find(v => v.name === hoveredVehicleName)?.count : userBookings.length }}
+                    </text>
+                    <text x="60" y="71" text-anchor="middle" class="donut-center-lbl">
+                      {{ hoveredVehicleName ? analyticsData.vehicleBreakdown.find(v => v.name === hoveredVehicleName)?.pct + '%' : 'TRIPS' }}
+                    </text>
+                  </svg>
+                  <div class="donut-legend">
+                    <div
+                      v-for="seg in analyticsData.vehicleBreakdown"
+                      :key="seg.name"
+                      class="legend-item"
+                      :class="{ 'is-active': hoveredVehicleName === seg.name }"
+                      @mouseenter="hoveredVehicleName = seg.name"
+                      @mouseleave="hoveredVehicleName = null"
+                    >
+                      <span class="legend-dot" :style="{ backgroundColor: seg.color }"></span>
+                      <span class="legend-name">{{ seg.name }}</span>
+                      <span class="legend-val font-mono">{{ seg.pct }}%</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Row 2: Chart 3 (Time-of-Day Area Chart) & Chart 4 (Booking Status Breakdown) -->
+            <div class="analytics-charts-grid">
+              <!-- Chart 3: Interactive Time-of-Day SVG Area/Line Chart -->
+              <div class="analytics-box">
+                <div class="chart-head-row">
+                  <h4>3. Peak Parking Hours</h4>
+                  <span class="chart-sub">Hover points for slot volume</span>
+                </div>
+                <div class="area-chart-wrap">
+                  <svg viewBox="0 0 320 125" class="area-svg">
+                    <defs>
+                      <linearGradient id="parklyAreaGrad" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stop-color="#14b8a6" stop-opacity="0.38" />
+                        <stop offset="100%" stop-color="#14b8a6" stop-opacity="0.02" />
+                      </linearGradient>
+                    </defs>
+                    <line x1="20" y1="25" x2="305" y2="25" stroke="rgba(148,163,184,0.16)" stroke-dasharray="3 3" />
+                    <line x1="20" y1="64" x2="305" y2="64" stroke="rgba(148,163,184,0.16)" stroke-dasharray="3 3" />
+                    <line x1="20" y1="102" x2="305" y2="102" stroke="rgba(148,163,184,0.25)" />
+                    <path :d="analyticsData.areaPath" fill="url(#parklyAreaGrad)" />
+                    <path :d="analyticsData.linePath" fill="none" stroke="#14b8a6" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+                    <g
+                      v-for="(pt, idx) in analyticsData.timePoints"
+                      :key="pt.label"
+                      style="cursor: pointer;"
+                      @mouseenter="hoveredTimeSlotIdx = idx"
+                      @mouseleave="hoveredTimeSlotIdx = null"
+                    >
+                      <circle :cx="pt.x" :cy="pt.y" :r="hoveredTimeSlotIdx === idx ? 6.5 : 4.5" fill="#14b8a6" stroke="#0f172a" stroke-width="2" />
+                      <text :x="pt.x" y="118" text-anchor="middle" class="svg-axis-lbl">{{ pt.label }}</text>
+                    </g>
+                  </svg>
+                  <div v-if="hoveredTimeSlotIdx !== null" class="inline-hover-readout">
+                    <strong>{{ analyticsData.timePoints[hoveredTimeSlotIdx].label }} ({{ analyticsData.timePoints[hoveredTimeSlotIdx].range }}):</strong>
+                    <span class="font-mono">{{ analyticsData.timePoints[hoveredTimeSlotIdx].count }} reservations</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Chart 4: Interactive Booking Status Segmented Bar -->
+              <div class="analytics-box">
+                <div class="chart-head-row">
+                  <h4>4. Reservation Status Breakdown</h4>
+                  <span class="chart-sub">Hover segments</span>
+                </div>
+                <div class="stacked-status-bar">
+                  <div
+                    v-for="st in analyticsData.statusBreakdown"
+                    :key="st.key"
+                    class="stacked-seg"
+                    :style="{ width: Math.max(st.pct, 6) + '%', backgroundColor: st.color, opacity: hoveredStatusKey && hoveredStatusKey !== st.key ? 0.45 : 1 }"
+                    @mouseenter="hoveredStatusKey = st.key"
+                    @mouseleave="hoveredStatusKey = null"
+                  ></div>
+                </div>
+                <div class="status-legend-list">
+                  <div
+                    v-for="st in analyticsData.statusBreakdown"
+                    :key="st.key"
+                    class="status-legend-row"
+                    :class="{ 'is-active': hoveredStatusKey === st.key }"
+                    @mouseenter="hoveredStatusKey = st.key"
+                    @mouseleave="hoveredStatusKey = null"
+                  >
+                    <span class="legend-dot" :style="{ backgroundColor: st.color }"></span>
+                    <span class="legend-name">{{ st.label }}</span>
+                    <span class="legend-val font-mono">{{ st.count }} trips &bull; ৳{{ st.amount.toLocaleString() }}</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Chart 5: Interactive Frequent Parking Locations -->
+            <div class="analytics-box">
+              <div class="chart-head-row">
+                <h4>5. Frequent Parking Locations</h4>
+                <span class="chart-sub">Hover row for total spend</span>
+              </div>
+              <div class="bar-list">
+                <div
+                  v-for="loc in analyticsData.topLocations"
+                  :key="loc.name"
+                  class="bar-row interactive-bar-row"
+                  :class="{ 'is-active': hoveredLocName === loc.name }"
+                  @mouseenter="hoveredLocName = loc.name"
+                  @mouseleave="hoveredLocName = null"
+                >
+                  <div class="bar-meta">
+                    <span class="bar-name">{{ loc.name }}</span>
+                    <span class="bar-count font-mono">
+                      {{ loc.count }} trips ({{ loc.pct }}%)
+                      <template v-if="hoveredLocName === loc.name"> &bull; ৳{{ loc.amount.toLocaleString() }}</template>
+                    </span>
+                  </div>
+                  <div class="bar-track">
+                    <div class="bar-fill" :style="{ width: loc.pct + '%' }"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div v-else class="empty-state">
             <div class="empty-icon-box">
               <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
                 <path d="M18 20V10" />
@@ -3056,5 +3420,513 @@ async function handleSendEmailVerification() {
   .theme-cards-grid {
     grid-template-columns: 1fr;
   }
+}
+
+/* Modern Recent Bookings List */
+.bookings-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.booking-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 13px 16px;
+  border-radius: 10px;
+  border: 1px solid var(--color-border, #e2e8f0);
+  background: var(--color-surface-elevated, rgba(255, 255, 255, 0.03));
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.booking-item:hover {
+  border-color: #0d9488;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(13, 148, 136, 0.08);
+}
+
+.booking-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.booking-icon-pill {
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
+  background: rgba(13, 148, 136, 0.12);
+  color: #14b8a6;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.booking-info {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.booking-facility {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--color-text, #0f172a);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.booking-sub {
+  font-size: 11.5px;
+  color: var(--color-text-muted, #64748b);
+}
+
+.booking-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.booking-amount {
+  font-size: 14px;
+  font-weight: 800;
+  color: #14b8a6;
+}
+
+.badge {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 9px;
+  border-radius: 999px;
+  text-transform: capitalize;
+  letter-spacing: 0.2px;
+}
+
+.badge.confirmed,
+.badge.completed,
+.badge.active {
+  background: rgba(16, 185, 129, 0.14);
+  color: #10b981;
+  border: 1px solid rgba(16, 185, 129, 0.28);
+}
+
+.badge.pending_payment,
+.badge.pending {
+  background: rgba(245, 158, 11, 0.14);
+  color: #f59e0b;
+  border: 1px solid rgba(245, 158, 11, 0.28);
+}
+
+.badge.cancelled,
+.badge.failed {
+  background: rgba(239, 68, 68, 0.14);
+  color: #ef4444;
+  border: 1px solid rgba(239, 68, 68, 0.28);
+}
+
+.btn-view-all-bookings {
+  margin-top: 4px;
+  width: 100%;
+  padding: 10px;
+  border-radius: 8px;
+  border: 1px dashed var(--color-border, #334155);
+  background: transparent;
+  color: #14b8a6;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.btn-view-all-bookings:hover {
+  background: rgba(13, 148, 136, 0.08);
+  border-color: #0d9488;
+}
+
+/* Mobility Analytics */
+.analytics-dashboard {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.analytics-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 14px;
+}
+
+@media (max-width: 900px) {
+  .analytics-kpi-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+.analytics-kpi-card {
+  padding: 16px;
+  border-radius: 10px;
+  border: 1px solid var(--color-border, #e2e8f0);
+  background: var(--color-surface-elevated, rgba(255, 255, 255, 0.03));
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.kpi-lbl {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--color-text-muted, #64748b);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.kpi-val {
+  font-size: 22px;
+  font-weight: 800;
+  color: #14b8a6;
+}
+
+.kpi-val-sm {
+  font-size: 14px;
+  color: var(--color-text, #0f172a);
+  line-height: 1.3;
+}
+
+.kpi-sub {
+  font-size: 11.5px;
+  color: var(--color-text-muted, #64748b);
+}
+
+.analytics-charts-grid {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr;
+  gap: 16px;
+}
+
+@media (max-width: 800px) {
+  .analytics-charts-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.analytics-box {
+  padding: 18px;
+  border-radius: 10px;
+  border: 1px solid var(--color-border, #e2e8f0);
+  background: var(--color-surface-elevated, rgba(255, 255, 255, 0.02));
+}
+
+.analytics-box h4 {
+  margin: 0 0 14px 0;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--color-text, #0f172a);
+}
+
+.bar-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.bar-meta {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12.5px;
+  margin-bottom: 5px;
+}
+
+.bar-name {
+  color: var(--color-text, #0f172a);
+  font-weight: 600;
+}
+
+.bar-count {
+  color: var(--color-text-muted, #64748b);
+}
+
+.bar-track {
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.18);
+  overflow: hidden;
+}
+
+.bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: #0d9488;
+}
+
+.bar-fill.teal {
+  background: #14b8a6;
+}
+
+/* Vertical Bar Chart */
+.chart-head-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 16px;
+}
+
+.chart-head-row h4 {
+  margin: 0;
+}
+
+.chart-sub {
+  font-size: 11.5px;
+  color: var(--color-text-muted, #64748b);
+}
+
+.chart-canvas-wrap {
+  display: flex;
+  align-items: stretch;
+  gap: 10px;
+}
+
+.y-axis-labels {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding-bottom: 24px;
+  font-size: 10.5px;
+  color: var(--color-text-muted, #64748b);
+  text-align: right;
+  min-width: 44px;
+}
+
+.vertical-bar-chart {
+  position: relative;
+  flex: 1;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-around;
+  gap: 12px;
+  height: 190px;
+  padding-top: 12px;
+  border-bottom: 1px solid var(--color-border, #e2e8f0);
+}
+
+.grid-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-top: 1px dashed rgba(148, 163, 184, 0.2);
+  pointer-events: none;
+}
+
+.grid-line.top { top: 12px; }
+.grid-line.mid { top: 50%; }
+
+/* SVG Donut Pie Chart */
+.donut-chart-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  padding: 10px 0;
+}
+
+.donut-svg {
+  width: 140px;
+  height: 140px;
+  flex-shrink: 0;
+}
+
+.donut-center-num {
+  font-size: 20px;
+  font-weight: 800;
+  fill: var(--color-text, #f8fafc);
+}
+
+.donut-center-lbl {
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: 0.8px;
+  fill: var(--color-text-muted, #94a3b8);
+}
+
+.donut-legend {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  flex: 1;
+}
+
+.legend-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+}
+
+.legend-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.legend-name {
+  color: var(--color-text, #0f172a);
+  font-weight: 600;
+  flex: 1;
+}
+
+.legend-val {
+  color: var(--color-text-muted, #64748b);
+  font-weight: 700;
+}
+
+.v-bar-col {
+  flex: 1;
+  max-width: 72px;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.v-bar-val {
+  font-size: 11px;
+  font-weight: 700;
+  color: #14b8a6;
+}
+
+.v-bar-track {
+  width: 100%;
+  max-width: 34px;
+  flex: 1;
+  display: flex;
+  align-items: flex-end;
+  background: rgba(148, 163, 184, 0.1);
+  border-radius: 6px 6px 0 0;
+  overflow: hidden;
+}
+
+.v-bar-fill {
+  width: 100%;
+  background: linear-gradient(180deg, #14b8a6 0%, #0d9488 100%);
+  border-radius: 6px 6px 0 0;
+  transition: height 0.3s ease;
+}
+
+.v-bar-lbl {
+  font-size: 11px;
+  color: var(--color-text-muted, #64748b);
+  padding-bottom: 6px;
+  white-space: nowrap;
+}
+
+/* Interactive Hover Tooltips & Extra Charts */
+.v-bar-col {
+  position: relative;
+  cursor: pointer;
+}
+
+.v-bar-col.is-hovered .v-bar-fill {
+  filter: brightness(1.18);
+  box-shadow: 0 0 12px rgba(20, 184, 166, 0.45);
+}
+
+.chart-tooltip {
+  position: absolute;
+  top: -36px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #0f172a;
+  color: #f8fafc;
+  border: 1px solid #334155;
+  border-radius: 6px;
+  padding: 4px 8px;
+  font-size: 11px;
+  white-space: nowrap;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+}
+
+.legend-item,
+.status-legend-row {
+  cursor: pointer;
+}
+
+.legend-item.is-active,
+.status-legend-row.is-active,
+.interactive-bar-row.is-active {
+  background: rgba(20, 184, 166, 0.08);
+  border-radius: 6px;
+  padding: 4px 6px;
+  margin: -4px -6px;
+}
+
+.area-svg {
+  width: 100%;
+  height: 140px;
+  display: block;
+}
+
+.svg-axis-lbl {
+  font-size: 10px;
+  fill: var(--color-text-muted, #64748b);
+}
+
+.inline-hover-readout {
+  margin-top: 8px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: rgba(20, 184, 166, 0.1);
+  border: 1px solid rgba(20, 184, 166, 0.25);
+  font-size: 12px;
+  color: var(--color-text, #f8fafc);
+  display: flex;
+  justify-content: space-between;
+}
+
+.stacked-status-bar {
+  display: flex;
+  height: 16px;
+  border-radius: 999px;
+  overflow: hidden;
+  gap: 2px;
+  margin: 14px 0 18px;
+  background: rgba(148, 163, 184, 0.14);
+}
+
+.stacked-seg {
+  height: 100%;
+  cursor: pointer;
+  transition: opacity 0.2s ease;
+}
+
+.status-legend-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.status-legend-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+}
+
+.interactive-bar-row {
+  cursor: pointer;
+  transition: background 0.15s ease;
 }
 </style>
