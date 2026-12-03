@@ -663,26 +663,26 @@ onMounted(loadConfirmation)
 }
 
 /* Dark mode adjustments */
-:global([data-theme='dark']) .success-view-page {
+[data-theme='dark'] .success-view-page {
   background-color: #0b1120;
   color: #f1f5f9;
 }
 
-:global([data-theme='dark']) .card-panel,
-:global([data-theme='dark']) .digital-pass-card,
-:global([data-theme='dark']) .btn-action-outline {
+[data-theme='dark'] .card-panel,
+[data-theme='dark'] .digital-pass-card,
+[data-theme='dark'] .btn-action-outline {
   background-color: #1e293b;
   border-color: #334155;
   color: #f8fafc;
 }
 
-:global([data-theme='dark']) .success-header-center h1,
-:global([data-theme='dark']) .line-val,
-:global([data-theme='dark']) .pass-ref-no {
+[data-theme='dark'] .success-header-center h1,
+[data-theme='dark'] .line-val,
+[data-theme='dark'] .pass-ref-no {
   color: #f8fafc;
 }
 
-:global([data-theme='dark']) .btn-action-outline:hover {
+[data-theme='dark'] .btn-action-outline:hover {
   background-color: #334155;
   color: #ffffff;
 }

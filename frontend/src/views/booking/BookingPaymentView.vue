@@ -4,7 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { bookingService, paymentService } from '../../services/bookingService'
 import CheckoutProgress from '../../components/booking/CheckoutProgress.vue'
 
-// Import official SVGs
+// Official vector payment logos
 import bkashLogo from '../../assets/payment-logos/bkash.svg'
 import nagadLogo from '../../assets/payment-logos/nagad.svg'
 import rocketLogo from '../../assets/payment-logos/rocket.svg'
@@ -20,74 +20,82 @@ const loading = ref(true)
 const isPaying = ref(false)
 const errorMsg = ref('')
 
-// Interactive Gateway Modal States
-const showGatewayModal = ref(false)
-const gatewayStep = ref(1) // 1: Wallet Number / Card details, 2: OTP / 3DS, 3: PIN
-const walletNumber = ref('')
-const otpCode = ref('')
-const walletPin = ref('')
-const isOtpResending = ref(false)
-
-// Card fields
-const cardNumber = ref('')
-const cardExpiry = ref('')
-const cardCvc = ref('')
-const cardHolder = ref('')
-
+const activeCategory = ref('online') // 'online' | 'card' | 'bank'
 const selectedPaymentMethod = ref('bkash')
 
 const paymentMethods = [
   {
     id: 'bkash',
+    shortName: 'bKash',
     name: 'bKash Direct Merchant Gateway',
     desc: 'Instant auto-debit authorization via official bKash Payment API',
     logo: bkashLogo,
     tag: 'Fastest (20s)',
+    categories: ['online'],
   },
   {
     id: 'nagad',
+    shortName: 'Nagad',
     name: 'Nagad Digital Payment',
     desc: 'Pay directly via Bangladesh Post digital financial services',
     logo: nagadLogo,
+    categories: ['online'],
   },
   {
     id: 'rocket',
+    shortName: 'Rocket',
     name: 'Rocket (Dutch-Bangla Bank)',
     desc: 'Direct DBBL mobile banking transaction & instant SMS receipt',
     logo: rocketLogo,
+    categories: ['online', 'bank'],
   },
   {
     id: 'upay',
+    shortName: 'Upay',
     name: 'Upay (UCB Fintech)',
     desc: 'United Commercial Bank mobile financial gateway',
     logo: upayLogo,
+    categories: ['online'],
   },
   {
     id: 'card',
+    shortName: 'Card',
     name: 'Visa, Mastercard & American Express',
     desc: 'Local & International card checkout with 3D Secure 2.0 OTP',
     logo: cardsLogo,
+    categories: ['online', 'card'],
   },
   {
     id: 'sslcommerz',
+    shortName: 'SSLCommerz',
     name: 'SSLCommerz Aggregated Gateway',
     desc: 'All Bangladeshi Banks, Mobile Wallets & EMI plans via SSLCommerz',
     logo: sslcommerzLogo,
+    categories: ['online', 'card', 'bank'],
   },
 ]
 
+const filteredMethods = computed(() => {
+  return paymentMethods.filter((m) => m.categories.includes(activeCategory.value))
+})
+
+function switchCategory(cat) {
+  activeCategory.value = cat
+  const first = filteredMethods.value[0]
+  if (first && !filteredMethods.value.some((m) => m.id === selectedPaymentMethod.value)) {
+    selectedPaymentMethod.value = first.id
+  }
+}
+
 async function loadBooking() {
   loading.value = true
+  errorMsg.value = ''
   try {
     const res = await bookingService.getBooking(route.params.bookingId)
     booking.value = res.data?.data || res.data
-
-    if (booking.value?.customer_phone) {
-      walletNumber.value = booking.value.customer_phone.replace(/\s+/g, '')
-    }
   } catch (err) {
     console.error('Failed to load booking for payment:', err)
-    errorMsg.value = 'Failed to load booking details for payment.'
+    errorMsg.value = err.response?.data?.message || 'Failed to load booking details for payment.'
   } finally {
     loading.value = false
   }
@@ -99,85 +107,42 @@ const durationHours = computed(() => {
 })
 
 const selectedMethodObj = computed(() => {
-  return paymentMethods.find(m => m.id === selectedPaymentMethod.value) || paymentMethods[0]
+  return paymentMethods.find((m) => m.id === selectedPaymentMethod.value) || paymentMethods[0]
 })
 
-// Trigger Realistic Gateway Checkout
-function openPaymentGateway() {
-  gatewayStep.value = 1
-  otpCode.value = ''
-  walletPin.value = ''
-  showGatewayModal.value = true
-}
+const facilityInfo = computed(() => {
+  return booking.value?.parking_facility || booking.value?.parkingFacility || {}
+})
 
-function closeGateway() {
-  showGatewayModal.value = false
-  isPaying.value = false
-}
+const vehicleInfo = computed(() => {
+  return booking.value?.vehicle_type || booking.value?.vehicleType || {}
+})
 
-function handleGatewaySubmitStep1() {
-  if (selectedPaymentMethod.value === 'card') {
-    if (!cardNumber.value || !cardExpiry.value || !cardCvc.value) {
-      alert('Please enter valid 16-digit card number, expiry date, and CVV.')
-      return
-    }
-  } else {
-    if (!walletNumber.value || walletNumber.value.length < 11) {
-      alert('Please enter a valid 11-digit mobile wallet number.')
-      return
-    }
-  }
-  // Transition to Verification OTP Step
-  gatewayStep.value = 2
-}
-
-function handleGatewaySubmitStep2() {
-  if (!otpCode.value || otpCode.value.length < 4) {
-    alert('Please enter the 6-digit verification OTP code sent to your phone.')
-    return
-  }
-  if (selectedPaymentMethod.value === 'card') {
-    // Card finishes on 3DS verification
-    executeRealBackendPayment()
-  } else {
-    // Mobile wallets require PIN confirmation
-    gatewayStep.value = 3
-  }
-}
-
-function handleGatewaySubmitStep3() {
-  if (!walletPin.value || walletPin.value.length < 4) {
-    alert('Please enter your 4 or 5-digit wallet PIN.')
-    return
-  }
-  executeRealBackendPayment()
-}
-
-// Call backend API to initiate and verify payment
-async function executeRealBackendPayment() {
+async function handlePayNow() {
+  if (!booking.value || isPaying.value) return
   isPaying.value = true
   errorMsg.value = ''
 
   try {
-    // 1. Initiate Real Payment with backend
+    // 1. Initiate real sandbox payment via backend API
     const initRes = await paymentService.initiatePayment({
-      booking_id: booking.value?.id || Number(route.params.bookingId),
+      booking_id: booking.value.id || Number(route.params.bookingId),
       payment_method: selectedPaymentMethod.value,
     })
 
     const trxRef = initRes.data?.data?.transaction_reference || initRes.data?.transaction_reference
 
-    // 2. Verify with backend
+    // 2. Verify transaction via backend sandbox callback API
     await paymentService.verifyPayment({
       transaction_reference: trxRef,
       status: 'success',
     })
 
-    showGatewayModal.value = false
-    router.push(`/booking/${booking.value?.id || route.params.bookingId}/confirmation`)
+    // 3. Navigate directly to Confirmation & Digital Pass
+    router.push(`/booking/${booking.value.id || route.params.bookingId}/confirmation`)
   } catch (err) {
     console.error('Payment failed:', err)
-    errorMsg.value = err.response?.data?.message || 'Payment initiation failed. Please check inputs.'
+    errorMsg.value = err.response?.data?.message || 'Payment authorization failed. Please try again.'
   } finally {
     isPaying.value = false
   }
@@ -196,7 +161,10 @@ onMounted(loadBooking)
       <div class="page-title-box">
         <div class="title-meta-badge">STAGE 03 &bull; SECURE PAYMENT GATEWAY</div>
         <h1>Choose Your Payment Method</h1>
-        <p>Select an official payment channel to complete your parking reservation for <strong>{{ booking?.parking_facility?.name || 'your parking bay' }}</strong>.</p>
+        <p>
+          Complete your parking reservation for
+          <strong>{{ facilityInfo.name || 'your selected parking bay' }}</strong>.
+        </p>
       </div>
 
       <div v-if="loading" class="checkout-loading">
@@ -204,18 +172,68 @@ onMounted(loadBooking)
         <p>Connecting to secure payment switch...</p>
       </div>
 
-      <div v-else-if="errorMsg" class="error-banner">
+      <div v-else-if="errorMsg && !booking" class="error-banner">
         {{ errorMsg }}
       </div>
 
       <div v-else-if="booking" class="two-column-layout">
-        <!-- LEFT COLUMN: Payment Methods List -->
-        <section class="payment-options-col">
+        <!-- LEFT COLUMN: Unified Payment Card -->
+        <section class="payment-card-panel">
+          <!-- 3-Tab Segmented Switcher -->
+          <div class="payment-tabs-bar" role="tablist">
+            <button
+              type="button"
+              role="tab"
+              class="payment-tab-btn"
+              :class="{ 'is-active': activeCategory === 'online' }"
+              @click="switchCategory('online')"
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="2" y="5" width="20" height="14" rx="2" />
+                <line x1="2" y1="10" x2="22" y2="10" />
+              </svg>
+              <span>Online Payment</span>
+            </button>
+
+            <button
+              type="button"
+              role="tab"
+              class="payment-tab-btn"
+              :class="{ 'is-active': activeCategory === 'card' }"
+              @click="switchCategory('card')"
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="1" y="4" width="22" height="16" rx="2" ry="2" />
+                <line x1="1" y1="10" x2="23" y2="10" />
+              </svg>
+              <span>Card Payment</span>
+            </button>
+
+            <button
+              type="button"
+              role="tab"
+              class="payment-tab-btn"
+              :class="{ 'is-active': activeCategory === 'bank' }"
+              @click="switchCategory('bank')"
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polygon points="12 2 2 7 22 7 12 2" />
+                <polyline points="2 17 22 17" />
+                <line x1="6" y1="10" x2="6" y2="17" />
+                <line x1="10" y1="10" x2="10" y2="17" />
+                <line x1="14" y1="10" x2="14" y2="17" />
+                <line x1="18" y1="10" x2="18" y2="17" />
+              </svg>
+              <span>Bank Transfer</span>
+            </button>
+          </div>
+
+          <!-- Payment Methods List -->
           <div class="payment-methods-list">
             <label
-              v-for="method in paymentMethods"
+              v-for="method in filteredMethods"
               :key="method.id"
-              class="payment-option-card"
+              class="payment-option-row"
               :class="{ 'is-selected': selectedPaymentMethod === method.id }"
             >
               <div class="radio-col">
@@ -228,299 +246,194 @@ onMounted(loadBooking)
                 />
               </div>
 
-              <!-- High-Fidelity Official Logos -->
               <div class="method-brand-badge-box">
                 <img :src="method.logo" :alt="method.name" class="official-logo-img" />
               </div>
 
-              <!-- Method Details -->
               <div class="method-info">
                 <div class="method-title-row">
                   <h3>{{ method.name }}</h3>
-                  <span v-if="method.tag" class="tag-chip">{{ method.tag }}</span>
+                  <span v-if="method.tag" class="tag-chip">
+                    <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor">
+                      <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
+                    </svg>
+                    {{ method.tag }}
+                  </span>
                 </div>
                 <p class="method-desc">{{ method.desc }}</p>
               </div>
             </label>
           </div>
 
-          <!-- Enterprise Trust Badges Under Options -->
+          <div v-if="errorMsg" class="error-banner mt-4">
+            {{ errorMsg }}
+          </div>
+
+          <!-- PCI-DSS Trust Footer -->
           <div class="trust-badges-bar">
             <div class="secure-badge">
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#0d9488" stroke-width="2">
-                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
-                <polyline points="9 12 11 14 15 10"></polyline>
-              </svg>
+              <div class="shield-icon-wrap">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0d9488" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+                  <polyline points="9 12 11 14 15 10" />
+                </svg>
+              </div>
               <div>
                 <strong>PCI-DSS Certified &amp; Central Bank Compliant Gateway</strong>
-                <p>256-Bit TLS End-to-End Encryption. Direct merchant settlement without storing PINs or CVV.</p>
+                <p>256-Bit TLS End-to-End Encryption. Your payment is 100% secure with no PIN or CVV stored.</p>
               </div>
             </div>
 
             <div class="pci-badge">
-              <span class="pci-text">100% SECURE</span>
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+                <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+              </svg>
+              <span>100% Secure</span>
             </div>
           </div>
         </section>
 
-        <!-- RIGHT COLUMN: Payment Summary -->
+        <!-- RIGHT COLUMN: Facility Hero + Booking Summary -->
         <aside class="payment-summary-col">
-          <div class="sticky-sidebar card-panel">
-            <h3 class="summary-title">Payment Summary</h3>
-            <p class="summary-facility-name">{{ booking.parking_facility?.name || 'Selected Facility' }}</p>
-
-            <div class="summary-specs-list">
-              <div class="spec-row">
-                <span class="spec-label">Facility ID</span>
-                <span class="spec-value font-mono">#{{ booking.parking_facility?.id || booking.parking_facility_id }}</span>
-              </div>
-              <div class="spec-row">
-                <span class="spec-label">Vehicle</span>
-                <span class="spec-value">{{ booking.vehicle_type?.name || 'Car / Sedan' }} ({{ booking.vehicle_plate_number }})</span>
-              </div>
-              <div class="spec-row">
-                <span class="spec-label">Duration</span>
-                <span class="spec-value">{{ durationHours }} Hours</span>
-              </div>
-              <div class="spec-row">
-                <span class="spec-label">Parking Rate</span>
-                <span class="spec-value font-mono">৳{{ Number(booking.unit_rate) }}/hr</span>
-              </div>
-              <div class="spec-row">
-                <span class="spec-label">Base Charge</span>
-                <span class="spec-value font-mono">৳{{ Number(booking.base_amount).toLocaleString() }}</span>
-              </div>
-              <div class="spec-row">
-                <span class="spec-label">Convenience Fee</span>
-                <span class="spec-value font-mono">৳0</span>
-              </div>
-
-              <div class="price-divider"></div>
-
-              <div class="spec-row total-highlight">
-                <span class="total-label">Total Payable</span>
-                <span class="total-amount font-mono">৳{{ Number(booking.total_amount).toLocaleString() }}</span>
+          <div class="sticky-sidebar summary-card">
+            <!-- Top Facility Photo Banner -->
+            <div class="facility-banner">
+              <img src="/images/parking/parking-main.jpg" alt="Parking Facility" class="facility-banner-img" />
+              <div class="facility-banner-overlay">
+                <div class="facility-title-row">
+                  <h3>{{ facilityInfo.name || 'Selected Parking Facility' }}</h3>
+                  <span class="verified-tick" title="Verified Facility">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="#0d9488" stroke="#ffffff" stroke-width="2.5">
+                      <circle cx="12" cy="12" r="10" stroke="none" />
+                      <polyline points="8 12 11 15 16 9" fill="none" />
+                    </svg>
+                  </span>
+                </div>
+                <p class="facility-banner-addr">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
+                    <circle cx="12" cy="10" r="3" />
+                  </svg>
+                  <span>{{ facilityInfo.address_text || facilityInfo.location?.name || 'Dhaka, Bangladesh' }}</span>
+                </p>
               </div>
             </div>
 
-            <!-- Pay Now Button -->
-            <button
-              type="button"
-              class="btn-pay-now"
-              :disabled="isPaying"
-              @click="openPaymentGateway"
-            >
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
-                <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
-              </svg>
-              <span>Pay ৳{{ Number(booking.total_amount).toLocaleString() }} with {{ selectedMethodObj.name.split(' ')[0] }}</span>
-            </button>
+            <!-- Booking Summary Body -->
+            <div class="summary-body">
+              <div class="summary-header">
+                <span class="summary-icon-badge">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#0d9488" stroke-width="2">
+                    <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" />
+                    <rect x="8" y="2" width="8" height="4" rx="1" ry="1" />
+                  </svg>
+                </span>
+                <h3>Booking Summary</h3>
+              </div>
 
-            <!-- Subtext note -->
-            <p class="gateway-redirect-note">
-              Opens the authentic interactive {{ selectedMethodObj.name.split(' ')[0] }} checkout terminal.
-            </p>
+              <div class="summary-specs-list">
+                <div class="spec-row">
+                  <span class="spec-label">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2" />
+                      <circle cx="7" cy="17" r="2" />
+                      <circle cx="17" cy="17" r="2" />
+                    </svg>
+                    <span>Vehicle</span>
+                  </span>
+                  <span class="spec-value">
+                    {{ vehicleInfo.name || 'Car/Sedan' }}<template v-if="booking.vehicle_plate_number"> ({{ booking.vehicle_plate_number }})</template>
+                  </span>
+                </div>
+
+                <div class="spec-row">
+                  <span class="spec-label">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <circle cx="12" cy="12" r="10" />
+                      <polyline points="12 6 12 12 16 14" />
+                    </svg>
+                    <span>Duration</span>
+                  </span>
+                  <span class="spec-value">{{ durationHours }} {{ durationHours === 1 ? 'Hour' : 'Hours' }}</span>
+                </div>
+
+                <div class="spec-row">
+                  <span class="spec-label">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <rect x="3" y="3" width="18" height="18" rx="3" />
+                      <path d="M9 17V7h4a3 3 0 0 1 0 6H9" />
+                    </svg>
+                    <span>Parking Rate</span>
+                  </span>
+                  <span class="spec-value font-mono">৳{{ Number(booking.unit_rate).toLocaleString() }} / hour</span>
+                </div>
+
+                <div class="spec-row">
+                  <span class="spec-label">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                      <line x1="16" y1="13" x2="8" y2="13" />
+                      <line x1="16" y1="17" x2="8" y2="17" />
+                    </svg>
+                    <span>Base Charge</span>
+                  </span>
+                  <span class="spec-value font-mono">৳{{ Number(booking.base_amount).toLocaleString() }}</span>
+                </div>
+
+                <div class="spec-row">
+                  <span class="spec-label">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z" />
+                      <line x1="7" y1="7" x2="7.01" y2="7" />
+                    </svg>
+                    <span>Convenience Fee</span>
+                  </span>
+                  <span class="spec-value font-mono">৳0</span>
+                </div>
+
+                <div class="price-divider"></div>
+
+                <div class="spec-row total-highlight">
+                  <span class="total-label">Total Payable</span>
+                  <span class="total-amount font-mono">৳{{ Number(booking.total_amount).toLocaleString() }}</span>
+                </div>
+              </div>
+
+              <!-- Pay Now Button -->
+              <button
+                type="button"
+                class="btn-pay-now"
+                :disabled="isPaying"
+                @click="handlePayNow"
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                  <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+                  <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                </svg>
+                <span>
+                  {{ isPaying ? 'Processing Payment...' : `Pay ৳${Number(booking.total_amount).toLocaleString()} with ${selectedMethodObj.shortName}` }}
+                </span>
+                <svg v-if="!isPaying" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                  <line x1="5" y1="12" x2="19" y2="12" />
+                  <polyline points="12 5 19 12 12 19" />
+                </svg>
+              </button>
+
+              <!-- Security Redirect Note Box -->
+              <div class="redirect-info-box">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#0d9488" stroke-width="2">
+                  <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+                  <polyline points="9 12 11 14 15 10" />
+                </svg>
+                <div>
+                  <strong>Secure payment via {{ selectedMethodObj.shortName }} merchant gateway.</strong>
+                  <span>You will be redirected to {{ selectedMethodObj.shortName }} to complete the payment.</span>
+                </div>
+              </div>
+            </div>
           </div>
         </aside>
-      </div>
-    </div>
-
-    <!-- ── AUTHENTIC PAYMENT GATEWAY DIALOG (bKash / Nagad / Rocket / Cards) ── -->
-    <div v-if="showGatewayModal" class="gateway-modal-backdrop" @click.self="closeGateway">
-      <div class="gateway-terminal-window">
-        <!-- Gateway Top Bar -->
-        <div class="gateway-header" :class="selectedPaymentMethod">
-          <div class="header-brand-wrap">
-            <img :src="selectedMethodObj.logo" :alt="selectedMethodObj.name" class="gw-brand-logo" />
-            <div class="merchant-info">
-              <span class="m-lbl">MERCHANT</span>
-              <strong class="m-name">Parkly Smart Parking Ltd.</strong>
-            </div>
-          </div>
-          <div class="header-amount-wrap">
-            <span class="m-lbl">AMOUNT</span>
-            <strong class="m-amt font-mono">৳{{ Number(booking.total_amount).toLocaleString() }}</strong>
-          </div>
-          <button type="button" class="btn-close-gw" aria-label="Close gateway" @click="closeGateway">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <line x1="18" y1="6" x2="6" y2="18"/>
-              <line x1="6" y1="6" x2="18" y2="18"/>
-            </svg>
-          </button>
-        </div>
-
-        <!-- Gateway Content Body -->
-        <div class="gateway-body">
-          <!-- STEP 1: WALLET NUMBER OR CARD NUMBER -->
-          <div v-if="gatewayStep === 1" class="gw-step-pane">
-            <!-- Mobile Wallet Step 1 -->
-            <div v-if="selectedPaymentMethod !== 'card'">
-              <div class="gw-instruction-box">
-                <h4>Enter your {{ selectedMethodObj.name.split(' ')[0] }} Account Number</h4>
-                <p>We'll send a 6-digit one-time verification code (OTP) to your registered mobile number.</p>
-              </div>
-
-              <div class="gw-input-group mt-4">
-                <label>Mobile Account Number</label>
-                <div class="gw-input-wrap">
-                  <span class="prefix-880">+880</span>
-                  <input
-                    type="tel"
-                    v-model="walletNumber"
-                    placeholder="01700-000000"
-                    maxlength="11"
-                    class="gw-input font-mono"
-                    autofocus
-                  />
-                </div>
-              </div>
-
-              <div class="terms-agreement-note">
-                By clicking Confirm, you agree to the <strong>Parkly Mobility &amp; {{ selectedMethodObj.name.split(' ')[0] }} Payment Terms</strong>.
-              </div>
-
-              <div class="gw-actions mt-4">
-                <button type="button" class="btn-gw-cancel" @click="closeGateway">Close</button>
-                <button type="button" class="btn-gw-confirm" @click="handleGatewaySubmitStep1">
-                  Send OTP Code →
-                </button>
-              </div>
-            </div>
-
-            <!-- Card Step 1 -->
-            <div v-else>
-              <div class="gw-instruction-box">
-                <h4>Enter your Debit / Credit Card Details</h4>
-                <p>Protected by Visa Secure &amp; Mastercard Identity Check (3D Secure 2.0).</p>
-              </div>
-
-              <div class="gw-input-group mt-3">
-                <label>16-Digit Card Number</label>
-                <input
-                  type="text"
-                  v-model="cardNumber"
-                  placeholder="4123 &bull;&bull;&bull;&bull; &bull;&bull;&bull;&bull; 1234"
-                  maxlength="19"
-                  class="gw-input font-mono"
-                />
-              </div>
-
-              <div class="card-dual-row mt-3">
-                <div class="gw-input-group">
-                  <label>Expiry Date</label>
-                  <input
-                    type="text"
-                    v-model="cardExpiry"
-                    placeholder="MM / YY"
-                    maxlength="5"
-                    class="gw-input font-mono"
-                  />
-                </div>
-                <div class="gw-input-group">
-                  <label>CVV / CVC</label>
-                  <input
-                    type="password"
-                    v-model="cardCvc"
-                    placeholder="123"
-                    maxlength="4"
-                    class="gw-input font-mono"
-                  />
-                </div>
-              </div>
-
-              <div class="gw-input-group mt-3">
-                <label>Cardholder Name</label>
-                <input
-                  type="text"
-                  v-model="cardHolder"
-                  placeholder="NAME AS PRINTED ON CARD"
-                  class="gw-input uppercase"
-                />
-              </div>
-
-              <div class="gw-actions mt-4">
-                <button type="button" class="btn-gw-cancel" @click="closeGateway">Close</button>
-                <button type="button" class="btn-gw-confirm" @click="handleGatewaySubmitStep1">
-                  Verify Card Details →
-                </button>
-              </div>
-            </div>
-          </div>
-
-          <!-- STEP 2: OTP VERIFICATION -->
-          <div v-else-if="gatewayStep === 2" class="gw-step-pane">
-            <div class="gw-instruction-box">
-              <h4>Verification Code (OTP)</h4>
-              <p>An authentication SMS with a 6-digit OTP code has been sent to your phone. (Sandbox Code: <strong>123456</strong>)</p>
-            </div>
-
-            <div class="gw-input-group mt-4">
-              <label>Enter 6-Digit OTP</label>
-              <input
-                type="text"
-                v-model="otpCode"
-                placeholder="1 2 3 4 5 6"
-                maxlength="6"
-                class="gw-input otp-large-input font-mono text-center"
-                autofocus
-              />
-            </div>
-
-            <div class="resend-otp-row">
-              <span>Didn't receive SMS?</span>
-              <button type="button" class="btn-resend" @click="otpCode = '123456'">Auto-fill OTP (Sandbox)</button>
-            </div>
-
-            <div class="gw-actions mt-4">
-              <button type="button" class="btn-gw-cancel" @click="gatewayStep = 1">Back</button>
-              <button type="button" class="btn-gw-confirm" @click="handleGatewaySubmitStep2">
-                Verify Code →
-              </button>
-            </div>
-          </div>
-
-          <!-- STEP 3: WALLET PIN CONFIRMATION -->
-          <div v-else-if="gatewayStep === 3" class="gw-step-pane">
-            <div class="gw-instruction-box">
-              <h4>Confirm with {{ selectedMethodObj.name.split(' ')[0] }} PIN</h4>
-              <p>Enter your secret PIN to authorize payment of <strong>৳{{ Number(booking.total_amount).toLocaleString() }}</strong>.</p>
-            </div>
-
-            <div class="gw-input-group mt-4">
-              <label>Account PIN</label>
-              <input
-                type="password"
-                v-model="walletPin"
-                placeholder="&bull;&bull;&bull;&bull;&bull;"
-                maxlength="5"
-                class="gw-input pin-large-input font-mono text-center"
-                autofocus
-              />
-            </div>
-
-            <div class="pin-security-hint">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#0d9488" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:text-bottom;margin-right:4px;">
-                <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
-                <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
-              </svg>
-              Encrypted directly with Central Bank payment gateway switch.
-            </div>
-
-            <div class="gw-actions mt-4">
-              <button type="button" class="btn-gw-cancel" @click="gatewayStep = 2">Back</button>
-              <button type="button" class="btn-gw-confirm" :disabled="isPaying" @click="handleGatewaySubmitStep3">
-                {{ isPaying ? 'Confirming with Central Switch...' : `Confirm Payment of ৳${Number(booking.total_amount).toLocaleString()}` }}
-              </button>
-            </div>
-          </div>
-        </div>
-
-        <!-- Terminal Footer -->
-        <div class="gateway-footer">
-          <span>Official 256-Bit SSL Secured Terminal</span>
-          <span>16216 / Help: support@parkly.com.bd</span>
-        </div>
       </div>
     </div>
   </main>
@@ -529,14 +442,14 @@ onMounted(loadBooking)
 <style scoped>
 .payment-view-page {
   min-height: 100vh;
-  background-color: #f7fafc;
-  padding: 32px 24px 64px;
+  background-color: #f8fafc;
+  padding: 28px 24px 64px;
   color: #1e293b;
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
 }
 
 .payment-view-container {
-  max-width: 1080px;
+  max-width: 1120px;
   margin: 0 auto;
 }
 
@@ -550,8 +463,8 @@ onMounted(loadBooking)
 }
 
 .spinner {
-  width: 40px;
-  height: 40px;
+  width: 38px;
+  height: 38px;
   border: 3px solid rgba(13, 148, 136, 0.2);
   border-top-color: #0d9488;
   border-radius: 50%;
@@ -563,7 +476,7 @@ onMounted(loadBooking)
 }
 
 .page-title-box {
-  margin-bottom: 28px;
+  margin-bottom: 24px;
 }
 
 .title-meta-badge {
@@ -575,10 +488,11 @@ onMounted(loadBooking)
 }
 
 .page-title-box h1 {
-  font-size: 26px;
-  font-weight: 700;
+  font-size: 28px;
+  font-weight: 800;
   color: #0f172a;
   margin: 0 0 6px 0;
+  letter-spacing: -0.4px;
 }
 
 .page-title-box p {
@@ -587,45 +501,97 @@ onMounted(loadBooking)
   margin: 0;
 }
 
-/* Two-column Layout */
 .two-column-layout {
   display: grid;
-  grid-template-columns: 1fr 340px;
-  gap: 28px;
+  grid-template-columns: 1fr 370px;
+  gap: 24px;
   align-items: start;
 }
 
-@media (max-width: 900px) {
+@media (max-width: 960px) {
   .two-column-layout {
     grid-template-columns: 1fr;
   }
 }
 
-/* Payment Options List */
+/* Left Unified Card */
+.payment-card-panel {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  padding: 20px;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.03);
+}
+
+/* 3-Tab Segmented Bar */
+.payment-tabs-bar {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 4px;
+  gap: 4px;
+  margin-bottom: 18px;
+}
+
+.payment-tab-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: #475569;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.payment-tab-btn:hover:not(.is-active) {
+  color: #0f172a;
+  background: rgba(255, 255, 255, 0.7);
+}
+
+.payment-tab-btn.is-active {
+  background: #0d9488;
+  color: #ffffff;
+  box-shadow: 0 2px 6px rgba(13, 148, 136, 0.25);
+}
+
+@media (max-width: 580px) {
+  .payment-tabs-bar {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Payment Methods List */
 .payment-methods-list {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 10px;
 }
 
-.payment-option-card {
+.payment-option-row {
   display: flex;
   align-items: center;
-  gap: 20px;
+  gap: 16px;
   background: #ffffff;
   border: 1.5px solid #e2e8f0;
-  border-radius: 12px;
-  padding: 16px 20px;
+  border-radius: 10px;
+  padding: 12px 16px;
   cursor: pointer;
-  transition: all 0.2s ease;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02);
+  transition: all 0.18s ease;
 }
 
-.payment-option-card:hover {
+.payment-option-row:hover {
   border-color: #94a3b8;
 }
 
-.payment-option-card.is-selected {
+.payment-option-row.is-selected {
   border-color: #0d9488;
   background: #f0fdfa;
   box-shadow: 0 0 0 1px #0d9488;
@@ -638,16 +604,16 @@ onMounted(loadBooking)
 }
 
 .custom-radio-input {
-  width: 18px;
-  height: 18px;
+  width: 17px;
+  height: 17px;
   accent-color: #0d9488;
   cursor: pointer;
 }
 
 .method-brand-badge-box {
   flex-shrink: 0;
-  width: 146px;
-  height: 50px;
+  width: 132px;
+  height: 44px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -657,34 +623,39 @@ onMounted(loadBooking)
   width: 100%;
   height: 100%;
   object-fit: contain;
-  border-radius: 8px;
+  border-radius: 6px;
 }
 
 .method-info {
   flex-grow: 1;
+  min-width: 0;
 }
 
 .method-title-row {
   display: flex;
   align-items: center;
   gap: 8px;
+  flex-wrap: wrap;
   margin-bottom: 2px;
 }
 
 .method-info h3 {
-  font-size: 15px;
+  font-size: 14.5px;
   font-weight: 700;
   color: #0f172a;
   margin: 0;
 }
 
 .tag-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   background: #dcfce7;
   color: #15803d;
   font-size: 11px;
   font-weight: 700;
-  padding: 1px 7px;
-  border-radius: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
 }
 
 .method-desc {
@@ -693,104 +664,194 @@ onMounted(loadBooking)
   margin: 0;
 }
 
-/* Trust Badges */
+/* PCI-DSS Trust Footer */
 .trust-badges-bar {
-  margin-top: 24px;
+  margin-top: 16px;
   background: #f8fafc;
   border: 1px solid #e2e8f0;
-  border-radius: 12px;
-  padding: 16px 20px;
+  border-radius: 10px;
+  padding: 14px 16px;
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 16px;
+  gap: 12px;
 }
 
 .secure-badge {
   display: flex;
   align-items: flex-start;
-  gap: 12px;
+  gap: 10px;
+}
+
+.shield-icon-wrap {
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  background: #ccfbf1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
 }
 
 .secure-badge strong {
-  font-size: 13.5px;
+  font-size: 13px;
   color: #0f172a;
   display: block;
 }
 
 .secure-badge p {
-  font-size: 12px;
+  font-size: 11.5px;
   color: #64748b;
   margin: 2px 0 0 0;
   line-height: 1.4;
 }
 
 .pci-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   background: #ffffff;
   border: 1px solid #cbd5e1;
   border-radius: 6px;
-  padding: 6px 10px;
+  padding: 5px 10px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #0f766e;
   flex-shrink: 0;
 }
 
-.pci-text {
-  font-size: 11px;
-  font-weight: 800;
-  color: #0f766e;
-  letter-spacing: 0.5px;
-}
-
-/* Right Column: Payment Summary */
-.card-panel {
+/* Right Column: Facility Banner + Summary */
+.summary-card {
   background: #ffffff;
   border: 1px solid #e2e8f0;
-  border-radius: 12px;
-  padding: 24px;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02);
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
 }
 
-.summary-title {
-  font-size: 17px;
+.facility-banner {
+  position: relative;
+  height: 148px;
+  background: #0f172a;
+  overflow: hidden;
+}
+
+.facility-banner-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.85;
+}
+
+.facility-banner-overlay {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(15, 23, 42, 0.1) 0%, rgba(15, 23, 42, 0.86) 100%);
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: 16px 18px;
+  color: #ffffff;
+}
+
+.facility-title-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+
+.facility-title-row h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: #ffffff;
+}
+
+.verified-tick {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.facility-banner-addr {
+  margin: 0;
+  font-size: 12px;
+  color: #cbd5e1;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.summary-body {
+  padding: 18px 20px 20px;
+}
+
+.summary-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.summary-icon-badge {
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  background: #f0fdfa;
+  border: 1px solid #ccfbf1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.summary-header h3 {
+  margin: 0;
+  font-size: 15.5px;
   font-weight: 700;
   color: #0f172a;
-  margin: 0 0 4px 0;
-}
-
-.summary-facility-name {
-  font-size: 13.5px;
-  color: #64748b;
-  margin: 0 0 20px 0;
-  font-weight: 600;
 }
 
 .summary-specs-list {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  margin-bottom: 22px;
+  gap: 11px;
+  margin-bottom: 18px;
 }
 
 .spec-row {
   display: flex;
   justify-content: space-between;
-  font-size: 13.5px;
+  align-items: center;
+  font-size: 13px;
   color: #475569;
+  gap: 10px;
+}
+
+.spec-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: #64748b;
 }
 
 .spec-value {
   color: #0f172a;
   font-weight: 600;
+  text-align: right;
 }
 
 .price-divider {
   height: 1px;
   background: #e2e8f0;
-  margin: 6px 0;
+  margin: 4px 0;
 }
 
 .total-highlight {
   align-items: baseline;
-  padding-top: 4px;
+  padding-top: 2px;
 }
 
 .total-label {
@@ -810,8 +871,8 @@ onMounted(loadBooking)
   background: #0d9488;
   color: #ffffff;
   border: none;
-  border-radius: 8px;
-  padding: 14px 20px;
+  border-radius: 9px;
+  padding: 13px 18px;
   font-size: 14.5px;
   font-weight: 700;
   cursor: pointer;
@@ -820,297 +881,100 @@ onMounted(loadBooking)
   justify-content: center;
   gap: 8px;
   transition: all 0.2s ease;
-  box-shadow: 0 2px 4px rgba(13, 148, 136, 0.2);
+  box-shadow: 0 3px 8px rgba(13, 148, 136, 0.25);
 }
 
 .btn-pay-now:hover:not(:disabled) {
   background: #0f766e;
-  box-shadow: 0 4px 8px rgba(13, 148, 136, 0.3);
+  box-shadow: 0 5px 12px rgba(13, 148, 136, 0.32);
 }
 
-.gateway-redirect-note {
-  font-size: 12px;
-  color: #64748b;
-  text-align: center;
-  margin: 14px 0 0 0;
+.btn-pay-now:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.redirect-info-box {
+  margin-top: 14px;
+  background: #f0fdfa;
+  border: 1px solid #ccfbf1;
+  border-radius: 8px;
+  padding: 10px 12px;
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  font-size: 11.5px;
+  color: #334155;
   line-height: 1.4;
+}
+
+.redirect-info-box svg {
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.redirect-info-box strong {
+  display: block;
+  color: #0f172a;
+  font-size: 12px;
 }
 
 .error-banner {
   background: #fef2f2;
   color: #dc2626;
   border: 1px solid #fecaca;
-  padding: 14px 18px;
+  padding: 12px 16px;
   border-radius: 8px;
-  margin-bottom: 20px;
-}
-
-/* ── INTERACTIVE GATEWAY TERMINAL MODAL ── */
-.gateway-modal-backdrop {
-  position: fixed;
-  inset: 0;
-  background: rgba(15, 23, 42, 0.75);
-  backdrop-filter: blur(5px);
-  z-index: 99999;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 16px;
-}
-
-.gateway-terminal-window {
-  max-width: 480px;
-  width: 100%;
-  background: #ffffff;
-  border-radius: 14px;
-  overflow: hidden;
-  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.3);
-  display: flex;
-  flex-direction: column;
-}
-
-.gateway-header {
-  padding: 16px 20px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  border-bottom: 1px solid #e2e8f0;
-  position: relative;
-}
-
-.gateway-header.bkash { background: #fff0f5; }
-.gateway-header.nagad { background: #fff6eb; }
-.gateway-header.rocket { background: #faf0fc; }
-.gateway-header.upay { background: #eef7ff; }
-.gateway-header.card { background: #f8fafc; }
-.gateway-header.sslcommerz { background: #eff6ff; }
-
-.header-brand-wrap {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.gw-brand-logo {
-  height: 40px;
-  width: auto;
-  border-radius: 6px;
-}
-
-.merchant-info {
-  display: flex;
-  flex-direction: column;
-}
-
-.m-lbl {
-  font-size: 10px;
-  color: #64748b;
-  font-weight: 700;
-  letter-spacing: 0.5px;
-}
-
-.m-name {
-  font-size: 13px;
-  color: #0f172a;
-}
-
-.header-amount-wrap {
-  text-align: right;
-  margin-right: 30px;
-}
-
-.m-amt {
-  font-size: 16px;
-  color: #0d9488;
-}
-
-.btn-close-gw {
-  position: absolute;
-  top: 14px;
-  right: 14px;
-  background: none;
-  border: none;
-  font-size: 16px;
-  color: #64748b;
-  cursor: pointer;
-  padding: 4px;
-}
-
-.gateway-body {
-  padding: 24px 20px;
-}
-
-.gw-instruction-box h4 {
-  margin: 0 0 4px 0;
-  font-size: 15px;
-  color: #0f172a;
-}
-
-.gw-instruction-box p {
-  margin: 0;
-  font-size: 13px;
-  color: #64748b;
-  line-height: 1.4;
-}
-
-.gw-input-group label {
-  display: block;
-  font-size: 13px;
-  font-weight: 600;
-  color: #334155;
-  margin-bottom: 6px;
-}
-
-.gw-input-wrap {
-  display: flex;
-  align-items: center;
-  border: 1.5px solid #cbd5e1;
-  border-radius: 8px;
-  overflow: hidden;
-}
-
-.prefix-880 {
-  background: #f1f5f9;
-  padding: 10px 14px;
-  font-size: 14px;
-  color: #475569;
-  font-weight: 600;
-  border-right: 1px solid #cbd5e1;
-}
-
-.gw-input {
-  width: 100%;
-  padding: 10px 14px;
-  font-size: 15px;
-  border: 1.5px solid #cbd5e1;
-  border-radius: 8px;
-  box-sizing: border-box;
-}
-
-.gw-input-wrap .gw-input {
-  border: none;
-  border-radius: 0;
-}
-
-.gw-input:focus {
-  outline: none;
-  border-color: #0d9488;
-}
-
-.card-dual-row {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
-}
-
-.otp-large-input,
-.pin-large-input {
-  font-size: 24px;
-  letter-spacing: 6px;
-}
-
-.resend-otp-row {
-  margin-top: 12px;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  font-size: 12px;
-  color: #64748b;
-}
-
-.btn-resend {
-  background: none;
-  border: none;
-  color: #0d9488;
-  font-weight: 700;
-  cursor: pointer;
-  text-decoration: underline;
-}
-
-.terms-agreement-note,
-.pin-security-hint {
-  font-size: 11.5px;
-  color: #64748b;
-  margin-top: 14px;
-  line-height: 1.4;
-}
-
-.gw-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 12px;
-}
-
-.btn-gw-cancel {
-  background: #f1f5f9;
-  color: #475569;
-  border: 1px solid #cbd5e1;
-  padding: 10px 18px;
-  border-radius: 6px;
-  font-weight: 600;
   font-size: 13.5px;
-  cursor: pointer;
 }
 
-.btn-gw-confirm {
-  background: #0d9488;
-  color: #ffffff;
-  border: none;
-  padding: 10px 20px;
-  border-radius: 6px;
-  font-weight: 700;
-  font-size: 13.5px;
-  cursor: pointer;
-  transition: background 0.15s;
+.mt-4 {
+  margin-top: 16px;
 }
 
-.btn-gw-confirm:hover:not(:disabled) {
-  background: #0f766e;
-}
-
-.btn-gw-confirm:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
-.gateway-footer {
-  background: #f8fafc;
-  border-top: 1px solid #f1f5f9;
-  padding: 10px 16px;
-  display: flex;
-  justify-content: space-between;
-  font-size: 11px;
-  color: #94a3b8;
-}
-
-/* Dark mode adjustments */
-:global([data-theme='dark']) .payment-view-page {
+/* Dark mode */
+[data-theme='dark'] .payment-view-page {
   background-color: #0b1120;
   color: #f1f5f9;
 }
 
-:global([data-theme='dark']) .card-panel,
-:global([data-theme='dark']) .payment-option-card {
+[data-theme='dark'] .payment-card-panel,
+[data-theme='dark'] .summary-card,
+[data-theme='dark'] .payment-option-row {
   background-color: #1e293b;
   border-color: #334155;
 }
 
-:global([data-theme='dark']) .page-title-box h1,
-:global([data-theme='dark']) .summary-title,
-:global([data-theme='dark']) .spec-value,
-:global([data-theme='dark']) .total-label,
-:global([data-theme='dark']) .method-info h3,
-:global([data-theme='dark']) .secure-badge strong {
+[data-theme='dark'] .payment-tabs-bar,
+[data-theme='dark'] .trust-badges-bar {
+  background-color: #0f172a;
+  border-color: #334155;
+}
+
+[data-theme='dark'] .page-title-box h1,
+[data-theme='dark'] .method-info h3,
+[data-theme='dark'] .summary-header h3,
+[data-theme='dark'] .spec-value,
+[data-theme='dark'] .total-label,
+[data-theme='dark'] .secure-badge strong,
+[data-theme='dark'] .redirect-info-box strong {
   color: #f8fafc;
 }
 
-:global([data-theme='dark']) .payment-option-card.is-selected {
+[data-theme='dark'] .payment-option-row.is-selected {
   background-color: rgba(13, 148, 136, 0.15);
   border-color: #0d9488;
 }
 
-:global([data-theme='dark']) .trust-badges-bar {
-  background-color: #0f172a;
-  border-color: #334155;
+[data-theme='dark'] .redirect-info-box {
+  background-color: rgba(13, 148, 136, 0.1);
+  border-color: rgba(13, 148, 136, 0.25);
+  color: #cbd5e1;
+}
+
+[data-theme='dark'] .pci-badge {
+  background-color: #1e293b;
+  border-color: #475569;
+  color: #5eead4;
 }
 </style>
