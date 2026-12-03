@@ -235,7 +235,8 @@ onMounted(loadConfirmation)
                 <span>Payment Status</span>
               </div>
               <div class="line-val">
-                <span class="paid-tag-green">Paid</span>
+                <span v-if="booking.payment_status === 'paid'" class="paid-tag-green">Paid</span>
+                <span v-else class="pending-tag-amber">Pending Payment</span>
               </div>
             </div>
           </div>
@@ -273,8 +274,19 @@ onMounted(loadConfirmation)
 
           <!-- 3. Right Column: Action Buttons Stack -->
           <div class="actions-stack-col">
+            <!-- Complete Payment (if still pending) -->
+            <button
+              v-if="booking.payment_status !== 'paid'"
+              type="button"
+              class="btn-action-primary"
+              @click="router.push(`/booking/${booking.id}/payment`)"
+            >
+              <span>Complete Payment Now &rarr;</span>
+            </button>
+
             <!-- Download Invoice (Primary Teal) -->
             <button
+              v-else
               type="button"
               class="btn-action-primary"
               @click="showInvoice = true"
@@ -514,6 +526,15 @@ onMounted(loadConfirmation)
 .paid-tag-green {
   background: #f0fdf4;
   color: #16a34a;
+  font-weight: 700;
+  font-size: 12px;
+  padding: 2px 8px;
+  border-radius: 4px;
+}
+
+.pending-tag-amber {
+  background: #fffbeb;
+  color: #d97706;
   font-weight: 700;
   font-size: 12px;
   padding: 2px 8px;
