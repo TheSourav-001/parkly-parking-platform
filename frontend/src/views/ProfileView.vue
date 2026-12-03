@@ -350,6 +350,14 @@ async function loadUserBookings() {
   }
 }
 
+function openBookingItem(b) {
+  if (b.booking_status === 'pending_payment' || b.payment_status !== 'paid') {
+    router.push(`/booking/${b.id}/payment`)
+  } else {
+    router.push(`/booking/${b.id}/confirmation`)
+  }
+}
+
 onMounted(async () => {
   if (route.query.tab && ['overview', 'activity', 'analytics', 'settings'].includes(String(route.query.tab))) {
     activeTab.value = String(route.query.tab)
@@ -954,7 +962,7 @@ async function handleSendEmailVerification() {
                   v-for="b in userBookings.slice(0, 5)"
                   :key="b.id"
                   class="booking-item"
-                  @click="router.push(`/booking/${b.id}/confirmation`)"
+                  @click="openBookingItem(b)"
                 >
                   <div class="booking-left">
                     <div class="booking-icon-pill" aria-hidden="true">
@@ -1142,7 +1150,7 @@ async function handleSendEmailVerification() {
               :key="b.id"
               class="booking-item"
               style="cursor: pointer;"
-              @click="router.push(`/booking/${b.id}/confirmation`)"
+              @click="openBookingItem(b)"
             >
               <div class="booking-info">
                 <strong class="booking-facility">{{ b.facility_name }}</strong>
