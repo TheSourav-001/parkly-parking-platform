@@ -213,10 +213,63 @@ html {
 
 :root {
   --parkly-grid-line: rgba(11, 135, 91, 0.1);
+  --glass-bg: rgba(255, 255, 255, 0.72);
+  --glass-bg-fallback: rgba(255, 255, 255, 0.94);
+  --glass-border: rgba(15, 118, 110, 0.14);
+  --glass-shadow: 0 8px 28px rgba(10, 40, 34, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.65);
 }
 
-[data-theme='dark'] {
+:root[data-theme='dark'] {
   --parkly-grid-line: rgba(16, 185, 129, 0.12);
+  --glass-bg: rgba(17, 28, 46, 0.72);
+  --glass-bg-fallback: rgba(17, 28, 46, 0.94);
+  --glass-border: rgba(44, 199, 159, 0.16);
+  --glass-shadow: 0 10px 32px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --parkly-grid-line: rgba(16, 185, 129, 0.12);
+    --glass-bg: rgba(17, 28, 46, 0.72);
+    --glass-bg-fallback: rgba(17, 28, 46, 0.94);
+    --glass-border: rgba(44, 199, 159, 0.16);
+    --glass-shadow: 0 10px 32px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  }
+}
+
+/* Reusable Premium Glassmorphism for Homepage Cards */
+.parkly-glass,
+.search-section .search-card,
+.search-section .parkly-chat-shell,
+.featured-facilities-section .facility-card,
+.how-it-works-section .step-card,
+.booking-invoice-section .invoice-card,
+.booking-invoice-section .booking-card,
+.dhaka-coverage-section .zone-card,
+.privacy-safety-section .policy-card,
+.faq-section .faq-item,
+.cta-banner-section .cta-card {
+  background-color: var(--glass-bg-fallback) !important;
+  border: 1px solid var(--glass-border) !important;
+  box-shadow: var(--glass-shadow) !important;
+}
+
+@supports (backdrop-filter: blur(16px)) or (-webkit-backdrop-filter: blur(16px)) {
+  .parkly-glass,
+  .search-section .search-card,
+  .search-section .parkly-chat-shell,
+  .featured-facilities-section .facility-card,
+  .how-it-works-section .step-card,
+  .booking-invoice-section .invoice-card,
+  .booking-invoice-section .booking-card,
+  .dhaka-coverage-section .zone-card,
+  .privacy-safety-section .policy-card,
+  .faq-section .faq-item,
+  .cta-banner-section .cta-card {
+    background-color: var(--glass-bg) !important;
+    -webkit-backdrop-filter: blur(16px);
+    backdrop-filter: blur(16px);
+  }
 }
 
 body {
