@@ -178,7 +178,21 @@ async function loadFacility() {
       facility.value = apiData
     }
   } catch (err) {
-    console.warn('Facility API load error, maintaining current facility state:', err)
+    // If static frontend ID (e.g. 1..36) doesn't match DB auto-increment ID (37..84), resolve by name or fallback
+    try {
+      const q = facility.value?.name ? `?q=${encodeURIComponent(facility.value.name)}` : ''
+      let listRes = await api.get(`/api/v1/facilities${q}`)
+      let list = listRes.data?.data || []
+      if (list.length === 0 && q) {
+        listRes = await api.get('/api/v1/facilities')
+        list = listRes.data?.data || []
+      }
+      if (list.length > 0) {
+        facility.value = list[0]
+      }
+    } catch {
+      console.warn('Facility API load error, maintaining current facility state:', err)
+    }
   } finally {
     if (displayRates.value.length > 0 && !selectedVehicleTypeId.value) {
       selectedVehicleTypeId.value = displayRates.value[0].vehicle_type_id
