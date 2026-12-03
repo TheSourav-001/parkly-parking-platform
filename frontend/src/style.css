@@ -251,17 +251,30 @@ body::before {
   background: transparent;
 }
 
-/* Keep page/section wrappers transparent so body's global grid shows through behind cards */
+/* Keep page/section wrappers transparent so body::before global grid shows through behind cards */
 main,
+main > section,
+main > div,
+main > div > section,
 .home-view,
+.home-page,
 .hero-section,
 .search-section,
 .how-it-works-section,
 .area-covered-section,
+.booking-invoice-section,
+.cta-banner-section,
+.dhaka-coverage-section,
+.featured-facilities-section,
 .privacy-safety-section,
 .faq-section,
 .find-parking-page,
-.parking-details-page {
+.parking-details-page,
+.contact-page,
+.operator-enquiry-page,
+.profile-page,
+.booking-page,
+.auth-page {
   background-color: transparent !important;
   background-image: none !important;
 }

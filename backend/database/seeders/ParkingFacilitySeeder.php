@@ -16,18 +16,29 @@ class ParkingFacilitySeeder extends Seeder
     {
         $now = Carbon::now();
 
-        // ── Vehicle Types (Bangladesh-ready, idempotent) ───────────────
+        // ── Vehicle Types (Bangladesh-ready hierarchy, idempotent) ─────
         $vehicleTypes = [
-            ['name' => 'Motorcycle / Scooter', 'slug' => 'bike',        'icon' => 'bike',        'is_active' => true],
-            ['name' => 'Bicycle',              'slug' => 'bicycle',     'icon' => 'bicycle',     'is_active' => true],
-            ['name' => 'Hatchback',            'slug' => 'hatchback',   'icon' => 'hatchback',   'is_active' => true],
-            ['name' => 'Sedan',                'slug' => 'car',         'icon' => 'car',         'is_active' => true],
-            ['name' => 'SUV / Crossover',      'slug' => 'suv',         'icon' => 'suv',         'is_active' => true],
-            ['name' => 'MPV / Family Car',     'slug' => 'mpv',         'icon' => 'mpv',         'is_active' => true],
-            ['name' => 'Microbus',             'slug' => 'microbus',    'icon' => 'microbus',    'is_active' => true],
-            ['name' => 'Pickup',               'slug' => 'pickup',      'icon' => 'pickup',      'is_active' => true],
-            ['name' => 'Covered Van',          'slug' => 'covered_van', 'icon' => 'covered_van', 'is_active' => true],
-            ['name' => 'EV / Hybrid',          'slug' => 'ev',          'icon' => 'ev',          'is_active' => true],
+            // Two-Wheeler
+            ['name' => 'Motorcycle',             'slug' => 'bike',         'category_group' => 'two_wheeler',   'sort_order' => 10,  'icon' => 'bike',         'is_active' => true],
+            ['name' => 'Scooter',                'slug' => 'scooter',      'category_group' => 'two_wheeler',   'sort_order' => 20,  'icon' => 'scooter',      'is_active' => true],
+            ['name' => 'Bicycle',                'slug' => 'bicycle',      'category_group' => 'two_wheeler',   'sort_order' => 30,  'icon' => 'bicycle',      'is_active' => true],
+            // Three-Wheeler
+            ['name' => 'CNG / Auto-Rickshaw',    'slug' => 'cng',          'category_group' => 'three_wheeler', 'sort_order' => 40,  'icon' => 'cng',          'is_active' => true],
+            ['name' => 'Electric Three-Wheeler', 'slug' => 'ev_three',     'category_group' => 'three_wheeler', 'sort_order' => 50,  'icon' => 'ev_three',     'is_active' => true],
+            // Passenger Vehicles
+            ['name' => 'Hatchback',              'slug' => 'hatchback',    'category_group' => 'passenger',     'sort_order' => 60,  'icon' => 'hatchback',    'is_active' => true],
+            ['name' => 'Sedan',                  'slug' => 'car',          'category_group' => 'passenger',     'sort_order' => 70,  'icon' => 'car',          'is_active' => true],
+            ['name' => 'SUV / Crossover',        'slug' => 'suv',          'category_group' => 'passenger',     'sort_order' => 80,  'icon' => 'suv',          'is_active' => true],
+            ['name' => 'MPV / Family Car',       'slug' => 'mpv',          'category_group' => 'passenger',     'sort_order' => 90,  'icon' => 'mpv',          'is_active' => true],
+            ['name' => 'Jeep',                   'slug' => 'jeep',         'category_group' => 'passenger',     'sort_order' => 100, 'icon' => 'jeep',         'is_active' => true],
+            ['name' => 'Microbus',               'slug' => 'microbus',     'category_group' => 'passenger',     'sort_order' => 110, 'icon' => 'microbus',     'is_active' => true],
+            ['name' => 'EV / Hybrid',            'slug' => 'ev',           'category_group' => 'passenger',     'sort_order' => 120, 'icon' => 'ev',           'is_active' => true],
+            // Commercial Vehicles
+            ['name' => 'Pickup',                 'slug' => 'pickup',       'category_group' => 'commercial',    'sort_order' => 130, 'icon' => 'pickup',       'is_active' => true],
+            ['name' => 'Covered Van',            'slug' => 'covered_van',  'category_group' => 'commercial',    'sort_order' => 140, 'icon' => 'covered_van',  'is_active' => true],
+            ['name' => 'Mini Truck',             'slug' => 'mini_truck',   'category_group' => 'commercial',    'sort_order' => 150, 'icon' => 'mini_truck',   'is_active' => true],
+            ['name' => 'Truck',                  'slug' => 'truck',        'category_group' => 'commercial',    'sort_order' => 160, 'icon' => 'truck',        'is_active' => true],
+            ['name' => 'Bus / Minibus',          'slug' => 'bus',          'category_group' => 'commercial',    'sort_order' => 170, 'icon' => 'bus',          'is_active' => true],
         ];
 
         foreach ($vehicleTypes as $vt) {
