@@ -4,13 +4,13 @@ import { useRoute, useRouter } from 'vue-router'
 import { bookingService, paymentService } from '../../services/bookingService'
 import CheckoutProgress from '../../components/booking/CheckoutProgress.vue'
 
-// Official vector payment logos
-import bkashLogo from '../../assets/payment-logos/bkash.svg'
-import nagadLogo from '../../assets/payment-logos/nagad.svg'
-import rocketLogo from '../../assets/payment-logos/rocket.svg'
-import upayLogo from '../../assets/payment-logos/upay.svg'
-import cardsLogo from '../../assets/payment-logos/cards.svg'
-import sslcommerzLogo from '../../assets/payment-logos/sslcommerz.svg'
+// Official payment logos
+import bkashLogo from '../../assets/payment-logos/bkash.png'
+import nagadLogo from '../../assets/payment-logos/nagad.png'
+import rocketLogo from '../../assets/payment-logos/rocket.png'
+import upayLogo from '../../assets/payment-logos/upay.png'
+import cardsLogo from '../../assets/payment-logos/cards.jpg'
+import sslcommerzLogo from '../../assets/payment-logos/sslcommerz.png'
 
 const route = useRoute()
 const router = useRouter()
@@ -247,7 +247,7 @@ onMounted(loadBooking)
               </div>
 
               <div class="method-brand-badge-box">
-                <img :src="method.logo" :alt="method.name" class="official-logo-img" />
+                <img :src="method.logo" :alt="method.name" :class="['official-logo-img', `logo-${method.id}`]" />
               </div>
 
               <div class="method-info">
@@ -614,16 +614,28 @@ onMounted(loadBooking)
   flex-shrink: 0;
   width: 132px;
   height: 44px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  padding: 4px 8px;
   display: flex;
   align-items: center;
   justify-content: center;
+  box-sizing: border-box;
+  overflow: hidden;
 }
 
 .official-logo-img {
   width: 100%;
   height: 100%;
   object-fit: contain;
-  border-radius: 6px;
+}
+
+.logo-bkash,
+.logo-nagad,
+.logo-rocket,
+.logo-upay {
+  transform: scale(1.75);
 }
 
 .method-info {
