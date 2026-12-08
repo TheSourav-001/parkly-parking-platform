@@ -504,6 +504,7 @@ onMounted(async () => {
           <div>
             <p class="eyebrow">{{ editingFacility ? 'FACILITY DETAILS' : 'NEW LOCATION' }}</p>
             <h3 id="facility-modal-title">{{ editingFacility ? 'Edit facility' : 'Add a facility' }}</h3>
+            <p class="modal-description">Add the details drivers need to find and contact your parking facility.</p>
           </div>
           <button type="button" class="modal-close" aria-label="Close dialog" @click="closeModal">×</button>
         </div>
@@ -514,27 +515,47 @@ onMounted(async () => {
             <div class="form-section-heading">
               <span class="form-section-number">01</span>
               <div>
-                <h4>Facility details</h4>
-                <p>Share the public-facing name and contact details for this location.</p>
+                <h4>Basic Information</h4>
+                <p>Give your facility a clear name and a short introduction for drivers.</p>
               </div>
             </div>
-            <div class="form-two-col">
-              <AppInput id="operator-facility-name" v-model="form.name" label="Facility name" placeholder="e.g. Gulshan Central Parking" required />
-              <AppInput id="operator-facility-phone" v-model="form.contact_number" label="Contact number" type="tel" placeholder="Optional" />
+            <AppInput
+              id="operator-facility-name"
+              v-model="form.name"
+              label="Facility name"
+              placeholder="e.g. Gulshan Central Parking"
+              required
+            />
+            <div class="form-textarea-field">
+              <label class="form-label" for="operator-facility-description">
+                Description <span class="optional-label">Optional</span>
+              </label>
+              <textarea
+                id="operator-facility-description"
+                v-model="form.description"
+                rows="3"
+                placeholder="What should drivers know about this facility?"
+              />
             </div>
-            <label class="form-label" for="operator-facility-address">Street address <span>*</span></label>
-            <textarea id="operator-facility-address" v-model="form.address_text" rows="2" placeholder="Building, road, and nearby landmark" required />
-            <label class="form-label" for="operator-facility-description">Description <span class="optional-label">Optional</span></label>
-            <textarea id="operator-facility-description" v-model="form.description" rows="3" placeholder="A short description to help drivers find your facility" />
           </section>
 
           <section class="form-section">
             <div class="form-section-heading">
               <span class="form-section-number">02</span>
               <div>
-                <h4>Area and location</h4>
-                <p>Select the closest location and place a pin at the facility entrance.</p>
+                <h4>Facility Location</h4>
+                <p>Enter the street address and select the closest matching area.</p>
               </div>
+            </div>
+            <div class="form-textarea-field">
+              <label class="form-label" for="operator-facility-address">Street address <span>*</span></label>
+              <textarea
+                id="operator-facility-address"
+                v-model="form.address_text"
+                rows="2"
+                placeholder="Building, road, and nearby landmark"
+                required
+              />
             </div>
             <div class="form-two-col location-select-grid">
               <label class="form-select-field">
@@ -576,12 +597,28 @@ onMounted(async () => {
               <span class="form-section-number">03</span>
               <div>
                 <h4>Map coordinates</h4>
-                <p>Use the map pin or enter coordinates for the facility entrance.</p>
+                <p>Set the entrance location using the map picker or enter coordinates directly.</p>
               </div>
             </div>
             <div class="form-two-col">
-              <AppInput id="operator-facility-latitude" v-model="form.latitude" label="Latitude" type="number" placeholder="23.7808" hint="From −90 to 90" required />
-              <AppInput id="operator-facility-longitude" v-model="form.longitude" label="Longitude" type="number" placeholder="90.4178" hint="From −180 to 180" required />
+              <AppInput
+                id="operator-facility-latitude"
+                v-model="form.latitude"
+                label="Latitude"
+                type="number"
+                placeholder="e.g. 23.7808"
+                hint="Geographic position from north to south (−90 to 90)."
+                required
+              />
+              <AppInput
+                id="operator-facility-longitude"
+                v-model="form.longitude"
+                label="Longitude"
+                type="number"
+                placeholder="e.g. 90.4178"
+                hint="Geographic position from east to west (−180 to 180)."
+                required
+              />
             </div>
             <div class="map-picker-actions">
               <AppButton variant="secondary" type="button" size="sm" @click="mapPickerOpen = !mapPickerOpen">
@@ -598,6 +635,25 @@ onMounted(async () => {
               v-if="mapPickerOpen"
               v-model="mapCoordinates"
               class="facility-map-picker"
+            />
+          </section>
+
+          <section class="form-section">
+            <div class="form-section-heading">
+              <span class="form-section-number">04</span>
+              <div>
+                <h4>Facility Contact Information</h4>
+                <p>Provide a phone number drivers can use to reach the facility.</p>
+              </div>
+            </div>
+            <AppInput
+              id="operator-facility-phone"
+              v-model="form.contact_number"
+              label="Contact phone number"
+              type="tel"
+              placeholder="e.g. +880 1XXX-XXXXXX"
+              hint="Optional. Leave blank if you do not want to share a contact number."
+              class="contact-field"
             />
           </section>
 
@@ -1002,6 +1058,13 @@ onMounted(async () => {
   font-size: 23px;
 }
 
+.modal-description {
+  margin: 7px 0 0;
+  color: var(--color-text-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
 .modal-close {
   width: 32px;
   height: 32px;
@@ -1015,23 +1078,24 @@ onMounted(async () => {
 
 .facility-form {
   display: grid;
-  gap: 18px;
+  gap: 15px;
 }
 
 .form-section {
   display: grid;
-  gap: 13px;
-  padding: 17px;
+  gap: 16px;
+  padding: 19px;
   border: 1px solid var(--color-border);
   border-radius: 13px;
-  background: var(--color-surface);
+  background: color-mix(in srgb, var(--color-surface-subtle) 28%, var(--color-surface));
 }
 
 .form-section-heading {
   display: flex;
   align-items: flex-start;
   gap: 11px;
-  margin-bottom: 2px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--color-border);
 }
 
 .form-section-number {
@@ -1049,20 +1113,26 @@ onMounted(async () => {
 
 .form-section-heading h4 {
   margin: 1px 0 0;
-  font-size: 14px;
+  font-size: 15px;
+  letter-spacing: -.02em;
 }
 
 .form-section-heading p {
-  margin: 4px 0 0;
+  margin: 5px 0 0;
   color: var(--color-text-muted);
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.5;
 }
 
+.form-textarea-field {
+  display: grid;
+  gap: 7px;
+}
+
 .form-label {
-  margin-bottom: -8px;
+  margin: 0;
   color: var(--color-text);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
 }
 
@@ -1071,9 +1141,9 @@ onMounted(async () => {
 }
 
 .optional-label {
-  margin-left: 4px;
+  margin-left: 3px;
   color: var(--color-text-subtle) !important;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 400;
 }
 
@@ -1088,7 +1158,11 @@ onMounted(async () => {
   font: inherit;
   font-size: 13px;
   line-height: 1.5;
-  transition: border-color .18s ease, box-shadow .18s ease;
+  transition: border-color .18s ease, box-shadow .18s ease, background-color .18s ease;
+}
+
+.facility-form textarea:hover {
+  border-color: var(--color-border-hover);
 }
 
 .facility-form textarea:focus {
@@ -1105,12 +1179,12 @@ onMounted(async () => {
 .form-select-field {
   display: grid;
   min-width: 0;
-  gap: 6px;
+  gap: 7px;
 }
 
 .form-select-field > span {
-  color: var(--color-text-muted);
-  font-size: 11px;
+  color: var(--color-text);
+  font-size: 12px;
   font-weight: 600;
 }
 
@@ -1146,6 +1220,10 @@ onMounted(async () => {
 
 .location-error {
   color: var(--color-danger);
+}
+
+.contact-field {
+  max-width: 360px;
 }
 
 .map-picker-actions {
@@ -1196,11 +1274,13 @@ onMounted(async () => {
 
 .form-error {
   margin-bottom: 15px;
-  padding: 11px 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--color-danger-border);
+  border-left: 4px solid var(--color-danger);
   border-radius: 9px;
   color: var(--color-danger);
   background: var(--color-danger-bg);
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.5;
 }
 
@@ -1208,7 +1288,12 @@ onMounted(async () => {
   display: flex;
   justify-content: flex-end;
   gap: 9px;
-  padding-top: 2px;
+  padding-top: 15px;
+  border-top: 1px solid var(--color-border);
+}
+
+.modal-actions :deep(.parkly-button) {
+  min-width: 118px;
 }
 
 .facility-pagination {
@@ -1232,6 +1317,25 @@ onMounted(async () => {
   }
 }
 
+@media (max-width: 640px) {
+  .modal-backdrop {
+    padding: 12px;
+  }
+
+  .facility-modal {
+    max-height: 94vh;
+    max-height: 94dvh;
+  }
+
+  .form-two-col {
+    grid-template-columns: 1fr;
+  }
+
+  .contact-field {
+    max-width: none;
+  }
+}
+
 @media (max-width: 480px) {
   .page-heading-row {
     align-items: flex-start;
@@ -1242,16 +1346,33 @@ onMounted(async () => {
     font-size: 10px;
   }
 
-  .form-two-col {
-    grid-template-columns: 1fr;
+  .modal-backdrop {
+    padding: 8px;
   }
 
   .facility-modal {
-    padding: 16px;
+    max-height: 96vh;
+    max-height: 96dvh;
+    padding: 14px;
   }
 
   .form-section {
-    padding: 13px;
+    gap: 14px;
+    padding: 14px;
+  }
+
+  .form-section-heading {
+    gap: 9px;
+    padding-bottom: 12px;
+  }
+
+  .form-section-heading p {
+    font-size: 11px;
+  }
+
+  .modal-actions :deep(.parkly-button) {
+    min-width: 0;
+    flex: 1;
   }
 
   .facility-actions {
