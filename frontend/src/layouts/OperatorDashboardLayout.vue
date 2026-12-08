@@ -69,7 +69,7 @@ async function logout() {
     <aside class="operator-sidebar" :class="{ 'is-open': sidebarOpen }">
       <router-link to="/operator" class="operator-brand" aria-label="Parkly operator overview">
         <img :src="logoUrl" alt="" class="operator-brand-mark" />
-        <span class="operator-brand-name">parkly<span>.</span></span>
+        <span class="operator-brand-name">Parkly<span>.</span></span>
         <span class="operator-brand-tag">OPERATOR</span>
       </router-link>
 
