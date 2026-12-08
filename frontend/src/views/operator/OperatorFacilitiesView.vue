@@ -25,12 +25,22 @@ const locationError = ref('')
 const geolocationError = ref('')
 const locationsReady = ref(false)
 const mapPickerOpen = ref(false)
+const selectedVehicleTypes = ref([])
+const vehicleTypeError = ref('')
 const divisions = ref([])
 const districts = ref([])
 const thanas = ref([])
 const areas = ref([])
 const operatorPreviewMode = operatorService.isPreviewMode()
 let locationRequestId = 0
+
+const supportedVehicleTypes = [
+  { id: 'motorcycle', name: 'Motorcycle', icon: 'bike' },
+  { id: 'car', name: 'Car', icon: 'car' },
+  { id: 'suv', name: 'SUV', icon: 'suv' },
+  { id: 'microbus', name: 'Microbus', icon: 'car' },
+  { id: 'truck', name: 'Truck', icon: 'truck' },
+]
 
 const emptyForm = () => ({
   name: '',
@@ -146,6 +156,8 @@ async function openCreate() {
   Object.assign(form, emptyForm())
   formError.value = ''
   locationError.value = ''
+  selectedVehicleTypes.value = []
+  vehicleTypeError.value = ''
   mapPickerOpen.value = false
   modalOpen.value = true
   await loadLocationsForForm()
@@ -167,6 +179,8 @@ async function openEdit(facility) {
   })
   formError.value = ''
   locationError.value = ''
+  selectedVehicleTypes.value = []
+  vehicleTypeError.value = ''
   mapPickerOpen.value = false
   modalOpen.value = true
   await loadLocationsForForm(facility)
@@ -290,10 +304,25 @@ function closeModal() {
   }
 }
 
+function validateVehicleTypeSelection() {
+  if (editingFacility.value || selectedVehicleTypes.value.length) {
+    vehicleTypeError.value = ''
+    return true
+  }
+
+  vehicleTypeError.value = 'Select at least one vehicle type to continue.'
+  return false
+}
+
 async function saveFacility() {
   if (isSaving.value) return
   isSaving.value = true
   formError.value = ''
+
+  if (!validateVehicleTypeSelection()) {
+    isSaving.value = false
+    return
+  }
 
   const latitude = Number(form.latitude)
   const longitude = Number(form.longitude)
@@ -510,7 +539,7 @@ onMounted(async () => {
         </div>
 
         <div v-if="formError" class="form-error" role="alert">{{ formError }}</div>
-        <form class="facility-form" @submit.prevent="saveFacility">
+        <form class="facility-form" @submit.prevent="saveFacility" @invalid.capture="validateVehicleTypeSelection">
           <section class="form-section">
             <div class="form-section-heading">
               <span class="form-section-number">01</span>
@@ -655,6 +684,56 @@ onMounted(async () => {
               hint="Optional. Leave blank if you do not want to share a contact number."
               class="contact-field"
             />
+          </section>
+
+          <section v-if="!editingFacility" class="form-section">
+            <div class="form-section-heading">
+              <span class="form-section-number">05</span>
+              <div>
+                <h4>Supported Vehicle Types</h4>
+                <p>Select the vehicle types your facility can accommodate.</p>
+              </div>
+            </div>
+            <p id="supported-vehicle-types-help" class="vehicle-type-helper">
+              Choose one or more options. This is a local form selection only; vehicle types, rates, and availability are not saved yet.
+            </p>
+            <fieldset
+              class="vehicle-type-fieldset"
+              :aria-describedby="vehicleTypeError
+                ? 'supported-vehicle-types-help supported-vehicle-types-error'
+                : 'supported-vehicle-types-help'"
+            >
+              <legend class="vehicle-type-legend">Select supported vehicle types</legend>
+              <div class="vehicle-type-grid">
+                <label
+                  v-for="vehicle in supportedVehicleTypes"
+                  :key="vehicle.id"
+                  class="vehicle-type-option"
+                  :class="{ 'is-selected': selectedVehicleTypes.includes(vehicle.id) }"
+                >
+                  <input
+                    v-model="selectedVehicleTypes"
+                    type="checkbox"
+                    :value="vehicle.id"
+                    :aria-invalid="Boolean(vehicleTypeError)"
+                    @change="vehicleTypeError = ''"
+                  />
+                  <span class="vehicle-type-icon"><Icon :name="vehicle.icon" /></span>
+                  <span class="vehicle-type-name">{{ vehicle.name }}</span>
+                  <span class="vehicle-type-check" aria-hidden="true">
+                    <Icon v-if="selectedVehicleTypes.includes(vehicle.id)" name="check" />
+                  </span>
+                </label>
+              </div>
+            </fieldset>
+            <p
+              v-if="vehicleTypeError"
+              id="supported-vehicle-types-error"
+              class="vehicle-type-error"
+              role="alert"
+            >
+              {{ vehicleTypeError }}
+            </p>
           </section>
 
           <div v-if="!editingFacility" class="approval-disclaimer">
@@ -1226,6 +1305,132 @@ onMounted(async () => {
   max-width: 360px;
 }
 
+.vehicle-type-helper,
+.vehicle-type-error {
+  margin: -4px 0 0;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.vehicle-type-helper {
+  color: var(--color-text-muted);
+}
+
+.vehicle-type-fieldset {
+  display: grid;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.vehicle-type-legend {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  clip-path: inset(50%);
+}
+
+.vehicle-type-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.vehicle-type-option {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  min-height: 60px;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 11px;
+  border: 1px solid var(--color-border);
+  border-radius: 11px;
+  color: var(--color-text);
+  background: var(--color-surface);
+  cursor: pointer;
+  transition: border-color .18s ease, background-color .18s ease, box-shadow .18s ease;
+}
+
+.vehicle-type-option:hover {
+  border-color: var(--color-border-hover);
+}
+
+.vehicle-type-option.is-selected {
+  border-color: color-mix(in srgb, var(--color-primary) 55%, var(--color-border));
+  background: color-mix(in srgb, var(--color-primary) 7%, var(--color-surface));
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-primary) 12%, transparent);
+}
+
+.vehicle-type-option:focus-within {
+  outline: 3px solid color-mix(in srgb, var(--color-ring) 45%, transparent);
+  outline-offset: 2px;
+}
+
+.vehicle-type-option input {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.vehicle-type-icon {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  place-items: center;
+  border-radius: 9px;
+  color: var(--color-primary);
+  background: var(--color-surface-subtle);
+}
+
+.vehicle-type-icon :deep(.parkly-sprite-icon) {
+  width: 19px;
+  height: 19px;
+}
+
+.vehicle-type-name {
+  min-width: 0;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.vehicle-type-check {
+  display: grid;
+  width: 18px;
+  height: 18px;
+  flex: 0 0 18px;
+  place-items: center;
+  margin-left: auto;
+  border: 1px solid var(--color-border-hover);
+  border-radius: 50%;
+  color: var(--color-primary-contrast);
+  background: var(--color-surface);
+}
+
+.vehicle-type-check :deep(.parkly-sprite-icon) {
+  width: 12px;
+  height: 12px;
+}
+
+.vehicle-type-option.is-selected .vehicle-type-check {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+}
+
+.vehicle-type-error {
+  color: var(--color-danger);
+}
+
 .map-picker-actions {
   display: flex;
   flex-wrap: wrap;
@@ -1331,6 +1536,11 @@ onMounted(async () => {
     grid-template-columns: 1fr;
   }
 
+  .vehicle-type-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
   .contact-field {
     max-width: none;
   }
@@ -1370,6 +1580,17 @@ onMounted(async () => {
     font-size: 11px;
   }
 
+  .vehicle-type-option {
+    gap: 8px;
+    padding: 9px;
+  }
+
+  .vehicle-type-icon {
+    width: 30px;
+    height: 30px;
+    flex-basis: 30px;
+  }
+
   .modal-actions :deep(.parkly-button) {
     min-width: 0;
     flex: 1;
@@ -1383,6 +1604,12 @@ onMounted(async () => {
   .facility-pagination {
     align-items: flex-start;
     flex-direction: column;
+  }
+}
+
+@media (max-width: 360px) {
+  .vehicle-type-grid {
+    grid-template-columns: 1fr;
   }
 }
 </style>
