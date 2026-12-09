@@ -44,8 +44,69 @@ const avatarInput = ref(null)
 
 // Authentic Dashboard Statistics (Derived strictly from real state or 0)
 const user = computed(() => authStore.user)
-const userBookings = ref([]) // In this version, bookings stream if API available; default []
-const savedGarages = ref([]) // Saved facilities if API available; default []
+const userBookings = ref([])
+const savedGarages = ref([])
+const savedVehicles = ref([])
+const vehiclesLoading = ref(false)
+const vehiclesError = ref('')
+const bookingsLoading = ref(false)
+const bookingsError = ref('')
+const newVehiclePlate = ref('')
+const newVehicleTypeId = ref(1)
+const vehicleSaving = ref(false)
+const vehicleFormError = ref('')
+
+async function loadDriverData() {
+  if (!authStore.isAuthenticated) return
+  bookingsLoading.value = true
+  bookingsError.value = ''
+  try {
+    const res = await api.get('/api/v1/bookings')
+    userBookings.value = res.data?.data || []
+  } catch (err) {
+    bookingsError.value = err.response?.data?.message || 'Unable to load bookings.'
+  } finally {
+    bookingsLoading.value = false
+  }
+
+  vehiclesLoading.value = true
+  vehiclesError.value = ''
+  try {
+    const vRes = await api.get('/api/v1/driver/vehicles')
+    savedVehicles.value = vRes.data?.data || []
+  } catch (err) {
+    vehiclesError.value = err.response?.data?.message || 'Unable to load saved vehicles.'
+  } finally {
+    vehiclesLoading.value = false
+  }
+}
+
+async function addSavedVehicle() {
+  if (!newVehiclePlate.value.trim() || vehicleSaving.value) return
+  vehicleSaving.value = true
+  vehicleFormError.value = ''
+  try {
+    const res = await api.post('/api/v1/driver/vehicles', {
+      vehicle_type_id: Number(newVehicleTypeId.value) || 1,
+      plate_number: newVehiclePlate.value.trim(),
+    })
+    if (res.data?.data) savedVehicles.value.unshift(res.data.data)
+    newVehiclePlate.value = ''
+  } catch (err) {
+    vehicleFormError.value = err.response?.data?.message || 'Could not save vehicle.'
+  } finally {
+    vehicleSaving.value = false
+  }
+}
+
+async function removeSavedVehicle(id) {
+  try {
+    await api.delete(`/api/v1/driver/vehicles/${id}`)
+    savedVehicles.value = savedVehicles.value.filter(v => v.id !== id)
+  } catch {
+    // ignore
+  }
+}
 
 const stats = computed(() => [
   {
@@ -375,6 +436,7 @@ onMounted(async () => {
   }
 
   loadSavedAvatar()
+  loadDriverData()
   await loadUserBookings()
 
   // Check email verification redirect parameters
@@ -1179,6 +1241,65 @@ async function handleSendEmailVerification() {
               </div>
               <div v-else class="empty-state compact">
                 <p class="text-sm text-gray-500">You haven't bookmarked any garages yet. Save your frequent destinations for 1-click booking.</p>
+              </div>
+            </article>
+
+            <!-- D. Saved Vehicles (Driver Garage) -->
+            <article id="saved-vehicles-card" class="panel-card">
+              <div class="panel-head">
+                <h3 class="panel-title">Saved Vehicles</h3>
+                <span class="saved-count">{{ savedVehicles.length }}</span>
+              </div>
+
+              <form class="saved-vehicle-form" @submit.prevent="addSavedVehicle" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
+                <input
+                  v-model="newVehiclePlate"
+                  type="text"
+                  placeholder="Plate (e.g. DHA-11-2233)"
+                  aria-label="Vehicle plate number"
+                  required
+                  style="flex:1;min-width:140px;padding:8px 10px;border:1px solid var(--color-border);border-radius:8px;background:transparent;color:inherit;"
+                />
+                <select
+                  v-model="newVehicleTypeId"
+                  aria-label="Vehicle type"
+                  style="padding:8px 10px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-surface);color:inherit;"
+                >
+                  <option :value="1">Car / Sedan</option>
+                  <option :value="2">SUV / 4x4</option>
+                  <option :value="3">Motorbike</option>
+                </select>
+                <button type="submit" class="btn btn-primary btn-sm" :disabled="vehicleSaving">
+                  {{ vehicleSaving ? 'Saving...' : '+ Add' }}
+                </button>
+              </form>
+              <p v-if="vehicleFormError" style="color:#dc2626;font-size:12px;margin:0 0 10px;">{{ vehicleFormError }}</p>
+
+              <div v-if="vehiclesLoading" class="empty-state compact"><p>Loading saved vehicles…</p></div>
+              <div v-else-if="vehiclesError" class="empty-state compact"><p style="color:#dc2626;">{{ vehiclesError }}</p></div>
+              <div v-else-if="savedVehicles.length" class="saved-list" style="display:grid;gap:8px;">
+                <div
+                  v-for="v in savedVehicles"
+                  :key="v.id"
+                  class="saved-item"
+                  style="display:flex;align-items:center;justify-content:space-between;padding:8px 12px;border:1px solid var(--color-border);border-radius:10px;"
+                >
+                  <div>
+                    <strong>{{ v.plate_number }}</strong>
+                    <span style="margin-left:8px;font-size:12px;color:var(--color-text-muted);">{{ v.vehicle_type?.name || 'Vehicle' }}</span>
+                  </div>
+                  <button
+                    type="button"
+                    aria-label="Remove vehicle"
+                    style="border:0;background:transparent;color:#dc2626;font-size:12px;font-weight:700;cursor:pointer;"
+                    @click="removeSavedVehicle(v.id)"
+                  >
+                    Remove
+                  </button>
+                </div>
+              </div>
+              <div v-else class="empty-state compact">
+                <p class="text-sm text-gray-500">No saved vehicles yet. Add your plate number for faster booking.</p>
               </div>
             </article>
           </div>

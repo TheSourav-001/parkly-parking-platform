@@ -279,3 +279,9 @@ php backend/artisan test
 | **Sourav Dipto Apu** | [@TheSourav-001](https://github.com/TheSourav-001) |
 | **Oynndrila Singh Purkayestha** | [@oynndrilasinghpurkayestha](https://github.com/oynndrilasinghpurkayestha) |
 | **Md. Saiful Islam** | — |
+
+## Scheduled Tasks (Check-in Reminders)
+Run the Laravel scheduler every minute via cron or manually in development:
+```bash
+php artisan schedule:run
+```

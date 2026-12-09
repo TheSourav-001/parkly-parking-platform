@@ -48,6 +48,15 @@ class SupportController extends Controller
             'status' => 'received',
         ]);
 
+        \App\Models\User::where('role', 'admin')->each(function ($admin) use ($enquiry) {
+            \App\Models\AdminNotification::create([
+                'recipient_user_id' => $admin->id,
+                'type' => 'operator_enquiry',
+                'title' => 'New Operator Enquiry',
+                'message' => "{$enquiry->facility_name} ({$enquiry->email}) submitted an operator request.",
+            ]);
+        });
+
         return response()->json([
             'success' => true,
             'message' => 'Operator enquiry received. A Parkly representative will contact you to verify facility documentation.',

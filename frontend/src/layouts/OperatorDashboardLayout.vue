@@ -99,6 +99,7 @@ const navigation = [
   { label: 'Bookings', to: '/operator/bookings', icon: 'calendar' },
   { label: 'Live Occupancy', to: '/operator/occupancy', icon: 'car' },
   { label: 'Pricing & Availability', to: '/operator/availability', icon: 'sliders' },
+  { label: 'Settlements', to: '/operator/settlements', icon: 'wallet' },
   { label: 'Profile & Settings', to: '/operator/settings', icon: 'settings' },
 ]
 

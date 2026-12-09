@@ -116,6 +116,7 @@ const capacitySummary = computed(() => facilities.value.map((facility) => {
 function formatDate(value) {
   if (!value) return '—'
   return new Intl.DateTimeFormat(undefined, {
+    timeZone: 'Asia/Dhaka',
     month: 'short',
     day: 'numeric',
     year: 'numeric',
