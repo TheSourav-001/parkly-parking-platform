@@ -67,6 +67,11 @@ class ParkingFacility extends Model
         return $this->hasMany(FacilityPhoto::class, 'parking_facility_id');
     }
 
+    public function reviews()
+    {
+        return $this->hasMany(Review::class, 'parking_facility_id');
+    }
+
     public function creator()
     {
         return $this->belongsTo(User::class, 'created_by');

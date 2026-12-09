@@ -32,7 +32,7 @@ describe('useAdminStore', () => {
     const store = useAdminStore();
     await store.fetchOverview('7d');
 
-    expect(api.get).toHaveBeenCalledWith('/v1/admin/overview?period=7d');
+    expect(api.get).toHaveBeenCalledWith('/api/v1/admin/overview?period=7d');
     expect(store.overview.kpis.users.total).toBe(10);
     expect(store.unreadNotificationsCount).toBe(1);
   });

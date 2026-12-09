@@ -29,7 +29,12 @@
             </td>
             <td>{{ u.bookings_count || 0 }}</td>
             <td>
-              <select :value="u.role" @change="adminStore.updateUserRole(u.id, $event.target.value)">
+              <select
+                :value="u.role"
+                :disabled="u.id === authStore.user?.id"
+                :title="u.id === authStore.user?.id ? 'Cannot change your own role' : ''"
+                @change="adminStore.updateUserRole(u.id, $event.target.value)"
+              >
                 <option value="driver">driver</option>
                 <option value="operator">operator</option>
                 <option value="admin">admin</option>
@@ -37,7 +42,12 @@
             </td>
             <td><span class="badge">{{ u.is_active ? 'Active' : 'Suspended' }}</span></td>
             <td>
-              <button class="btn btn-ghost btn-sm" @click="adminStore.toggleUserStatus(u.id)">
+              <button
+                class="btn btn-ghost btn-sm"
+                :disabled="u.id === authStore.user?.id"
+                :title="u.id === authStore.user?.id ? 'Cannot suspend your own account' : ''"
+                @click="adminStore.toggleUserStatus(u.id)"
+              >
                 {{ u.is_active ? 'Suspend' : 'Activate' }}
               </button>
             </td>
@@ -51,8 +61,10 @@
 <script setup>
 import { onMounted, ref } from 'vue';
 import { useAdminStore } from '../../stores/admin';
+import { useAuthStore } from '../../stores/auth';
 
 const adminStore = useAdminStore();
+const authStore = useAuthStore();
 const search = ref('');
 const role = ref('');
 

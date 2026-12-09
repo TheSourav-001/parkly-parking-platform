@@ -6,6 +6,8 @@
         <p class="subtitle">Immutable admin action trail, facility cache invalidation, and data integrity.</p>
       </div>
       <div class="actions-cell">
+        <input v-model="actionFilter" type="search" placeholder="Filter action..." class="filter-input" @input="load" />
+        <button class="btn btn-ghost" @click="exportCsv">Export CSV</button>
         <button class="btn btn-primary" @click="adminStore.clearFacilityCache()">Clear Facility Cache</button>
         <button class="btn btn-ghost" @click="checkIntegrity">Run Integrity Check</button>
       </div>
@@ -43,12 +45,30 @@ import { useAdminStore } from '../../stores/admin';
 
 const adminStore = useAdminStore();
 const integrity = ref(null);
+const actionFilter = ref('');
+
+const load = () => adminStore.fetchAuditLogs({ action: actionFilter.value || undefined });
 
 const checkIntegrity = async () => {
   integrity.value = await adminStore.runIntegrityCheck();
 };
 
-onMounted(() => adminStore.fetchAuditLogs());
+const exportCsv = () => {
+  const rows = [['Time', 'Admin', 'Action', 'Entity', 'IP']];
+  adminStore.auditLogs.forEach((l) => {
+    rows.push([l.created_at, l.user?.name || 'System', l.action, `${l.entity_type} #${l.entity_id || ''}`, l.ip_address || '']);
+  });
+  const csv = rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n');
+  const blob = new Blob([csv], { type: 'text/csv' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'parkly-audit-logs.csv';
+  a.click();
+  URL.revokeObjectURL(url);
+};
+
+onMounted(load);
 </script>
 
 <style scoped>
