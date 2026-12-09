@@ -413,6 +413,11 @@ onMounted(async () => {
       </AppButton>
     </div>
 
+    <div v-if="operatorPreviewMode" class="preview-data-banner" role="note">
+      <strong>PREVIEW DATA</strong>
+      <span>{{ operatorPreviewNotice }}</span>
+    </div>
+
     <div v-if="noticeMessage" class="notice-banner" role="status">
       <Icon name="check" />
       <span>{{ noticeMessage }}</span>
@@ -425,7 +430,7 @@ onMounted(async () => {
     </div>
 
     <div v-if="isLoading" class="facility-grid" aria-label="Loading facilities">
-      <div v-for="item in 3" :key="item" class="facility-skeleton" />
+      <div v-for="item in 4" :key="item" class="facility-skeleton" />
     </div>
 
     <template v-else-if="facilities.length">
@@ -792,6 +797,26 @@ onMounted(async () => {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: start;
   gap: 16px;
+}
+
+.preview-data-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--color-primary) 24%, var(--color-border));
+  border-radius: 12px;
+  color: var(--color-text-muted);
+  background: color-mix(in srgb, var(--color-primary) 6%, var(--color-surface));
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.preview-data-banner strong {
+  flex: 0 0 auto;
+  color: var(--color-primary);
+  font-size: 9px;
+  letter-spacing: .08em;
 }
 
 .facility-card,
@@ -1519,6 +1544,14 @@ onMounted(async () => {
 @media (max-width: 700px) {
   .facility-grid {
     grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 480px) {
+  .preview-data-banner {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 5px;
   }
 }
 

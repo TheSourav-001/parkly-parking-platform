@@ -5,6 +5,7 @@ import AppButton from '../../components/common/AppButton.vue'
 import AppInput from '../../components/common/AppInput.vue'
 import Icon from '../../components/icons/Icon.vue'
 import { operatorService } from '../../services/operatorService'
+import { operatorPreviewNotice } from '../../services/operatorPreview'
 
 const route = useRoute()
 const router = useRouter()
@@ -245,6 +246,11 @@ onMounted(loadInitialData)
           <option v-for="facility in facilities" :key="facility.id" :value="String(facility.id)">{{ facility.name }}</option>
         </select>
       </label>
+    </div>
+
+    <div v-if="operatorPreviewMode" class="preview-data-banner" role="note">
+      <strong>PREVIEW DATA</strong>
+      <span>{{ operatorPreviewNotice }}</span>
     </div>
 
     <div v-if="noticeMessage" class="notice-banner" role="status">
@@ -617,6 +623,26 @@ onMounted(loadInitialData)
   gap: 14px;
 }
 
+.preview-data-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--color-primary) 24%, var(--color-border));
+  border-radius: 12px;
+  color: var(--color-text-muted);
+  background: color-mix(in srgb, var(--color-primary) 6%, var(--color-surface));
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.preview-data-banner strong {
+  flex: 0 0 auto;
+  color: var(--color-primary);
+  font-size: 9px;
+  letter-spacing: .08em;
+}
+
 .vehicle-management-card {
   overflow: hidden;
 }
@@ -886,7 +912,7 @@ onMounted(loadInitialData)
   to { transform: rotate(360deg); }
 }
 
-@media (max-width: 900px) {
+@media (max-width: 620px) {
   .vehicle-management-grid {
     grid-template-columns: 1fr;
   }
@@ -914,6 +940,12 @@ onMounted(loadInitialData)
 
   .selected-facility-banner {
     align-items: flex-start;
+  }
+
+  .preview-data-banner {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 5px;
   }
 
   .facility-status {
