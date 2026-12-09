@@ -13,25 +13,88 @@ const isLoadingAvailability = ref(false)
 const facilityError = ref('')
 const availabilityError = ref('')
 const isPreviewMode = operatorService.isPreviewMode()
+const previewLastUpdated = ref(new Date().toISOString())
 let availabilityRequestId = 0
+
+const previewVehicleAvailability = [
+  { id: 'motorcycle', name: 'Motorcycle', slug: 'motorcycle', total: 100, available: 41, occupied: 52, unavailable: 7 },
+  { id: 'car', name: 'Car', slug: 'car', total: 180, available: 65, occupied: 99, unavailable: 16 },
+  { id: 'suv', name: 'SUV', slug: 'suv', total: 85, available: 32, occupied: 45, unavailable: 8 },
+  { id: 'microbus', name: 'Microbus', slug: 'microbus', total: 92, available: 34, occupied: 49, unavailable: 9 },
+  { id: 'truck', name: 'Truck', slug: 'truck', total: 64, available: 24, occupied: 38, unavailable: 2 },
+]
+
+const previewFacilitySummaries = [
+  { id: 201, name: 'Gulshan Central Parking', total: 245, available: 88, occupied: 138, unavailable: 19 },
+  { id: 202, name: 'Dhanmondi Lake Garage', total: 164, available: 61, occupied: 91, unavailable: 12 },
+  { id: 203, name: 'Banani Business Centre', total: 112, available: 47, occupied: 54, unavailable: 11 },
+]
 
 const selectedFacility = computed(() => facilities.value.find(
   facility => String(facility.id) === String(selectedFacilityId.value),
 ))
 
-const capacityTotals = computed(() => availability.value.reduce((totals, item) => {
-  totals.total += Number(item.total_slots)
-  totals.available += Number(item.available_slots)
+const dashboardAvailability = computed(() => {
+  if (isPreviewMode) {
+    return previewVehicleAvailability.map(item => ({
+      id: item.id,
+      vehicle_type: { name: item.name, slug: item.slug },
+      total_slots: item.total,
+      available_slots: item.available,
+      occupied_slots: item.occupied,
+      unavailable_slots: item.unavailable,
+    }))
+  }
+
+  return availability.value.map(item => ({
+    ...item,
+    total_slots: Number(item.total_slots),
+    available_slots: Number(item.available_slots),
+    occupied_slots: null,
+    unavailable_slots: Number(item.total_slots) - Number(item.available_slots),
+  }))
+})
+
+const capacityTotals = computed(() => dashboardAvailability.value.reduce((totals, item) => {
+  totals.total += item.total_slots
+  totals.available += item.available_slots
   return totals
 }, { total: 0, available: 0 }))
 
-const unavailableSpaces = computed(() => capacityTotals.value.total - capacityTotals.value.available)
+const occupiedSpaces = computed(() => isPreviewMode
+  ? dashboardAvailability.value.reduce((total, item) => total + item.occupied_slots, 0)
+  : null)
 
-const latestAvailabilityUpdate = computed(() => availability.value.reduce((latest, item) => {
+const unavailableSpaces = computed(() => dashboardAvailability.value.reduce(
+  (total, item) => total + item.unavailable_slots,
+  0,
+))
+
+const occupancyPercentage = computed(() => isPreviewMode && capacityTotals.value.total
+  ? Math.round((occupiedSpaces.value / capacityTotals.value.total) * 1000) / 10
+  : null)
+
+const dashboardFacilities = computed(() => {
+  if (isPreviewMode) return previewFacilitySummaries
+  if (!selectedFacility.value) return []
+
+  return [{
+    id: selectedFacility.value.id,
+    name: selectedFacility.value.name,
+    total: capacityTotals.value.total,
+    available: capacityTotals.value.available,
+    occupied: null,
+    unavailable: unavailableSpaces.value,
+  }]
+})
+
+const latestAvailabilityUpdate = computed(() => isPreviewMode
+  ? previewLastUpdated.value
+  : availability.value.reduce((latest, item) => {
   const timestamp = Date.parse(item.last_updated_at)
   if (!Number.isFinite(timestamp) || (latest && timestamp <= latest.timestamp)) return latest
   return { value: item.last_updated_at, timestamp }
-}, null)?.value || '')
+  }, null)?.value || '')
 
 function errorText(error, fallback) {
   return error.response?.data?.message || error.message || fallback
@@ -54,6 +117,10 @@ function formatNumber(value) {
   return new Intl.NumberFormat().format(value)
 }
 
+function percentage(value, total) {
+  return total ? Math.max(0, Math.min(100, (value / total) * 100)) : 0
+}
+
 function formatDate(value) {
   if (!value) return 'No timestamp available'
   const date = new Date(value)
@@ -71,6 +138,14 @@ function vehicleIcon(vehicleType) {
     truck: 'truck',
   }
   return icons[vehicleType?.slug] || 'car'
+}
+
+function refreshDashboard() {
+  if (isPreviewMode) {
+    previewLastUpdated.value = new Date().toISOString()
+    return
+  }
+  loadAvailability(selectedFacilityId.value)
 }
 
 async function loadAvailability(facilityId = selectedFacilityId.value) {
@@ -140,9 +215,21 @@ onMounted(loadFacilities)
       <div>
         <p class="eyebrow">FACILITY OPERATIONS</p>
         <h2>Live Occupancy</h2>
-        <p class="muted-copy">Review reported parking capacity across your facilities.</p>
+        <p class="muted-copy">Review parking availability and occupancy across your facilities.</p>
       </div>
-      <div v-if="facilities.length" class="occupancy-controls">
+      <div v-if="isPreviewMode" class="occupancy-controls">
+        <AppButton
+          variant="secondary"
+          size="md"
+          type="button"
+          aria-label="Refresh preview sample"
+          @click="refreshDashboard"
+        >
+          <Icon name="refresh" />
+          Refresh sample
+        </AppButton>
+      </div>
+      <div v-else-if="facilities.length" class="occupancy-controls">
         <label class="facility-picker">
           <span>Selected facility</span>
           <select v-model="selectedFacilityId" aria-label="Select facility" @change="loadAvailability(selectedFacilityId)">
@@ -157,8 +244,8 @@ onMounted(loadFacilities)
           type="button"
           aria-label="Refresh availability data"
           :loading="isLoadingAvailability"
-          :disabled="isPreviewMode || !selectedFacilityId"
-          @click="loadAvailability(selectedFacilityId)"
+          :disabled="!selectedFacilityId"
+          @click="refreshDashboard"
         >
           <Icon name="refresh" />
           Refresh
@@ -166,121 +253,193 @@ onMounted(loadFacilities)
       </div>
     </header>
 
-    <div v-if="isPreviewMode" class="occupancy-notice" role="status">
-      <Icon name="info" />
-      <p>Occupancy figures are not shown in preview mode. This page requires live availability responses; sample workspace values are not used here.</p>
+    <div v-if="isPreviewMode" class="preview-notice" role="status">
+      <span class="preview-badge">PREVIEW DATA</span>
+      <p>Illustrative sample figures for demonstration only. They do not represent actual parking activity or live facility availability.</p>
     </div>
 
-    <div v-else-if="isLoadingFacilities" class="occupancy-state-panel" role="status">
+    <div v-if="!isPreviewMode && isLoadingFacilities" class="occupancy-state-panel" role="status">
       <span class="loading-spinner" />
       <p>Loading your facilities…</p>
     </div>
 
-    <div v-else-if="facilityError" class="occupancy-error" role="alert">
+    <div v-else-if="!isPreviewMode && facilityError" class="occupancy-error" role="alert">
       <span>{{ facilityError }}</span>
       <AppButton variant="secondary" size="sm" type="button" @click="loadFacilities">Retry</AppButton>
     </div>
 
-    <div v-else-if="!facilities.length" class="occupancy-state-panel">
+    <div v-else-if="!isPreviewMode && !facilities.length" class="occupancy-state-panel">
       <span class="state-icon"><Icon name="building" /></span>
       <h3>No facilities to monitor</h3>
       <p>Create a facility before viewing its reported availability.</p>
       <RouterLink to="/operator/facilities" class="occupancy-link">Go to My Facilities <Icon name="arrow" /></RouterLink>
     </div>
 
-    <template v-else-if="selectedFacility">
-      <div v-if="availabilityError" class="occupancy-error" role="alert">
+    <template v-else-if="isPreviewMode || selectedFacility">
+      <div v-if="!isPreviewMode && availabilityError" class="occupancy-error" role="alert">
         <span>{{ availabilityError }}</span>
         <AppButton variant="secondary" size="sm" type="button" @click="loadAvailability(selectedFacilityId)">Retry</AppButton>
       </div>
 
-      <div v-if="isLoadingAvailability" class="occupancy-state-panel compact-state" role="status">
+      <div v-if="!isPreviewMode && isLoadingAvailability" class="occupancy-state-panel compact-state" role="status">
         <span class="loading-spinner" />
         <p>Loading reported availability…</p>
       </div>
 
-      <template v-else-if="!availabilityError && availability.length">
-        <div class="selected-facility-banner">
-          <span class="selected-facility-icon"><Icon name="building" /></span>
-          <div>
-            <span>Availability for</span>
-            <strong>{{ selectedFacility.name }}</strong>
+      <template v-if="isPreviewMode || (!isLoadingAvailability && !availabilityError && availability.length)">
+        <section class="occupancy-dashboard-panel">
+          <div class="dashboard-panel-heading">
+            <div>
+              <p class="eyebrow">{{ isPreviewMode ? 'DEMONSTRATION SNAPSHOT' : 'REPORTED AVAILABILITY' }}</p>
+              <h3>{{ isPreviewMode ? 'Network occupancy overview' : selectedFacility.name }}</h3>
+            </div>
+            <div class="snapshot-meta">
+              <div class="occupancy-rate">
+                <span>Occupancy</span>
+                <strong>{{ occupancyPercentage === null ? 'Not reported' : `${occupancyPercentage}%` }}</strong>
+              </div>
+              <p class="last-updated">
+                Last updated
+                <time v-if="latestAvailabilityUpdate" :datetime="latestAvailabilityUpdate">
+                  {{ formatDate(latestAvailabilityUpdate) }}
+                </time>
+                <span v-else>No timestamp available</span>
+              </p>
+            </div>
           </div>
-          <span class="facility-status" :class="{ 'is-active': selectedFacility.is_active }">
-            {{ selectedFacility.is_active ? 'Publicly active' : 'Inactive · not listed' }}
-          </span>
-        </div>
 
-        <div class="occupancy-notice" role="note">
-          <Icon name="info" />
-          <p>
-            <strong>Operator-reported availability.</strong>
-            “Spaces not currently available” is total capacity minus the reported available spaces. It does not confirm that a vehicle is parked, and this page is not sensor-based or live tracking.
+          <p v-if="!isPreviewMode" class="production-data-note">
+            The availability API reports total and available spaces only. Spaces not currently available are not confirmed occupied vehicles.
           </p>
-        </div>
 
-        <div class="occupancy-summary-grid">
-          <article class="summary-card">
-            <span class="summary-icon tone-teal"><Icon name="building" /></span>
-            <span class="summary-label">Total reported capacity</span>
-            <strong class="summary-value">{{ formatNumber(capacityTotals.total) }}</strong>
-            <span class="summary-unit">spaces</span>
-          </article>
-          <article class="summary-card">
-            <span class="summary-icon tone-green"><Icon name="check" /></span>
-            <span class="summary-label">Available spaces</span>
-            <strong class="summary-value">{{ formatNumber(capacityTotals.available) }}</strong>
-            <span class="summary-unit">reported available</span>
-          </article>
-          <article class="summary-card">
-            <span class="summary-icon tone-amber"><Icon name="info" /></span>
-            <span class="summary-label">Spaces not currently available</span>
-            <strong class="summary-value">{{ formatNumber(unavailableSpaces) }}</strong>
-            <span class="summary-unit">capacity minus available</span>
-          </article>
-        </div>
+          <div class="occupancy-summary-grid">
+            <article class="summary-card">
+              <span class="summary-icon tone-teal"><Icon name="building" /></span>
+              <span class="summary-label">Total Capacity</span>
+              <strong class="summary-value">{{ formatNumber(capacityTotals.total) }}</strong>
+              <span class="summary-unit">spaces</span>
+            </article>
+            <article class="summary-card">
+              <span class="summary-icon tone-green"><Icon name="check" /></span>
+              <span class="summary-label">Available Spaces</span>
+              <strong class="summary-value">{{ formatNumber(capacityTotals.available) }}</strong>
+              <span class="summary-unit">reported available</span>
+            </article>
+            <article class="summary-card">
+              <span class="summary-icon tone-red"><Icon name="car" /></span>
+              <span class="summary-label">Occupied Spaces</span>
+              <strong class="summary-value">{{ occupiedSpaces === null ? 'Not reported' : formatNumber(occupiedSpaces) }}</strong>
+              <span class="summary-unit">{{ occupiedSpaces === null ? 'not provided by availability data' : 'illustrative sample' }}</span>
+            </article>
+            <article class="summary-card">
+              <span class="summary-icon tone-grey"><Icon name="info" /></span>
+              <span class="summary-label">Unavailable Spaces</span>
+              <strong class="summary-value">{{ formatNumber(unavailableSpaces) }}</strong>
+              <span class="summary-unit">{{ isPreviewMode ? 'illustrative unavailable' : 'capacity minus available' }}</span>
+            </article>
+          </div>
+        </section>
 
-        <section class="breakdown-panel">
-          <div class="breakdown-heading">
+        <section class="occupancy-dashboard-panel">
+          <div class="dashboard-panel-heading section-heading">
             <div>
               <p class="eyebrow">CAPACITY BY VEHICLE TYPE</p>
-              <h3>Reported availability</h3>
+              <h3>Vehicle occupancy</h3>
             </div>
-            <p class="last-updated">
-              Last availability update
-              <time v-if="latestAvailabilityUpdate" :datetime="latestAvailabilityUpdate">
-                {{ formatDate(latestAvailabilityUpdate) }}
-              </time>
-              <span v-else>No timestamp available</span>
-            </p>
+            <span class="panel-caption">{{ dashboardAvailability.length }} vehicle types</span>
           </div>
 
-          <div class="vehicle-breakdown-grid">
-            <article v-for="item in availability" :key="item.vehicle_type.slug" class="vehicle-breakdown-card">
-              <div class="vehicle-card-heading">
+          <div class="vehicle-occupancy-list">
+            <article v-for="item in dashboardAvailability" :key="item.vehicle_type.slug" class="vehicle-occupancy-row">
+              <div class="vehicle-row-heading">
                 <span class="vehicle-icon"><Icon :name="vehicleIcon(item.vehicle_type)" /></span>
-                <h4>{{ item.vehicle_type.name }}</h4>
+                <div class="vehicle-row-title">
+                  <strong>{{ item.vehicle_type.name }}</strong>
+                  <span>{{ formatNumber(item.total_slots) }} total spaces</span>
+                </div>
+                <strong class="vehicle-row-availability">{{ formatNumber(item.available_slots) }} available</strong>
               </div>
-              <dl class="vehicle-capacity-list">
+
+              <div
+                class="occupancy-progress"
+                role="img"
+                :aria-label="`${item.vehicle_type.name}: ${item.available_slots} available, ${item.occupied_slots === null ? 'occupied spaces not reported' : `${item.occupied_slots} occupied`}, ${item.unavailable_slots} unavailable, of ${item.total_slots} total`"
+              >
+                <span class="progress-available" :style="{ width: `${percentage(item.available_slots, item.total_slots)}%` }" />
+                <span v-if="item.occupied_slots !== null" class="progress-occupied" :style="{ width: `${percentage(item.occupied_slots, item.total_slots)}%` }" />
+                <span class="progress-unavailable" :style="{ width: `${percentage(item.unavailable_slots, item.total_slots)}%` }" />
+              </div>
+
+              <dl class="vehicle-occupancy-stats">
                 <div>
-                  <dt>Total reported</dt>
-                  <dd>{{ formatNumber(Number(item.total_slots)) }}</dd>
+                  <dt>Total capacity</dt>
+                  <dd>{{ formatNumber(item.total_slots) }}</dd>
                 </div>
                 <div>
                   <dt>Available</dt>
-                  <dd>{{ formatNumber(Number(item.available_slots)) }}</dd>
+                  <dd>{{ formatNumber(item.available_slots) }}</dd>
                 </div>
                 <div>
-                  <dt>Not currently available</dt>
-                  <dd>{{ formatNumber(Number(item.total_slots) - Number(item.available_slots)) }}</dd>
+                  <dt>Occupied</dt>
+                  <dd>{{ item.occupied_slots === null ? 'Not reported' : formatNumber(item.occupied_slots) }}</dd>
                 </div>
+                <div>
+                  <dt>Unavailable</dt>
+                  <dd>{{ formatNumber(item.unavailable_slots) }}</dd>
+                </div>
+              </dl>
+            </article>
+          </div>
+
+          <div class="availability-legend" aria-label="Availability legend">
+            <strong>Availability legend</strong>
+            <span><i class="legend-dot available-dot" />Available</span>
+            <span><i class="legend-dot occupied-dot" />Occupied</span>
+            <span><i class="legend-dot unavailable-dot" />Unavailable</span>
+          </div>
+        </section>
+
+        <section class="occupancy-dashboard-panel facility-overview">
+          <div class="dashboard-panel-heading section-heading">
+            <div>
+              <p class="eyebrow">FACILITY OVERVIEW</p>
+              <h3>Occupancy by facility</h3>
+            </div>
+            <span class="panel-caption">{{ dashboardFacilities.length }} {{ dashboardFacilities.length === 1 ? 'facility' : 'facilities' }}</span>
+          </div>
+
+          <div class="facility-summary-list">
+            <article v-for="facility in dashboardFacilities" :key="facility.id" class="facility-summary-row">
+              <div class="facility-summary-heading">
+                <span class="selected-facility-icon"><Icon name="building" /></span>
+                <div class="facility-summary-name">
+                  <strong>{{ facility.name }}</strong>
+                  <span>{{ formatNumber(facility.total) }} spaces capacity</span>
+                </div>
+                <span class="facility-occupancy-rate">
+                  {{ facility.occupied === null ? 'Occupancy not reported' : `${percentage(facility.occupied, facility.total).toFixed(1)}% occupied` }}
+                </span>
+              </div>
+              <div
+                class="occupancy-progress facility-progress"
+                role="img"
+                :aria-label="`${facility.name}: ${facility.available} available, ${facility.occupied === null ? 'occupancy not reported' : `${facility.occupied} occupied`}, ${facility.unavailable} unavailable, of ${facility.total} total`"
+              >
+                <span class="progress-available" :style="{ width: `${percentage(facility.available, facility.total)}%` }" />
+                <span v-if="facility.occupied !== null" class="progress-occupied" :style="{ width: `${percentage(facility.occupied, facility.total)}%` }" />
+                <span class="progress-unavailable" :style="{ width: `${percentage(facility.unavailable, facility.total)}%` }" />
+              </div>
+              <dl class="facility-summary-stats">
+                <div><dt>Available</dt><dd>{{ formatNumber(facility.available) }}</dd></div>
+                <div><dt>Occupied</dt><dd>{{ facility.occupied === null ? 'Not reported' : formatNumber(facility.occupied) }}</dd></div>
+                <div><dt>Unavailable</dt><dd>{{ formatNumber(facility.unavailable) }}</dd></div>
               </dl>
             </article>
           </div>
         </section>
       </template>
 
-      <div v-else-if="!isLoadingAvailability && !availabilityError" class="occupancy-state-panel">
+      <div v-else-if="!isPreviewMode && !isLoadingAvailability && !availabilityError" class="occupancy-state-panel">
         <span class="state-icon"><Icon name="grid" /></span>
         <h3>No availability reported</h3>
         <p>No capacity records are available for {{ selectedFacility.name }} yet.</p>
@@ -762,6 +921,386 @@ onMounted(loadFacilities)
 
   .facility-status {
     margin-left: 52px;
+  }
+}
+
+.preview-notice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px solid color-mix(in srgb, var(--color-primary) 28%, var(--color-border));
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--color-primary) 6%, var(--color-surface));
+  box-shadow: var(--shadow-sm);
+}
+
+.preview-notice p {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.preview-badge {
+  flex: 0 0 auto;
+  padding: 6px 9px;
+  border-radius: 99px;
+  color: var(--color-primary);
+  background: var(--color-primary-light);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: .08em;
+}
+
+.occupancy-dashboard-panel,
+.summary-card,
+.occupancy-state-panel,
+.occupancy-error {
+  border: 1px solid var(--color-border);
+  border-radius: 14px;
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.occupancy-dashboard-panel {
+  min-width: 0;
+  padding: 20px;
+}
+
+.dashboard-panel-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+}
+
+.dashboard-panel-heading h3 {
+  margin: 0;
+  font-size: 17px;
+  letter-spacing: -.025em;
+}
+
+.snapshot-meta {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+}
+
+.occupancy-rate {
+  display: grid;
+  gap: 4px;
+  text-align: right;
+}
+
+.occupancy-rate span,
+.occupancy-rate strong {
+  white-space: nowrap;
+}
+
+.occupancy-rate span,
+.panel-caption {
+  color: var(--color-text-muted);
+  font-size: 10px;
+}
+
+.occupancy-rate strong {
+  color: var(--color-primary);
+  font-size: 18px;
+}
+
+.production-data-note {
+  margin: 14px 0 0;
+  padding: 10px 12px;
+  border-radius: 9px;
+  color: var(--color-text-muted);
+  background: var(--color-surface-subtle);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.occupancy-summary-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin-top: 18px;
+}
+
+.summary-card:last-child {
+  grid-column: auto;
+}
+
+.tone-red {
+  color: var(--color-danger);
+  background: var(--color-danger-bg);
+}
+
+.tone-grey {
+  color: var(--color-text-muted);
+  background: var(--color-surface-subtle);
+}
+
+.summary-unit {
+  line-height: 1.4;
+}
+
+.section-heading {
+  margin-bottom: 16px;
+}
+
+.vehicle-occupancy-list,
+.facility-summary-list {
+  display: grid;
+  gap: 0;
+}
+
+.vehicle-occupancy-row,
+.facility-summary-row {
+  min-width: 0;
+  padding: 16px 0;
+  border-top: 1px solid var(--color-border);
+}
+
+.vehicle-row-heading,
+.facility-summary-heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.vehicle-icon {
+  width: 36px;
+  height: 36px;
+  flex-basis: 36px;
+}
+
+.vehicle-row-title,
+.facility-summary-name {
+  display: grid;
+  min-width: 0;
+  flex: 1;
+  gap: 4px;
+}
+
+.vehicle-row-title strong,
+.facility-summary-name strong {
+  overflow: hidden;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.vehicle-row-title span,
+.facility-summary-name span,
+.facility-occupancy-rate {
+  color: var(--color-text-muted);
+  font-size: 10px;
+}
+
+.vehicle-row-availability {
+  flex: 0 0 auto;
+  color: var(--color-success);
+  font-size: 11px;
+}
+
+.occupancy-progress {
+  display: flex;
+  height: 9px;
+  overflow: hidden;
+  margin: 12px 0 10px 48px;
+  border-radius: 99px;
+  background: var(--color-surface-subtle);
+}
+
+.occupancy-progress > span {
+  height: 100%;
+  transition: width .25s ease;
+}
+
+.progress-available,
+.available-dot {
+  background: var(--color-success);
+}
+
+.progress-occupied,
+.occupied-dot {
+  background: var(--color-danger);
+}
+
+.progress-unavailable,
+.unavailable-dot {
+  background: #9ca3af;
+}
+
+.vehicle-occupancy-stats,
+.facility-summary-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0 0 0 48px;
+}
+
+.facility-summary-stats {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-left: 51px;
+}
+
+.vehicle-occupancy-stats > div,
+.facility-summary-stats > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 10px;
+}
+
+.vehicle-occupancy-stats dt,
+.facility-summary-stats dt {
+  color: var(--color-text-muted);
+}
+
+.vehicle-occupancy-stats dd,
+.facility-summary-stats dd {
+  margin: 0;
+  color: var(--color-text);
+  font-weight: 700;
+}
+
+.availability-legend {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--color-border);
+}
+
+.availability-legend strong {
+  margin-right: 4px;
+  font-size: 10px;
+}
+
+.availability-legend > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--color-text-muted);
+  font-size: 10px;
+}
+
+.legend-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.facility-summary-heading {
+  min-height: 39px;
+}
+
+.facility-occupancy-rate {
+  flex: 0 0 auto;
+  font-weight: 600;
+}
+
+.facility-progress {
+  margin-left: 51px;
+}
+
+.last-updated {
+  display: grid;
+  justify-items: end;
+  gap: 4px;
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 10px;
+  text-align: right;
+}
+
+.last-updated time,
+.last-updated span {
+  color: var(--color-text);
+  font-weight: 600;
+}
+
+@media (max-width: 1050px) {
+  .occupancy-summary-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 760px) {
+  .dashboard-panel-heading {
+    align-items: flex-start;
+  }
+
+  .snapshot-meta {
+    align-items: flex-end;
+    flex-direction: column;
+    gap: 10px;
+  }
+}
+
+@media (max-width: 480px) {
+  .occupancy-summary-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .occupancy-dashboard-panel {
+    padding: 14px;
+  }
+
+  .dashboard-panel-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .snapshot-meta {
+    align-items: flex-start;
+  }
+
+  .occupancy-rate {
+    text-align: left;
+  }
+
+  .preview-notice {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .vehicle-row-heading,
+  .facility-summary-heading {
+    align-items: flex-start;
+  }
+
+  .vehicle-row-availability,
+  .facility-occupancy-rate {
+    max-width: 100px;
+    text-align: right;
+    white-space: normal;
+  }
+
+  .occupancy-progress,
+  .vehicle-occupancy-stats,
+  .facility-progress,
+  .facility-summary-stats {
+    margin-left: 0;
+  }
+
+  .vehicle-occupancy-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: 8px;
+  }
+
+  .vehicle-occupancy-stats > div,
+  .facility-summary-stats > div {
+    font-size: 9px;
+  }
+
+  .availability-legend {
+    gap: 10px;
+  }
+
+  .availability-legend strong {
+    flex-basis: 100%;
   }
 }
 </style>
