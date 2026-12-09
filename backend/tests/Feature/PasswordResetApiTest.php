@@ -5,7 +5,7 @@ namespace Tests\Feature;
 use App\Models\User;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Auth\Notifications\ResetPassword;
-use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
@@ -15,7 +15,7 @@ use Tests\TestCase;
 
 class PasswordResetApiTest extends TestCase
 {
-    use DatabaseTransactions;
+    use RefreshDatabase;
 
     protected function setUp(): void
     {
@@ -152,7 +152,8 @@ class PasswordResetApiTest extends TestCase
             $resetToken = $notification->token;
             // Verify notification URL format matches Vue SPA
             $url = $notification->toMail($user)->actionUrl;
-            $this->assertStringContainsString('http://localhost:5173/reset-password?token=', $url);
+            $frontendUrl = rtrim(config('app.frontend_url'), '/');
+            $this->assertStringContainsString("{$frontendUrl}/reset-password?token=", $url);
             $this->assertStringContainsString('&email=' . urlencode('fullreset@example.com'), $url);
             return true;
         });

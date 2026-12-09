@@ -2,11 +2,13 @@
 
 namespace Tests\Feature;
 
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 class AiSearchIntentTest extends TestCase
 {
+    use RefreshDatabase;
 
     public function test_greeting_returns_conversational_reply_with_no_facilities(): void
     {

@@ -115,7 +115,8 @@ class VerificationSystemTest extends TestCase
 
         $response = $this->get($verificationUrl);
 
-        $response->assertRedirect('http://localhost:5173/profile?verification=success');
+        $frontendUrl = rtrim(config('app.frontend_url', env('FRONTEND_URL', 'http://localhost:5173')), '/');
+        $response->assertRedirect("{$frontendUrl}/profile?verification=success");
 
         $user->refresh();
         $this->assertTrue($user->hasVerifiedEmail());
