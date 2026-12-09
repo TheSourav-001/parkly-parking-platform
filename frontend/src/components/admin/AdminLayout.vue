@@ -5,11 +5,11 @@
     <aside class="admin-sidebar" :class="{ open: mobileOpen }">
       <div class="sidebar-brand">
         <router-link to="/admin" class="brand-link">
-          <span class="brand-badge">P</span>
+          <img src="/logo.png" alt="Parkly" class="brand-logo" onerror="this.style.display='none'" />
           <span v-if="!collapsed" class="brand-text">Parkly <small>Admin</small></span>
         </router-link>
         <button class="collapse-btn desktop-only" @click="collapsed = !collapsed" title="Toggle Sidebar" aria-label="Toggle Sidebar">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
             <path v-if="collapsed" d="M9 18l6-6-6-6" />
             <path v-else d="M15 18l-6-6 6-6" />
           </svg>
@@ -17,52 +17,45 @@
       </div>
 
       <nav class="sidebar-nav">
-        <router-link
-          v-for="item in navItems"
-          :key="item.to"
-          :to="item.to"
-          class="nav-item"
-          :exact="item.exact"
-          @click="mobileOpen = false"
-        >
-          <span class="nav-dot"></span>
-          <span v-if="!collapsed" class="nav-label">{{ item.label }}</span>
-        </router-link>
+        <div v-for="group in navGroups" :key="group.label" class="nav-group">
+          <div v-if="!collapsed" class="group-label">{{ group.label }}</div>
+          <router-link
+            v-for="item in group.items"
+            :key="item.to"
+            :to="item.to"
+            class="nav-item"
+            :title="collapsed ? item.label : ''"
+            @click="mobileOpen = false"
+          >
+            <svg class="nav-svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path v-for="(d, i) in item.paths" :key="i" :d="d" />
+            </svg>
+            <span v-if="!collapsed" class="nav-label">{{ item.label }}</span>
+          </router-link>
+        </div>
       </nav>
-
-      <div class="sidebar-footer">
-        <button class="nav-item signout-btn" @click="handleLogout">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-            <polyline points="16 17 21 12 16 7" />
-            <line x1="21" y1="12" x2="9" y2="12" />
-          </svg>
-          <span v-if="!collapsed" class="nav-label">Sign Out</span>
-        </button>
-        <router-link to="/" class="nav-item back-site">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
-          </svg>
-          <span v-if="!collapsed" class="nav-label">Public Site</span>
-        </router-link>
-      </div>
     </aside>
 
     <div class="admin-main">
       <header class="admin-topbar">
         <div class="topbar-left">
           <button class="mobile-menu-btn" @click="mobileOpen = true" aria-label="Open menu">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
               <line x1="3" y1="6" x2="21" y2="6" />
               <line x1="3" y1="12" x2="21" y2="12" />
               <line x1="3" y1="18" x2="21" y2="18" />
             </svg>
           </button>
+          <div class="breadcrumb">
+            <span class="bc-root">Admin</span>
+            <span class="bc-sep">/</span>
+            <span class="bc-current">{{ currentTitle }}</span>
+          </div>
           <div class="quick-search">
             <input
               v-model="quickQuery"
               type="search"
-              placeholder="Quick jump (facilities, bookings, users)..."
+              placeholder="Quick jump (PK-..., facility, user)..."
               @keydown.enter="handleQuickSearch"
             />
           </div>
@@ -70,25 +63,21 @@
 
         <div class="topbar-right">
           <button class="icon-btn" @click="toggleTheme" :title="isDark ? 'Switch to Light' : 'Switch to Dark'" aria-label="Toggle Theme">
-            <svg v-if="isDark" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <svg v-if="isDark" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
               <circle cx="12" cy="12" r="5" />
-              <line x1="12" y1="1" x2="12" y2="3" />
-              <line x1="12" y1="21" x2="12" y2="23" />
-              <line x1="4.22" y1="4.22" x2="5.64" y2="5.64" />
-              <line x1="18.36" y1="18.36" x2="19.78" y2="19.78" />
-              <line x1="1" y1="12" x2="3" y2="12" />
-              <line x1="21" y1="12" x2="23" y2="12" />
-              <line x1="4.22" y1="19.78" x2="5.64" y2="18.36" />
-              <line x1="18.36" y1="5.64" x2="19.78" y2="4.22" />
+              <line x1="12" y1="1" x2="12" y2="3" /><line x1="12" y1="21" x2="12" y2="23" />
+              <line x1="4.22" y1="4.22" x2="5.64" y2="5.64" /><line x1="18.36" y1="18.36" x2="19.78" y2="19.78" />
+              <line x1="1" y1="12" x2="3" y2="12" /><line x1="21" y1="12" x2="23" y2="12" />
+              <line x1="4.22" y1="19.78" x2="5.64" y2="18.36" /><line x1="18.36" y1="5.64" x2="19.78" y2="4.22" />
             </svg>
-            <svg v-else width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <svg v-else width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
               <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
             </svg>
           </button>
 
           <div class="notif-wrapper">
-            <button class="icon-btn" @click="notifOpen = !notifOpen" title="Notifications" aria-label="Notifications">
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <button class="icon-btn" @click="notifOpen = !notifOpen; profileOpen = false" title="Notifications" aria-label="Notifications">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
                 <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
                 <path d="M13.73 21a2 2 0 0 1-3.46 0" />
               </svg>
@@ -96,8 +85,8 @@
                 {{ adminStore.unreadNotificationsCount }}
               </span>
             </button>
-            <div v-if="notifOpen" class="notif-dropdown">
-              <div class="notif-header">
+            <div v-if="notifOpen" class="dropdown-menu notif-dropdown">
+              <div class="dropdown-header">
                 <strong>Notifications</strong>
                 <button class="link-btn" @click="adminStore.markAllNotificationsRead()">Mark all read</button>
               </div>
@@ -115,9 +104,19 @@
             </div>
           </div>
 
-          <div class="admin-profile">
-            <span class="avatar">{{ userInitial }}</span>
-            <span class="profile-name">{{ authStore.user?.name || 'Admin' }}</span>
+          <div class="profile-wrapper">
+            <button class="profile-trigger" @click="profileOpen = !profileOpen; notifOpen = false">
+              <span class="avatar">{{ userInitial }}</span>
+              <span class="profile-name">{{ authStore.user?.name || 'Admin' }}</span>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polyline points="6 9 12 15 18 9" />
+              </svg>
+            </button>
+            <div v-if="profileOpen" class="dropdown-menu profile-dropdown">
+              <router-link to="/admin/profile" class="dropdown-item" @click="profileOpen = false">My Profile & Security</router-link>
+              <router-link to="/" class="dropdown-item" @click="profileOpen = false">Public Site</router-link>
+              <button class="dropdown-item danger" @click="handleLogout">Sign Out</button>
+            </div>
           </div>
         </div>
       </header>
@@ -137,10 +136,11 @@
 
 <script setup>
 import { computed, onMounted, ref } from 'vue';
-import { useRouter } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import { useAuthStore } from '../../stores/auth';
 import { useAdminStore } from '../../stores/admin';
 
+const route = useRoute();
 const router = useRouter();
 const authStore = useAuthStore();
 const adminStore = useAdminStore();
@@ -148,21 +148,53 @@ const adminStore = useAdminStore();
 const collapsed = ref(false);
 const mobileOpen = ref(false);
 const notifOpen = ref(false);
+const profileOpen = ref(false);
 const quickQuery = ref('');
 const isDark = ref(document.documentElement.getAttribute('data-theme') === 'dark');
 
-const navItems = [
-  { to: '/admin', label: 'Overview', exact: true },
-  { to: '/admin/facilities', label: 'Facilities & Rates' },
-  { to: '/admin/master-data', label: 'Vehicles & Locations' },
-  { to: '/admin/bookings', label: 'Bookings' },
-  { to: '/admin/payments', label: 'Payments & Invoices' },
-  { to: '/admin/users', label: 'Users & Roles' },
-  { to: '/admin/enquiries', label: 'Operator Enquiries' },
-  { to: '/admin/reviews', label: 'Reviews Moderation' },
-  { to: '/admin/support', label: 'Support & Newsletter' },
-  { to: '/admin/audit-logs', label: 'Audit Logs & System' },
+const navGroups = [
+  {
+    label: 'OPERATIONS',
+    items: [
+      { to: '/admin', label: 'Overview', paths: ['M3 3h7v7H3z', 'M14 3h7v7h-7z', 'M14 14h7v7h-7z', 'M3 14h7v7H3z'] },
+      { to: '/admin/bookings', label: 'Bookings', paths: ['M4 7h16v10H4z', 'M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2'] },
+      { to: '/admin/payments', label: 'Payments & Invoices', paths: ['M2 7h20v12H2z', 'M2 11h20'] },
+    ],
+  },
+  {
+    label: 'DIRECTORY',
+    items: [
+      { to: '/admin/facilities', label: 'Facilities & Rates', paths: ['M3 21h18', 'M5 21V7l7-4 7 4v14', 'M9 17h6'] },
+      { to: '/admin/master-data', label: 'Vehicles & Locations', paths: ['M12 21s-6-5.33-6-10a6 6 0 1 1 12 0c0 4.67-6 10-6 10z', 'M12 11m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0'] },
+      { to: '/admin/users', label: 'Users & Roles', paths: ['M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2', 'M9 7a4 4 0 1 0 0-8 4 4 0 0 0 0 8z'] },
+    ],
+  },
+  {
+    label: 'MODERATION',
+    items: [
+      { to: '/admin/enquiries', label: 'Operator Enquiries', paths: ['M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z', 'M14 2v6h6'] },
+      { to: '/admin/reviews', label: 'Reviews Moderation', paths: ['M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z'] },
+      { to: '/admin/support', label: 'Support & Newsletter', paths: ['M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z', 'M22 6l-10 7L2 6'] },
+    ],
+  },
+  {
+    label: 'SYSTEM',
+    items: [
+      { to: '/admin/audit-logs', label: 'Audit Logs & System', paths: ['M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z'] },
+    ],
+  },
+  {
+    label: 'ACCOUNT',
+    items: [
+      { to: '/admin/profile', label: 'My Profile', paths: ['M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2', 'M12 7a4 4 0 1 0 0-8 4 4 0 0 0 0 8z'] },
+    ],
+  },
 ];
+
+const currentTitle = computed(() => {
+  const flat = navGroups.flatMap((g) => g.items);
+  return flat.find((i) => i.to === route.path)?.label || 'Overview';
+});
 
 const userInitial = computed(() => (authStore.user?.name || 'A').charAt(0).toUpperCase());
 
@@ -185,6 +217,7 @@ const handleQuickSearch = () => {
 };
 
 const handleLogout = async () => {
+  profileOpen.value = false;
   await authStore.logout();
   router.push('/admin/login');
 };
@@ -207,7 +240,7 @@ onMounted(() => {
 }
 
 .admin-sidebar {
-  width: 256px;
+  width: 260px;
   background: var(--card-bg, #ffffff);
   border-right: 1px solid var(--border-color, #e2e8f0);
   display: flex;
@@ -226,103 +259,31 @@ onMounted(() => {
   border-bottom: 1px solid var(--border-color, #e2e8f0);
 }
 
-.brand-link {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  text-decoration: none;
-  color: inherit;
-  font-weight: 700;
-  font-size: 1.05rem;
-}
+.brand-link { display: flex; align-items: center; gap: 10px; text-decoration: none; color: inherit; font-weight: 700; font-size: 1.05rem; }
+.brand-logo { width: 28px; height: 28px; object-fit: contain; }
+.brand-text small { font-size: 0.7rem; color: #0e7a66; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 700; }
 
-.brand-badge {
-  width: 34px;
-  height: 34px;
-  border-radius: 9px;
-  background: linear-gradient(135deg, #0a4d42, #11a583);
-  color: #fff;
-  display: grid;
-  place-items: center;
-  font-weight: 800;
-}
+.collapse-btn { background: transparent; border: 1px solid var(--border-color, #cbd5e1); border-radius: 6px; padding: 4px 6px; cursor: pointer; color: inherit; display: grid; place-items: center; }
 
-.brand-text small {
-  font-size: 0.72rem;
-  color: #11a583;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-}
-
-.collapse-btn {
-  background: transparent;
-  border: 1px solid var(--border-color, #cbd5e1);
-  border-radius: 6px;
-  padding: 4px 6px;
-  cursor: pointer;
-  color: inherit;
-  display: grid;
-  place-items: center;
-}
-
-.sidebar-nav {
-  flex: 1;
-  padding: 12px 10px;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  overflow-y: auto;
-}
+.sidebar-nav { flex: 1; padding: 10px; display: flex; flex-direction: column; gap: 12px; overflow-y: auto; }
+.group-label { font-size: 0.68rem; font-weight: 700; letter-spacing: 0.08em; color: var(--text-secondary, #64748b); padding: 4px 10px; }
 
 .nav-item {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 10px 12px;
+  gap: 11px;
+  padding: 9px 12px;
   border-radius: 8px;
   text-decoration: none;
   color: var(--text-secondary, #475569);
   font-weight: 500;
-  font-size: 0.88rem;
-  background: transparent;
-  border: none;
-  width: 100%;
-  text-align: left;
-  cursor: pointer;
+  font-size: 0.87rem;
   transition: background 0.15s, color 0.15s;
 }
 
-.nav-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 999px;
-  background: currentColor;
-  opacity: 0.55;
-  flex-shrink: 0;
-}
-
-.nav-item:hover {
-  background: rgba(17, 165, 131, 0.08);
-  color: #0e7a66;
-}
-
-.nav-item.router-link-exact-active {
-  background: linear-gradient(135deg, #0a4d42, #0e7a66);
-  color: #ffffff;
-  box-shadow: 0 4px 12px rgba(10, 77, 66, 0.22);
-}
-
-.nav-item.router-link-exact-active .nav-dot { opacity: 1; }
-
-.sidebar-footer {
-  padding: 12px 10px;
-  border-top: 1px solid var(--border-color, #e2e8f0);
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.signout-btn:hover { color: #dc2626; background: rgba(220, 38, 38, 0.08); }
+.nav-svg { flex-shrink: 0; }
+.nav-item:hover { background: rgba(17, 165, 131, 0.08); color: #0e7a66; }
+.nav-item.router-link-exact-active { background: linear-gradient(135deg, #0a4d42, #0e7a66); color: #ffffff; box-shadow: 0 4px 12px rgba(10, 77, 66, 0.22); }
 
 .admin-main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
 
@@ -337,78 +298,31 @@ onMounted(() => {
   gap: 16px;
 }
 
-.topbar-left { display: flex; align-items: center; gap: 12px; flex: 1; }
+.topbar-left { display: flex; align-items: center; gap: 16px; flex: 1; }
+.breadcrumb { display: flex; align-items: center; gap: 6px; font-size: 0.88rem; white-space: nowrap; }
+.bc-root { color: var(--text-secondary, #64748b); }
+.bc-current { font-weight: 600; }
 
-.mobile-menu-btn {
-  display: none;
-  background: transparent;
-  border: 1px solid var(--border-color, #cbd5e1);
-  border-radius: 6px;
-  padding: 6px 8px;
-  cursor: pointer;
-  color: inherit;
-}
+.mobile-menu-btn { display: none; background: transparent; border: 1px solid var(--border-color, #cbd5e1); border-radius: 6px; padding: 6px 8px; cursor: pointer; color: inherit; }
 
-.quick-search input {
-  width: 100%;
-  max-width: 340px;
-  padding: 8px 14px;
-  border-radius: 8px;
-  border: 1px solid var(--border-color, #cbd5e1);
-  background: var(--bg-primary, #f8fafc);
-  color: inherit;
-  font-size: 0.875rem;
-}
+.quick-search input { width: 100%; max-width: 280px; padding: 7px 12px; border-radius: 8px; border: 1px solid var(--border-color, #cbd5e1); background: var(--bg-primary, #f8fafc); color: inherit; font-size: 0.85rem; }
 
-.topbar-right { display: flex; align-items: center; gap: 12px; }
+.topbar-right { display: flex; align-items: center; gap: 10px; }
 
-.icon-btn {
-  position: relative;
-  background: var(--bg-primary, #f1f5f9);
-  border: 1px solid var(--border-color, #e2e8f0);
-  border-radius: 8px;
-  width: 38px;
-  height: 38px;
-  display: grid;
-  place-items: center;
-  cursor: pointer;
-  color: inherit;
-}
+.icon-btn { position: relative; background: var(--bg-primary, #f1f5f9); border: 1px solid var(--border-color, #e2e8f0); border-radius: 8px; width: 36px; height: 36px; display: grid; place-items: center; cursor: pointer; color: inherit; }
 
-.notif-dot {
-  position: absolute;
-  top: -4px;
-  right: -4px;
-  background: #ef4444;
-  color: #fff;
-  font-size: 0.65rem;
-  font-weight: 700;
-  padding: 1px 5px;
-  border-radius: 999px;
-}
+.notif-dot { position: absolute; top: -4px; right: -4px; background: #ef4444; color: #fff; font-size: 0.65rem; font-weight: 700; padding: 1px 5px; border-radius: 999px; }
 
-.notif-wrapper { position: relative; }
+.notif-wrapper, .profile-wrapper { position: relative; }
 
-.notif-dropdown {
-  position: absolute;
-  right: 0;
-  top: 46px;
-  width: 320px;
-  background: var(--card-bg, #ffffff);
-  border: 1px solid var(--border-color, #e2e8f0);
-  border-radius: 12px;
-  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.14);
-  z-index: 50;
-  overflow: hidden;
-}
+.dropdown-menu { position: absolute; right: 0; top: 44px; background: var(--card-bg, #ffffff); border: 1px solid var(--border-color, #e2e8f0); border-radius: 12px; box-shadow: 0 12px 30px rgba(0, 0, 0, 0.14); z-index: 50; overflow: hidden; }
+.notif-dropdown { width: 320px; }
+.profile-dropdown { width: 200px; display: flex; flex-direction: column; padding: 6px; }
 
-.notif-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 12px 14px;
-  border-bottom: 1px solid var(--border-color, #e2e8f0);
-}
+.dropdown-header { display: flex; justify-content: space-between; align-items: center; padding: 12px 14px; border-bottom: 1px solid var(--border-color, #e2e8f0); }
+.dropdown-item { padding: 9px 12px; border-radius: 8px; text-decoration: none; color: inherit; font-size: 0.85rem; text-align: left; background: transparent; border: none; cursor: pointer; }
+.dropdown-item:hover { background: rgba(17, 165, 131, 0.08); }
+.dropdown-item.danger { color: #dc2626; }
 
 .link-btn { background: none; border: none; color: #0e7a66; font-size: 0.8rem; cursor: pointer; font-weight: 600; }
 .notif-item { padding: 10px 14px; border-bottom: 1px solid var(--border-color, #f1f5f9); cursor: pointer; }
@@ -417,9 +331,9 @@ onMounted(() => {
 .notif-msg { font-size: 0.78rem; color: var(--text-secondary, #64748b); }
 .notif-empty { padding: 20px; text-align: center; color: var(--text-secondary, #64748b); font-size: 0.85rem; }
 
-.admin-profile { display: flex; align-items: center; gap: 8px; }
-.avatar { width: 34px; height: 34px; border-radius: 999px; background: #0e7a66; color: #fff; display: grid; place-items: center; font-weight: 700; }
-.profile-name { font-size: 0.875rem; font-weight: 600; }
+.profile-trigger { display: flex; align-items: center; gap: 8px; background: transparent; border: 1px solid var(--border-color, #e2e8f0); border-radius: 999px; padding: 4px 10px 4px 4px; cursor: pointer; color: inherit; }
+.avatar { width: 28px; height: 28px; border-radius: 999px; background: #0e7a66; color: #fff; display: grid; place-items: center; font-weight: 700; font-size: 0.8rem; }
+.profile-name { font-size: 0.84rem; font-weight: 600; }
 .admin-content { flex: 1; padding: 24px; overflow-y: auto; }
 
 .toast-stack { position: fixed; bottom: 20px; right: 20px; display: flex; flex-direction: column; gap: 8px; z-index: 100; }
@@ -428,7 +342,7 @@ onMounted(() => {
 .mobile-backdrop { display: none; }
 
 @media (max-width: 900px) {
-  .desktop-only { display: none; }
+  .desktop-only, .quick-search { display: none; }
   .mobile-menu-btn { display: inline-flex; }
   .admin-sidebar { position: fixed; top: 0; left: 0; bottom: 0; transform: translateX(-100%); }
   .admin-sidebar.open { transform: translateX(0); }

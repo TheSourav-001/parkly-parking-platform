@@ -27,14 +27,14 @@ class AdminOperationsController extends Controller
     {
         $query = Booking::with([
             'user:id,name,email,phone',
-            'parkingFacility:id,name,address',
+            'parkingFacility:id,name,address_text',
             'vehicleType:id,name',
             'payment',
             'invoice',
         ]);
 
         if ($status = $request->query('status')) {
-            $query->where('status', $status);
+            $query->where('booking_status', $status);
         }
         if ($facilityId = $request->query('facility_id')) {
             $query->where('parking_facility_id', $facilityId);
@@ -62,11 +62,11 @@ class AdminOperationsController extends Controller
             'status' => 'required|in:pending,confirmed,checked_in,completed,cancelled',
         ]);
 
-        $oldStatus = $booking->status;
+        $oldStatus = $booking->booking_status;
         $newStatus = $validated['status'];
 
         DB::transaction(function () use ($booking, $oldStatus, $newStatus) {
-            $booking->status = $newStatus;
+            $booking->booking_status = $newStatus;
             $booking->save();
 
             // Auto-restore slot if cancelling an active/confirmed booking
@@ -102,13 +102,13 @@ class AdminOperationsController extends Controller
         $query = Payment::with(['booking:id,booking_reference,user_id,parking_facility_id', 'booking.user:id,name,email', 'booking.parkingFacility:id,name', 'booking.invoice']);
 
         if ($status = $request->query('status')) {
-            $query->where('status', $status);
+            $query->where('payment_status', $status);
         }
         if ($method = $request->query('method')) {
-            $query->where('method', $method);
+            $query->where('payment_method', $method);
         }
         if ($search = $request->query('search')) {
-            $query->where('transaction_id', 'like', "%{$search}%");
+            $query->where('gateway_transaction_id', 'like', "%{$search}%");
         }
 
         return response()->json([
@@ -149,6 +149,25 @@ class AdminOperationsController extends Controller
             'role' => 'required|in:driver,operator,admin',
         ]);
 
+        // Self-Lockout Prevention Policy
+        if ($request->user()->id === $user->id && $validated['role'] !== 'admin') {
+            return response()->json([
+                'success' => false,
+                'message' => 'Self-lockout prevented: you cannot demote your own admin role.',
+            ], 422);
+        }
+
+        // Last Active Admin Protection
+        if ($user->role === 'admin' && $validated['role'] !== 'admin') {
+            $activeAdminCount = User::where('role', 'admin')->where('is_active', true)->count();
+            if ($activeAdminCount <= 1) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Cannot demote the last active administrator.',
+                ], 422);
+            }
+        }
+
         $old = ['role' => $user->role];
         $user->role = $validated['role'];
         $user->save();
@@ -165,6 +184,26 @@ class AdminOperationsController extends Controller
     public function toggleUserStatus(Request $request, $id)
     {
         $user = User::findOrFail($id);
+
+        // Self-Lockout Prevention Policy
+        if ($request->user()->id === $user->id && $user->is_active) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Self-lockout prevented: you cannot suspend your own account.',
+            ], 422);
+        }
+
+        // Last Active Admin Protection
+        if ($user->role === 'admin' && $user->is_active) {
+            $activeAdminCount = User::where('role', 'admin')->where('is_active', true)->count();
+            if ($activeAdminCount <= 1) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Cannot suspend the last active administrator.',
+                ], 422);
+            }
+        }
+
         $old = ['is_active' => $user->is_active];
         $user->is_active = !$user->is_active;
         $user->save();

@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\Admin\AdminFacilityController;
 use App\Http\Controllers\Api\Admin\AdminMasterDataController;
 use App\Http\Controllers\Api\Admin\AdminOperationsController;
 use App\Http\Controllers\Api\Admin\AdminOverviewController;
+use App\Http\Controllers\Api\Admin\AdminProfileController;
 use App\Http\Controllers\Api\BookingController;
 use App\Http\Controllers\Api\PaymentController;
 use App\Http\Controllers\Api\LocationController;
@@ -148,6 +149,11 @@ Route::prefix('v1')->group(function () {
         Route::post('/notifications/read-all', [AdminOperationsController::class, 'markAllNotificationsRead']);
         Route::post('/system/clear-facility-cache', [AdminOperationsController::class, 'clearFacilityCache']);
         Route::get('/system/integrity-check', [AdminOperationsController::class, 'integrityCheck']);
+
+        // Admin Profile & Security
+        Route::get('/profile', [AdminProfileController::class, 'show']);
+        Route::put('/profile', [AdminProfileController::class, 'update']);
+        Route::put('/profile/password', [AdminProfileController::class, 'updatePassword']);
     });
 });
 

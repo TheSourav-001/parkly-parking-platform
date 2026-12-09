@@ -162,6 +162,7 @@ const routes = [
       { path: 'reviews', name: 'AdminReviews', component: () => import('../views/admin/AdminReviewsView.vue'), meta: { title: 'Reviews Moderation — Parkly Admin' } },
       { path: 'support', name: 'AdminSupport', component: () => import('../views/admin/AdminSupportView.vue'), meta: { title: 'Support & Newsletter — Parkly Admin' } },
       { path: 'audit-logs', name: 'AdminAuditLogs', component: () => import('../views/admin/AdminAuditLogsView.vue'), meta: { title: 'Audit Logs & System — Parkly Admin' } },
+      { path: 'profile', name: 'AdminProfile', component: () => import('../views/admin/AdminProfileView.vue'), meta: { title: 'Admin Profile & Security — Parkly Admin' } },
     ],
   },
   {
