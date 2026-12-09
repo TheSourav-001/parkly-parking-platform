@@ -13,6 +13,7 @@ import LocationDataUseView from '../views/legal/LocationDataUseView.vue'
 import ContactView from '../views/ContactView.vue'
 import OperatorEnquiryView from '../views/OperatorEnquiryView.vue'
 import { useAuthStore } from '../stores/auth'
+import { enterOperatorPreview, exitOperatorPreview } from '../services/operatorPreview'
 
 const routes = [
   {
@@ -74,6 +75,53 @@ const routes = [
     name: 'booking-confirmation',
     component: () => import('../views/booking/BookingSuccessView.vue'),
     meta: { title: 'Booking Confirmed — Parkly', requiresAuth: true },
+  },
+  {
+    path: '/operator',
+    component: () => import('../layouts/OperatorDashboardLayout.vue'),
+    meta: {
+      requiresAuth: true,
+      requiresOperator: true,
+      operatorLayout: true,
+    },
+    children: [
+      {
+        path: '',
+        name: 'operator-overview',
+        component: () => import('../views/operator/OperatorOverviewView.vue'),
+        meta: { title: 'Overview — Parkly Operator', pageTitle: 'Overview' },
+      },
+      {
+        path: 'facilities',
+        name: 'operator-facilities',
+        component: () => import('../views/operator/OperatorFacilitiesView.vue'),
+        meta: { title: 'My Facilities — Parkly Operator', pageTitle: 'My Facilities' },
+      },
+      {
+        path: 'bookings',
+        name: 'operator-bookings',
+        component: () => import('../views/operator/OperatorBookingsView.vue'),
+        meta: { title: 'Bookings — Parkly Operator', pageTitle: 'Bookings' },
+      },
+      {
+        path: 'occupancy',
+        name: 'operator-occupancy',
+        component: () => import('../views/operator/OperatorOccupancyView.vue'),
+        meta: { title: 'Live Occupancy — Parkly Operator', pageTitle: 'Live Occupancy' },
+      },
+      {
+        path: 'availability',
+        name: 'operator-availability',
+        component: () => import('../views/operator/OperatorAvailabilityView.vue'),
+        meta: { title: 'Pricing & Availability — Parkly Operator', pageTitle: 'Pricing & Availability' },
+      },
+      {
+        path: 'settings',
+        name: 'operator-settings',
+        component: () => import('../views/operator/OperatorSettingsView.vue'),
+        meta: { title: 'Settings — Parkly Operator', pageTitle: 'Settings' },
+      },
+    ],
   },
   {
     path: '/profile',
@@ -217,9 +265,17 @@ const router = createRouter({
   },
 })
 
-// Route guard to handle guestOnly & requiresAuth routes and post-Google callback
+// Route guard to handle guestOnly & requiresAuth routes and post-Google callback.
 router.beforeEach(async (to, from, next) => {
   const authStore = useAuthStore()
+  if (import.meta.env.DEV && to.meta?.operatorLayout && to.query.preview === '1') {
+    enterOperatorPreview()
+  } else if (!to.meta?.operatorLayout) {
+    exitOperatorPreview()
+  }
+
+  // The local preview bypasses only the UI guard; operator APIs stay protected.
+  const isLocalOperatorPreview = import.meta.env.DEV && Boolean(to.meta?.operatorLayout)
 
   // Handle Google OAuth callback parameter on arrival at any route
   if (to.query.google === 'success') {
@@ -236,7 +292,7 @@ router.beforeEach(async (to, from, next) => {
   }
 
   // Prevent unauthenticated users from visiting requiresAuth pages
-  if (to.meta?.requiresAuth && !authStore.isAuthenticated) {
+  if (to.meta?.requiresAuth && !authStore.isAuthenticated && !isLocalOperatorPreview) {
     if (to.meta?.requiresAdmin) {
       return next({ path: '/admin/login', query: { redirect: to.fullPath } })
     }
@@ -246,6 +302,17 @@ router.beforeEach(async (to, from, next) => {
   // Prevent non-admin users from visiting requiresAdmin pages
   if (to.meta?.requiresAdmin && authStore.user?.role !== 'admin') {
     return next({ path: '/admin/login', query: { redirect: to.fullPath } })
+  }
+
+  if (to.meta?.requiresOperator && !isLocalOperatorPreview) {
+    if (authStore.userRole !== 'operator') {
+      return next({ path: '/profile' })
+    }
+
+    if (!authStore.user?.is_active) {
+      await authStore.logout()
+      return next({ path: '/login', query: { account: 'inactive' } })
+    }
   }
 
   next()
