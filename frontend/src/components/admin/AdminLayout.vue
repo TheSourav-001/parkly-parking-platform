@@ -139,6 +139,7 @@ import { computed, onMounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useAuthStore } from '../../stores/auth';
 import { useAdminStore } from '../../stores/admin';
+import '../../assets/admin-design.css';
 
 const route = useRoute();
 const router = useRouter();
@@ -231,18 +232,18 @@ onMounted(() => {
 .admin-shell {
   display: flex;
   min-height: 100vh;
-  background-color: var(--bg-primary, #f8fafc);
+  background-color: var(--admin-bg);
   background-image:
-    linear-gradient(to right, rgba(17, 165, 131, 0.06) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(17, 165, 131, 0.06) 1px, transparent 1px);
-  background-size: 32px 32px;
-  color: var(--text-primary, #0f172a);
+    linear-gradient(to right, var(--admin-grid) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--admin-grid) 1px, transparent 1px);
+  background-size: 28px 28px;
+  color: var(--admin-text);
 }
 
 .admin-sidebar {
   width: 260px;
-  background: var(--card-bg, #ffffff);
-  border-right: 1px solid var(--border-color, #e2e8f0);
+  background: var(--admin-sidebar-bg);
+  border-right: 1px solid var(--admin-border);
   display: flex;
   flex-direction: column;
   transition: width 0.2s ease, transform 0.2s ease;
@@ -289,8 +290,8 @@ onMounted(() => {
 
 .admin-topbar {
   height: 64px;
-  background: var(--card-bg, #ffffff);
-  border-bottom: 1px solid var(--border-color, #e2e8f0);
+  background: transparent;
+  border-bottom: 1px solid var(--admin-border);
   padding: 0 24px;
   display: flex;
   align-items: center;
@@ -305,11 +306,11 @@ onMounted(() => {
 
 .mobile-menu-btn { display: none; background: transparent; border: 1px solid var(--border-color, #cbd5e1); border-radius: 6px; padding: 6px 8px; cursor: pointer; color: inherit; }
 
-.quick-search input { width: 100%; max-width: 280px; padding: 7px 12px; border-radius: 8px; border: 1px solid var(--border-color, #cbd5e1); background: var(--bg-primary, #f8fafc); color: inherit; font-size: 0.85rem; }
+.quick-search input { width: 100%; max-width: 280px; padding: 7px 12px; border-radius: 8px; border: 1px solid var(--admin-border); background: transparent; color: var(--admin-text); font-size: 0.85rem; }
 
 .topbar-right { display: flex; align-items: center; gap: 10px; }
 
-.icon-btn { position: relative; background: var(--bg-primary, #f1f5f9); border: 1px solid var(--border-color, #e2e8f0); border-radius: 8px; width: 36px; height: 36px; display: grid; place-items: center; cursor: pointer; color: inherit; }
+.icon-btn { position: relative; background: transparent; border: 1px solid var(--admin-border); border-radius: 8px; width: 36px; height: 36px; display: grid; place-items: center; cursor: pointer; color: var(--admin-text); }
 
 .notif-dot { position: absolute; top: -4px; right: -4px; background: #ef4444; color: #fff; font-size: 0.65rem; font-weight: 700; padding: 1px 5px; border-radius: 999px; }
 

@@ -41,7 +41,7 @@ onMounted(() => adminStore.fetchEnquiries());
 .admin-page { display: flex; flex-direction: column; gap: 18px; }
 .page-header h1 { margin: 0; font-size: 1.4rem; }
 .subtitle { margin: 4px 0 0; color: var(--text-secondary, #64748b); font-size: 0.88rem; }
-.panel { background: var(--card-bg, #fff); border: 1px solid var(--border-color, #e2e8f0); border-radius: 12px; padding: 16px; overflow-x: auto; }
+.panel { background: transparent; border: 1px solid var(--admin-border, rgba(15, 23, 42, 0.12)); border-radius: 12px; padding: 16px; overflow-x: auto; }
 .data-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
 .data-table th, .data-table td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--border-color, #e2e8f0); }
 .muted { font-size: 0.78rem; color: var(--text-secondary, #64748b); }

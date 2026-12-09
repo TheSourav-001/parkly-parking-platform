@@ -159,8 +159,8 @@ onMounted(load);
 .page-header h1 { margin: 0; font-size: 1.4rem; }
 .subtitle { margin: 4px 0 0; color: var(--text-secondary, #64748b); font-size: 0.88rem; }
 .filters-bar { display: flex; gap: 10px; flex-wrap: wrap; }
-.filters-bar input, .filters-bar select { padding: 8px 12px; border-radius: 8px; border: 1px solid var(--border-color, #cbd5e1); background: var(--card-bg, #fff); color: inherit; }
-.panel { background: var(--card-bg, #fff); border: 1px solid var(--border-color, #e2e8f0); border-radius: 12px; padding: 16px; overflow-x: auto; }
+.filters-bar input, .filters-bar select { padding: 8px 12px; border-radius: 8px; border: 1px solid var(--border-color, #cbd5e1); background: transparent; color: inherit; }
+.panel { background: transparent; border: 1px solid var(--admin-border, rgba(15, 23, 42, 0.12)); border-radius: 12px; padding: 16px; overflow-x: auto; }
 .data-table { width: 100%; border-collapse: collapse; font-size: 0.86rem; }
 .data-table th, .data-table td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--border-color, #e2e8f0); }
 .muted { font-size: 0.78rem; color: var(--text-secondary, #64748b); }
@@ -175,10 +175,10 @@ onMounted(load);
 .btn-ghost { background: transparent; border-color: var(--border-color, #cbd5e1); color: inherit; }
 .btn-danger { background: #dc2626; color: #fff; }
 .modal-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.5); display: grid; place-items: center; z-index: 60; padding: 16px; }
-.modal-card { background: var(--card-bg, #fff); border-radius: 12px; padding: 20px; width: 100%; max-width: 480px; }
+.modal-card { background: var(--admin-sidebar-bg, #ffffff); border: 1px solid var(--admin-border, rgba(15, 23, 42, 0.14)); border-radius: 14px; padding: 24px; width: 100%; max-width: 480px; box-shadow: 0 20px 40px rgba(0, 0, 0, 0.25); }
 .form-grid { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
 .form-grid label { display: flex; flex-direction: column; gap: 4px; font-size: 0.82rem; font-weight: 600; }
-.form-grid input { padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border-color, #cbd5e1); background: var(--bg-primary, #f8fafc); color: inherit; }
+.form-grid input { padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border-color, #cbd5e1); background: transparent; color: inherit; }
 .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }
 .empty-state { padding: 24px; text-align: center; color: var(--text-secondary, #64748b); }
 </style>
