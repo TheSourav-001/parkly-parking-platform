@@ -13,7 +13,7 @@ import LocationDataUseView from '../views/legal/LocationDataUseView.vue'
 import ContactView from '../views/ContactView.vue'
 import OperatorEnquiryView from '../views/OperatorEnquiryView.vue'
 import { useAuthStore } from '../stores/auth'
-import { enterOperatorPreview, exitOperatorPreview } from '../services/operatorPreview'
+import { enterOperatorPreview, exitOperatorPreview, isOperatorPreviewMode } from '../services/operatorPreview'
 
 const routes = [
   {
@@ -274,14 +274,21 @@ const router = createRouter({
 // Route guard to handle guestOnly & requiresAuth routes and post-Google callback.
 router.beforeEach(async (to, from, next) => {
   const authStore = useAuthStore()
-  if (import.meta.env.DEV && to.meta?.operatorLayout && to.query.preview === '1') {
+  const currentRole = authStore.userRole || authStore.user?.role
+  const isRealOperator = authStore.isAuthenticated && currentRole === 'operator'
+
+  if (import.meta.env.DEV && to.meta?.operatorLayout && to.query.preview === '1' && !isRealOperator) {
     enterOperatorPreview()
-  } else if (!to.meta?.operatorLayout) {
+  } else if (!to.meta?.operatorLayout || isRealOperator) {
     exitOperatorPreview()
   }
 
-  // The local preview bypasses only the UI guard; operator APIs stay protected.
-  const isLocalOperatorPreview = import.meta.env.DEV && Boolean(to.meta?.operatorLayout)
+  // The local preview bypasses only the UI guard when explicitly entered (?preview=1).
+  const isLocalOperatorPreview =
+    import.meta.env.DEV &&
+    Boolean(to.meta?.operatorLayout) &&
+    !isRealOperator &&
+    (to.query.preview === '1' || isOperatorPreviewMode())
 
   // Handle Google OAuth callback parameter on arrival at any route
   if (to.query.google === 'success') {
@@ -294,6 +301,8 @@ router.beforeEach(async (to, from, next) => {
 
   // Prevent authenticated users from visiting guestOnly auth pages
   if (to.meta?.guestOnly && authStore.isAuthenticated) {
+    if (currentRole === 'operator') return next({ path: '/operator' })
+    if (currentRole === 'admin') return next({ path: '/admin' })
     return next({ path: '/' })
   }
 

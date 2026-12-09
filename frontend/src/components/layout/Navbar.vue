@@ -28,6 +28,20 @@ const authStore = useAuthStore()
 const notificationsStore = useNotificationsStore()
 const isNotifOpen = ref(false)
 
+const profileDestination = computed(() => {
+  const role = authStore.userRole || authStore.user?.role
+  if (role === 'operator') return '/operator'
+  if (role === 'admin') return '/admin'
+  return '/profile'
+})
+
+const profileLabel = computed(() => {
+  const role = authStore.userRole || authStore.user?.role
+  if (role === 'operator') return 'Operator Dashboard'
+  if (role === 'admin') return 'Admin Dashboard'
+  return 'My Profile'
+})
+
 function toggleNotifDropdown() {
   isNotifOpen.value = !isNotifOpen.value
   if (isNotifOpen.value && authStore.isAuthenticated) {
@@ -253,13 +267,13 @@ onUnmounted(() => {
           </router-link>
         </template>
 
-        <!-- Authenticated User Profile Icon -->
+        <!-- Authenticated User Profile / Role Workspace Icon -->
         <template v-else>
           <router-link
-            to="/profile"
+            :to="profileDestination"
             class="circle-action-btn profile-icon-btn"
-            :title="`${authStore.userName} — My Profile`"
-            :aria-label="`Open ${authStore.userName} profile`"
+            :title="`${authStore.userName} — ${profileLabel}`"
+            :aria-label="`Open ${authStore.userName} ${profileLabel}`"
           >
             <img v-if="savedAvatar" :src="savedAvatar" :alt="authStore.userName" class="nav-avatar-img" />
             <svg
@@ -369,8 +383,8 @@ onUnmounted(() => {
                   </div>
                 </div>
               </div>
-              <router-link to="/profile" @click="closeMobileMenu">
-                <AppButton variant="secondary" size="md" pill block>My Profile</AppButton>
+              <router-link :to="profileDestination" @click="closeMobileMenu">
+                <AppButton variant="secondary" size="md" pill block>{{ profileLabel }}</AppButton>
               </router-link>
             </template>
           </div>
