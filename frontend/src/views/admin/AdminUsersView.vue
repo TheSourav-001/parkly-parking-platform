@@ -78,8 +78,8 @@ onMounted(load);
 .page-header h1 { margin: 0; font-size: 1.4rem; }
 .subtitle { margin: 4px 0 0; color: var(--text-secondary, #64748b); font-size: 0.88rem; }
 .filters-bar { display: flex; gap: 10px; flex-wrap: wrap; }
-.filters-bar input, .filters-bar select, td select { padding: 7px 10px; border-radius: 8px; border: 1px solid var(--border-color, #cbd5e1); background: var(--card-bg, #fff); color: inherit; }
-.panel { background: var(--card-bg, #fff); border: 1px solid var(--border-color, #e2e8f0); border-radius: 12px; padding: 16px; overflow-x: auto; }
+.filters-bar input, .filters-bar select, td select { padding: 7px 10px; border-radius: 8px; border: 1px solid var(--border-color, #cbd5e1); background: transparent; color: inherit; }
+.panel { background: transparent; border: 1px solid var(--admin-border, rgba(15, 23, 42, 0.12)); border-radius: 12px; padding: 16px; overflow-x: auto; }
 .data-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
 .data-table th, .data-table td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--border-color, #e2e8f0); }
 .muted { font-size: 0.78rem; color: var(--text-secondary, #64748b); }

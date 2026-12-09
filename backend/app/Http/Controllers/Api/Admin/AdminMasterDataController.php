@@ -15,7 +15,7 @@ class AdminMasterDataController extends Controller
     {
         return response()->json([
             'success' => true,
-            'data' => VehicleType::orderBy('group_name')->orderBy('name')->get(),
+            'data' => VehicleType::orderBy('name')->get(),
         ]);
     }
 
@@ -28,7 +28,7 @@ class AdminMasterDataController extends Controller
             'is_active' => 'boolean',
         ]);
 
-        $slug = $validated['slug'] ?: Str::slug($validated['name']);
+        $slug = !empty($validated['slug']) ? $validated['slug'] : Str::slug($validated['name']);
         if (VehicleType::where('slug', $slug)->exists()) {
             return response()->json([
                 'success' => false,
@@ -39,7 +39,7 @@ class AdminMasterDataController extends Controller
         $vt = VehicleType::create([
             'name' => $validated['name'],
             'slug' => $slug,
-            'group_name' => $validated['group_name'] ?? 'Passenger',
+            'icon' => $validated['group_name'] ?? 'car',
             'is_active' => $validated['is_active'] ?? true,
         ]);
 

@@ -84,8 +84,8 @@ const handleLogin = async () => {
 .login-card {
   width: 100%;
   max-width: 400px;
-  background: var(--card-bg, #ffffff);
-  border: 1px solid var(--border-color, #e2e8f0);
+  background: transparent;
+  border: 1px solid var(--admin-border, rgba(15, 23, 42, 0.12));
   border-radius: 16px;
   padding: 32px;
   box-shadow: 0 12px 32px rgba(10, 77, 66, 0.08);
@@ -139,7 +139,7 @@ const handleLogin = async () => {
   padding: 10px 12px;
   border-radius: 8px;
   border: 1px solid var(--border-color, #cbd5e1);
-  background: var(--bg-primary, #f8fafc);
+  background: transparent;
   color: inherit;
   font-size: 0.92rem;
 }
