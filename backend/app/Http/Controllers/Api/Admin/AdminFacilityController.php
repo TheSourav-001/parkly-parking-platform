@@ -18,7 +18,7 @@ class AdminFacilityController extends Controller
 {
     public function index(Request $request)
     {
-        $query = ParkingFacility::with(['location:id,district,thana,area'])
+        $query = ParkingFacility::with(['location:id,parent_id,name,name_en,type'])
             ->withCount(['bookings', 'reviews']);
 
         if ($search = $request->query('search')) {

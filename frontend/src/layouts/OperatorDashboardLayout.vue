@@ -168,6 +168,18 @@ async function logout() {
       <nav class="operator-navigation" aria-label="Quick navigation">
         <router-link
           v-if="!isPreview"
+          to="/notifications"
+          class="operator-nav-link"
+          @click="closeSidebar"
+        >
+          <Icon name="bell" />
+          <span>Notifications</span>
+          <span v-if="notificationsStore.unreadCount > 0" class="sidebar-notif-dot" aria-label="Unread notifications">
+            {{ notificationsStore.unreadCount > 99 ? '99+' : notificationsStore.unreadCount }}
+          </span>
+        </router-link>
+        <router-link
+          v-if="!isPreview"
           to="/profile"
           class="operator-nav-link"
           @click="closeSidebar"
@@ -1029,6 +1041,20 @@ async function logout() {
 }
 .operator-app .operator-nav-link.is-active > .parkly-sprite-icon:first-child { color: #fff; background: var(--color-primary); }
 .operator-app .operator-nav-link.is-active { font-weight: 700; }
+.sidebar-notif-dot {
+  margin-left: auto;
+  display: inline-grid;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  place-items: center;
+  border-radius: 999px;
+  color: #fff;
+  background: #dc2626;
+  font-size: 10.5px;
+  font-weight: 800;
+  line-height: 1;
+}
 .operator-app .operator-nav-link:focus-visible { outline: none; box-shadow: var(--ops-ring); }
 .operator-app .operator-sidebar-help { border-radius: var(--ops-radius-md); background: linear-gradient(160deg, var(--color-primary-light), var(--color-surface-subtle)); }
 .operator-app .operator-sidebar-help strong { font-size: 13px; }
