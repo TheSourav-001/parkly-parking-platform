@@ -27,6 +27,7 @@ const navigation = [
   { label: 'Overview', to: '/operator', icon: 'grid', exact: true },
   { label: 'My Facilities', to: '/operator/facilities', icon: 'building' },
   { label: 'Bookings', to: '/operator/bookings', icon: 'calendar' },
+  { label: 'Reviews & Ratings', to: '/operator/reviews', icon: 'star' },
   { label: 'Live Occupancy', to: '/operator/occupancy', icon: 'car' },
   { label: 'Pricing & Availability', to: '/operator/availability', icon: 'sliders' },
   { label: 'Settings', to: '/operator/settings', icon: 'settings' },

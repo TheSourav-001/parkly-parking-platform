@@ -51,6 +51,12 @@ export const operatorService = {
     return response.data
   },
 
+  async getReviews(params = {}) {
+    if (isOperatorPreviewMode()) return operatorPreview.getReviews(params)
+    const response = await api.get('/api/v1/operator/reviews', { params })
+    return response.data
+  },
+
   async getVehicleTypes() {
     if (isOperatorPreviewMode()) return operatorPreview.getVehicleTypes()
     const response = await api.get('/api/vehicle-types')

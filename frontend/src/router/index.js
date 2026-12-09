@@ -104,6 +104,12 @@ const routes = [
         meta: { title: 'Bookings — Parkly Operator', pageTitle: 'Bookings' },
       },
       {
+        path: 'reviews',
+        name: 'operator-reviews',
+        component: () => import('../views/operator/OperatorReviewsView.vue'),
+        meta: { title: 'Reviews & Ratings — Parkly Operator', pageTitle: 'Reviews & Ratings' },
+      },
+      {
         path: 'occupancy',
         name: 'operator-occupancy',
         component: () => import('../views/operator/OperatorOccupancyView.vue'),

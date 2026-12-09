@@ -381,6 +381,45 @@ const previewBookings = [
   },
 ]
 
+const previewReviews = [
+  {
+    id: 1001,
+    customer_name: 'Nadia Rahman',
+    rating: 5,
+    comment: 'Easy to find, secure and spotless. The attendant helped me park quickly before my meeting.',
+    facility: { id: 201, name: 'Gulshan Central Parking' },
+    status: 'published',
+    reviewed_at: dateAt(-95_000),
+  },
+  {
+    id: 1002,
+    customer_name: 'Imran Chowdhury',
+    rating: 5,
+    comment: 'Booking and entry were both smooth. I appreciated the clear hourly rate and well-lit garage.',
+    facility: { id: 202, name: 'Dhanmondi Lake Garage' },
+    status: 'published',
+    reviewed_at: dateAt(-265_000),
+  },
+  {
+    id: 1003,
+    customer_name: 'Farzana Islam',
+    rating: 4,
+    comment: 'Friendly staff and a convenient location. The exit was a little slow during the evening rush.',
+    facility: { id: 201, name: 'Gulshan Central Parking' },
+    status: 'published',
+    reviewed_at: dateAt(-525_000),
+  },
+  {
+    id: 1004,
+    customer_name: 'Rafi Ahmed',
+    rating: 3,
+    comment: 'The space was safe and easy to book, though finding the entrance took me a few extra minutes.',
+    facility: { id: 204, name: 'Mirpur Metro Parking Hub' },
+    status: 'published',
+    reviewed_at: dateAt(-1_050_000),
+  },
+]
+
 const previewHistory = [
   { id: 901, facility_id: 201, vehicle_type: { id: 1, name: 'Car', slug: 'car' }, old_available_slots: 23, new_available_slots: 21, change_reason: 'Updated after evening arrivals', created_at: dateAt(-12) },
   { id: 902, facility_id: 201, vehicle_type: { id: 2, name: 'Motorcycle', slug: 'motorcycle' }, old_available_slots: 18, new_available_slots: 17, change_reason: 'Manual count', created_at: dateAt(-18) },
@@ -405,6 +444,23 @@ function paginate(items, params = {}) {
       total: items.length,
       last_page: lastPage,
     },
+  }
+}
+
+function reviewSummary(reviews) {
+  const count = reviews.length
+  const average = count ? Math.round((reviews.reduce((sum, review) => sum + review.rating, 0) / count) * 10) / 10 : null
+  return {
+    average,
+    total_published: count,
+    distribution: [5, 4, 3, 2, 1].map(star => {
+      const starCount = reviews.filter(review => review.rating === star).length
+      return {
+        star,
+        count: starCount,
+        percent: count ? Math.round((starCount / count) * 100) : 0,
+      }
+    }),
   }
 }
 
@@ -480,6 +536,29 @@ export const operatorPreview = {
     }
     rows.sort((a, b) => Date.parse(b.planned_start_at) - Date.parse(a.planned_start_at))
     return paginate(rows, params)
+  },
+
+  getReviews(params = {}) {
+    const facilityId = params.facility_id
+    const summaryReviews = previewReviews.filter(review =>
+      !facilityId || String(review.facility.id) === String(facilityId)
+    )
+    let rows = [...summaryReviews]
+
+    if (params.rating) {
+      rows = rows.filter(review => String(review.rating) === String(params.rating))
+    }
+
+    rows.sort((a, b) => {
+      const comparison = Date.parse(a.reviewed_at) - Date.parse(b.reviewed_at)
+      return params.sort === 'oldest' ? comparison : -comparison
+    })
+
+    return {
+      ...paginate(rows, params),
+      status: 'success',
+      summary: reviewSummary(summaryReviews),
+    }
   },
 
   getVehicleTypes() {

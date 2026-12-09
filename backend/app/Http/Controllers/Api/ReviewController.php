@@ -90,7 +90,7 @@ class ReviewController extends Controller
 
         $completedBooking = Booking::where('user_id', $user->id)
             ->where('parking_facility_id', $facility->id)
-            ->whereIn('status', ['completed', 'checked_out'])
+            ->whereIn('booking_status', ['completed', 'checked_out'])
             ->latest('id')
             ->first();
 
@@ -129,7 +129,7 @@ class ReviewController extends Controller
 
     public function update(Request $request, Review $review): JsonResponse
     {
-        if ($review->user_id !== $request->user()->id) {
+        if (! $review->user()->whereKey($request->user()->getAuthIdentifier())->exists()) {
             return response()->json(['message' => 'Forbidden'], 403);
         }
 
@@ -148,7 +148,7 @@ class ReviewController extends Controller
 
     public function destroy(Request $request, Review $review): JsonResponse
     {
-        if ($review->user_id !== $request->user()->id) {
+        if (! $review->user()->whereKey($request->user()->getAuthIdentifier())->exists()) {
             return response()->json(['message' => 'Forbidden'], 403);
         }
         $review->delete();

@@ -7,12 +7,13 @@ use App\Http\Controllers\Api\Admin\AdminOverviewController;
 use App\Http\Controllers\Api\BookingController;
 use App\Http\Controllers\Api\LocationController;
 use App\Http\Controllers\Api\LocationHierarchyController;
+use App\Http\Controllers\Api\NotificationController;
+use App\Http\Controllers\Api\ParkingFacilityController;
 use App\Http\Controllers\Api\OperatorAvailabilityController;
 use App\Http\Controllers\Api\OperatorDashboardController;
 use App\Http\Controllers\Api\OperatorFacilityController;
 use App\Http\Controllers\Api\OperatorRateController;
-use App\Http\Controllers\Api\NotificationController;
-use App\Http\Controllers\Api\ParkingFacilityController;
+use App\Http\Controllers\Api\OperatorReviewController;
 use App\Http\Controllers\Api\PaymentController;
 use App\Http\Controllers\Api\PricingRangeController;
 use App\Http\Controllers\Api\ReviewController;
@@ -67,6 +68,7 @@ Route::prefix('v1')->group(function () {
         ->group(function () {
             Route::get('/dashboard/overview', [OperatorDashboardController::class, 'overview']);
             Route::get('/bookings', [OperatorDashboardController::class, 'bookings']);
+            Route::get('/reviews', [OperatorReviewController::class, 'index']);
             Route::post('/facilities', [OperatorFacilityController::class, 'store']);
             Route::get('/facilities', [OperatorFacilityController::class, 'index']);
             Route::get('/facilities/{facility}', [OperatorFacilityController::class, 'show']);
