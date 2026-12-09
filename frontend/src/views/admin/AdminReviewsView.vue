@@ -14,7 +14,7 @@
         <thead><tr><th>Facility</th><th>User</th><th>Rating</th><th>Comment</th><th>Status</th><th>Actions</th></tr></thead>
         <tbody>
           <tr v-for="r in adminStore.reviews" :key="r.id">
-            <td>{{ r.parking_facility?.name || '—' }}</td>
+            <td>{{ r.facility?.name || r.parking_facility?.name || '—' }}</td>
             <td>{{ r.user?.name || 'User' }} <span v-if="r.is_demo" class="badge warn">DEMO</span></td>
             <td>★ {{ r.rating }}/5</td>
             <td class="comment-cell">{{ r.body || r.comment }}</td>

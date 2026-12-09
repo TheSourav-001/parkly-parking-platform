@@ -67,6 +67,7 @@ Route::prefix('v1')->group(function () {
         ->middleware(['auth:sanctum', 'active.operator'])
         ->group(function () {
             Route::get('/dashboard/overview', [OperatorDashboardController::class, 'overview']);
+            Route::get('/dashboard/settlements', [OperatorDashboardController::class, 'settlements']);
             Route::get('/bookings', [OperatorDashboardController::class, 'bookings']);
             Route::post('/facilities', [OperatorFacilityController::class, 'store']);
             Route::get('/facilities', [OperatorFacilityController::class, 'index']);
@@ -115,6 +116,7 @@ Route::prefix('v1')->group(function () {
     // Authenticated Driver Account operations
     Route::middleware('auth:sanctum')->group(function () {
         Route::get('/bookings', [BookingController::class, 'index']);
+        Route::apiResource('/driver/vehicles', \App\Http\Controllers\Api\UserVehicleController::class)->only(['index', 'store', 'update', 'destroy']);
     });
 
     // Support, Operator Enquiries & Newsletter (throttled & validated)

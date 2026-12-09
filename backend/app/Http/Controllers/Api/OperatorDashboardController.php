@@ -59,6 +59,41 @@ class OperatorDashboardController extends Controller
                     'completed' => (int) $bookingMetrics->completed,
                 ],
                 'verified_payments' => $verifiedPayments,
+                'commission_rate' => config('parkly.operator_commission_rate', 0.10),
+            ],
+        ]);
+    }
+
+    public function settlements(Request $request): JsonResponse
+    {
+        $operator = $request->user();
+        $period = $request->query('period', 'all');
+        $facilityIds = $operator->createdFacilities()->pluck('id');
+
+        $query = Booking::whereIn('parking_facility_id', $facilityIds)
+            ->where('payment_status', 'paid')
+            ->whereNotIn('booking_status', ['refunded', 'cancelled']);
+
+        if (in_array($period, ['7d', '30d'], true)) {
+            $days = $period === '7d' ? 7 : 30;
+            $query->where('created_at', '>=', now()->subDays($days));
+        }
+
+        $gross = (float) $query->sum('total_amount');
+        $count = (int) $query->count();
+        $rate = (float) config('parkly.operator_commission_rate', 0.10);
+        $commission = round($gross * $rate, 2);
+        $netPayable = max(0, round($gross - $commission, 2));
+
+        return response()->json([
+            'success' => true,
+            'data' => [
+                'period' => $period,
+                'count' => $count,
+                'gross' => $gross,
+                'commission_rate' => $rate,
+                'commission' => $commission,
+                'net_payable' => $netPayable,
             ],
         ]);
     }
