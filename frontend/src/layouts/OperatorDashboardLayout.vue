@@ -587,7 +587,14 @@ async function logout() {
 .operator-logout {
   justify-content: flex-start !important;
   gap: 10px !important;
-  color: var(--color-text-muted) !important;
+  border: 1px solid rgba(220, 38, 38, .45) !important;
+  color: #dc2626 !important;
+  background: rgba(220, 38, 38, .04) !important;
+}
+
+.operator-logout:hover {
+  border-color: #dc2626 !important;
+  background: rgba(220, 38, 38, .1) !important;
 }
 
 .operator-logout .parkly-sprite-icon {
