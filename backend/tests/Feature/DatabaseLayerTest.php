@@ -15,12 +15,12 @@ use App\Models\Payment;
 use App\Models\User;
 use App\Models\VehicleType;
 use Illuminate\Database\QueryException;
-use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 class DatabaseLayerTest extends TestCase
 {
-    use DatabaseTransactions;
+    use RefreshDatabase;
 
     public function test_location_hierarchy_and_composite_unique_constraint(): void
     {

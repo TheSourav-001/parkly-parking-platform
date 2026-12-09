@@ -3,7 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\User;
-use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Session;
@@ -16,12 +16,17 @@ use Tests\TestCase;
 
 class GoogleOAuthTest extends TestCase
 {
-    use DatabaseTransactions;
+    use RefreshDatabase;
 
     protected function tearDown(): void
     {
         Mockery::close();
         parent::tearDown();
+    }
+
+    private function frontendUrl(string $path): string
+    {
+        return rtrim(config('app.frontend_url'), '/') . $path;
     }
 
     /**
@@ -99,7 +104,7 @@ class GoogleOAuthTest extends TestCase
         // Check redirect location
         $response->assertStatus(302);
         $location = $response->headers->get('Location');
-        $this->assertEquals('http://localhost:5173/?google=success', $location);
+        $this->assertEquals($this->frontendUrl('/?google=success'), $location);
 
         // Security check: No tokens or secrets in redirect URL
         $this->assertStringNotContainsString('token', $location);
@@ -159,7 +164,7 @@ class GoogleOAuthTest extends TestCase
         $response = $this->get('/auth/google/callback?code=mock_code&state=mock_state');
 
         $response->assertStatus(302);
-        $response->assertRedirect('http://localhost:5173/?google=success');
+        $response->assertRedirect($this->frontendUrl('/?google=success'));
         $this->assertAuthenticatedAs($existingUser, 'web');
     }
 
@@ -185,7 +190,7 @@ class GoogleOAuthTest extends TestCase
         $response = $this->get('/auth/google/callback?code=mock_code&state=mock_state');
 
         $response->assertStatus(302);
-        $response->assertRedirect('http://localhost:5173/?google=success');
+        $response->assertRedirect($this->frontendUrl('/?google=success'));
 
         $existingAccount->refresh();
 
@@ -224,7 +229,7 @@ class GoogleOAuthTest extends TestCase
         $response = $this->get('/auth/google/callback?code=mock_code&state=mock_state');
 
         $response->assertStatus(302);
-        $response->assertRedirect('http://localhost:5173/login?google=failed');
+        $response->assertRedirect($this->frontendUrl('/login?google=failed'));
 
         $user->refresh();
         $this->assertEquals('original_google_id_111', $user->google_id, 'Google ID must not be overwritten.');
@@ -251,7 +256,7 @@ class GoogleOAuthTest extends TestCase
         $response = $this->get('/auth/google/callback?code=mock_code&state=mock_state');
 
         $response->assertStatus(302);
-        $response->assertRedirect('http://localhost:5173/login?google=failed');
+        $response->assertRedirect($this->frontendUrl('/login?google=failed'));
         $this->assertGuest('web');
     }
 
@@ -270,7 +275,7 @@ class GoogleOAuthTest extends TestCase
         $response = $this->get('/auth/google/callback?code=mock_code&state=mock_state');
 
         $response->assertStatus(302);
-        $response->assertRedirect('http://localhost:5173/login?google=failed');
+        $response->assertRedirect($this->frontendUrl('/login?google=failed'));
         $this->assertDatabaseMissing('users', ['email' => 'unverified@example.com']);
         $this->assertGuest('web');
     }
@@ -289,7 +294,7 @@ class GoogleOAuthTest extends TestCase
         $response = $this->get('/auth/google/callback?code=mock_code&state=mock_state');
 
         $response->assertStatus(302);
-        $response->assertRedirect('http://localhost:5173/login?google=failed');
+        $response->assertRedirect($this->frontendUrl('/login?google=failed'));
         $this->assertGuest('web');
     }
 
@@ -307,7 +312,7 @@ class GoogleOAuthTest extends TestCase
         $response = $this->get('/auth/google/callback?code=mock_code&state=mock_state');
 
         $response->assertStatus(302);
-        $response->assertRedirect('http://localhost:5173/login?google=failed');
+        $response->assertRedirect($this->frontendUrl('/login?google=failed'));
         $this->assertDatabaseMissing('users', ['email' => 'noid@example.com']);
         $this->assertGuest('web');
     }
@@ -322,7 +327,7 @@ class GoogleOAuthTest extends TestCase
         $response = $this->get('/auth/google/callback?code=mock_code&state=invalid_state');
 
         $response->assertStatus(302);
-        $response->assertRedirect('http://localhost:5173/login?google=failed');
+        $response->assertRedirect($this->frontendUrl('/login?google=failed'));
         $this->assertGuest('web');
     }
 
@@ -334,7 +339,7 @@ class GoogleOAuthTest extends TestCase
         $response = $this->get('/auth/google/callback?error=access_denied');
 
         $response->assertStatus(302);
-        $response->assertRedirect('http://localhost:5173/login?google=failed');
+        $response->assertRedirect($this->frontendUrl('/login?google=failed'));
         $this->assertGuest('web');
     }
 }

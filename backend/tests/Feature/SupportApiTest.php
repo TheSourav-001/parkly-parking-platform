@@ -5,12 +5,12 @@ namespace Tests\Feature;
 use App\Models\ContactMessage;
 use App\Models\NewsletterSubscriber;
 use App\Models\OperatorEnquiry;
-use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 class SupportApiTest extends TestCase
 {
-    use DatabaseTransactions;
+    use RefreshDatabase;
 
     public function test_visitor_can_submit_contact_message(): void
     {

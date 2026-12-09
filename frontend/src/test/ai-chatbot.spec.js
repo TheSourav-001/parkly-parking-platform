@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import {
   sendAskParklyMessage,
   selectCostOptimalPlan,
@@ -11,6 +11,10 @@ describe('Ask Parkly AI Conversational Intent & Safety', () => {
     vi.restoreAllMocks()
     // Simulate offline/fallback LLM so deterministic grounded rules are tested directly
     vi.spyOn(global, 'fetch').mockRejectedValue(new Error('Network offline'))
+  })
+
+  afterEach(() => {
+    vi.unstubAllEnvs()
   })
 
   it('returns a natural greeting with zero facility cards for "hi"', async () => {
@@ -49,6 +53,7 @@ describe('Ask Parkly AI Conversational Intent & Safety', () => {
 
   it('automatically fails over to the next provider when primary returns 429 rate limit', async () => {
     clearKeyCooldowns()
+    vi.stubEnv('VITE_GROQ_API_KEY', 'test-key')
     const fetchMock = vi
       .spyOn(global, 'fetch')
       .mockResolvedValueOnce({ ok: false, status: 429 })

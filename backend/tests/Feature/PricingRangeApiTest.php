@@ -3,12 +3,12 @@
 namespace Tests\Feature;
 
 use App\Models\VehicleType;
-use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 class PricingRangeApiTest extends TestCase
 {
-    use DatabaseTransactions;
+    use RefreshDatabase;
 
     public function test_pricing_ranges_endpoint_returns_success_structure(): void
     {
