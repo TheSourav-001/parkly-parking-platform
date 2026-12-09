@@ -29,7 +29,7 @@ class AdminOperationsController extends Controller
             'user:id,name,email,phone',
             'parkingFacility:id,name,address_text',
             'vehicleType:id,name',
-            'payment',
+            'payments',
             'invoice',
         ]);
 
@@ -92,7 +92,7 @@ class AdminOperationsController extends Controller
         return response()->json([
             'success' => true,
             'message' => 'Booking status updated.',
-            'data' => $booking->fresh(['user:id,name,email', 'parkingFacility:id,name', 'vehicleType:id,name', 'payment']),
+            'data' => $booking->fresh(['user:id,name,email', 'parkingFacility:id,name', 'vehicleType:id,name', 'payments']),
         ]);
     }
 
@@ -452,7 +452,7 @@ class AdminOperationsController extends Controller
     public function integrityCheck()
     {
         $facilitiesWithoutLocation = ParkingFacility::whereNull('location_id')->count();
-        $bookingsWithoutPayment = Booking::where('status', 'confirmed')->doesntHave('payment')->count();
+        $bookingsWithoutPayment = Booking::where('booking_status', 'confirmed')->doesntHave('payments')->count();
 
         return response()->json([
             'success' => true,
