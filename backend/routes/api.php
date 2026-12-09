@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\BookingController;
 use App\Http\Controllers\Api\PaymentController;
 use App\Http\Controllers\Api\LocationController;
 use App\Http\Controllers\Api\LocationHierarchyController;
+use App\Http\Controllers\Api\NotificationController;
 use App\Http\Controllers\Api\ParkingFacilityController;
 use App\Http\Controllers\Api\ReviewController;
 use App\Http\Controllers\Api\PricingRangeController;
@@ -68,6 +69,14 @@ Route::prefix('v1')->group(function () {
         Route::put('/reviews/{review}', [ReviewController::class, 'update']);
         Route::delete('/reviews/{review}', [ReviewController::class, 'destroy']);
         Route::post('/reviews/{review}/report', [ReviewController::class, 'report']);
+
+        // Multi-Channel Notifications API
+        Route::get('/notifications', [NotificationController::class, 'index']);
+        Route::post('/notifications/read-all', [NotificationController::class, 'markAllAsRead']);
+        Route::post('/notifications/{id}/read', [NotificationController::class, 'markAsRead']);
+        Route::delete('/notifications/{id}', [NotificationController::class, 'destroy']);
+        Route::get('/notifications/preferences', [NotificationController::class, 'getPreferences']);
+        Route::put('/notifications/preferences', [NotificationController::class, 'updatePreferences']);
     });
 
     // Booking Calculation (Public/Guest accessible for live quote)

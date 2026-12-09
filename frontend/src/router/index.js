@@ -46,6 +46,12 @@ const routes = [
     meta: { title: 'Parking Reviews — Parkly' },
   },
   {
+    path: '/notifications',
+    name: 'notifications',
+    component: () => import('../views/NotificationsView.vue'),
+    meta: { title: 'Notifications — Parkly', requiresAuth: true },
+  },
+  {
     path: '/booking/:facilityId',
     name: 'booking-details',
     component: () => import('../views/booking/BookingDetailsView.vue'),
