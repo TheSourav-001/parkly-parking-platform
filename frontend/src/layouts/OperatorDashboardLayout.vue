@@ -29,6 +29,7 @@ const navigation = [
   { label: 'Bookings', to: '/operator/bookings', icon: 'calendar' },
   { label: 'Live Occupancy', to: '/operator/occupancy', icon: 'car' },
   { label: 'Pricing & Availability', to: '/operator/availability', icon: 'sliders' },
+  { label: 'Settings', to: '/operator/settings', icon: 'settings' },
 ]
 
 function isActive(item) {

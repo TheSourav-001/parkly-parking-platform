@@ -109,6 +109,12 @@ const routes = [
         component: () => import('../views/operator/OperatorAvailabilityView.vue'),
         meta: { title: 'Pricing & Availability — Parkly Operator', pageTitle: 'Pricing & Availability' },
       },
+      {
+        path: 'settings',
+        name: 'operator-settings',
+        component: () => import('../views/operator/OperatorSettingsView.vue'),
+        meta: { title: 'Settings — Parkly Operator', pageTitle: 'Settings' },
+      },
     ],
   },
   {
