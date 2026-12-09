@@ -1,7 +1,8 @@
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
+import { useNotificationsStore } from '../stores/notifications'
 import AppButton from '../components/common/AppButton.vue'
 import ThemeToggle from '../components/common/ThemeToggle.vue'
 import Icon from '../components/icons/Icon.vue'
@@ -12,9 +13,12 @@ import logoUrl from '../assets/logo.png'
 const route = useRoute()
 const router = useRouter()
 const authStore = useAuthStore()
+const notificationsStore = useNotificationsStore()
 const sidebarOpen = ref(false)
 const isLoggingOut = ref(false)
 const isPreview = ref(isOperatorPreviewMode())
+const isNotifOpen = ref(false)
+const savedAvatar = ref('')
 
 const pageTitle = computed(() => route.meta.pageTitle || 'Operator workspace')
 const displayName = computed(() => isPreview.value ? 'Sample Operator' : authStore.userName || 'Operator')
@@ -23,13 +27,79 @@ const initials = computed(() => {
   return name.split(/\s+/).filter(Boolean).map(part => part[0]).slice(0, 2).join('').toUpperCase()
 })
 
+function syncOperatorAvatar() {
+  if (isPreview.value || !authStore.user) {
+    savedAvatar.value = ''
+    return
+  }
+  const uid = authStore.user.id || authStore.user.email || 'guest'
+  try {
+    savedAvatar.value = localStorage.getItem(`parkly_profile_avatar_${uid}`) || authStore.user.avatar || ''
+  } catch {
+    savedAvatar.value = authStore.user.avatar || ''
+  }
+}
+
+function onAvatarUpdated(event) {
+  savedAvatar.value = event?.detail || ''
+}
+
+function onDocumentClick(event) {
+  if (!isNotifOpen.value) return
+  if (!event.target?.closest?.('.operator-notif-wrap')) {
+    isNotifOpen.value = false
+  }
+}
+
+function toggleNotifDropdown() {
+  isNotifOpen.value = !isNotifOpen.value
+  if (isNotifOpen.value && !isPreview.value && authStore.isAuthenticated) {
+    notificationsStore.fetchNotifications('all', 1)
+  }
+}
+
+function handleNotificationClick(item) {
+  notificationsStore.markAsRead(item.id)
+  isNotifOpen.value = false
+  if (item.data?.action_url) {
+    router.push(item.data.action_url)
+  }
+}
+
+watch(() => authStore.user, syncOperatorAvatar, { immediate: true })
+watch(
+  () => authStore.isAuthenticated,
+  (loggedIn) => {
+    if (!isPreview.value && loggedIn) {
+      notificationsStore.fetchNotifications('all', 1)
+      notificationsStore.startPolling(30000)
+    } else {
+      isNotifOpen.value = false
+      notificationsStore.stopPolling()
+    }
+  },
+  { immediate: true },
+)
+
+onMounted(() => {
+  syncOperatorAvatar()
+  window.addEventListener('parkly-avatar-updated', onAvatarUpdated)
+  document.addEventListener('click', onDocumentClick)
+})
+
+onUnmounted(() => {
+  window.removeEventListener('parkly-avatar-updated', onAvatarUpdated)
+  document.removeEventListener('click', onDocumentClick)
+  notificationsStore.stopPolling()
+})
+
 const navigation = [
   { label: 'Overview', to: '/operator', icon: 'grid', exact: true },
   { label: 'My Facilities', to: '/operator/facilities', icon: 'building' },
   { label: 'Bookings', to: '/operator/bookings', icon: 'calendar' },
   { label: 'Live Occupancy', to: '/operator/occupancy', icon: 'car' },
   { label: 'Pricing & Availability', to: '/operator/availability', icon: 'sliders' },
-  { label: 'Settings', to: '/operator/settings', icon: 'settings' },
+  { label: 'Profile & Settings', to: '/operator/settings', icon: 'settings' },
 ]
 
 function isActive(item) {
@@ -42,7 +112,10 @@ function closeSidebar() {
   sidebarOpen.value = false
 }
 
-watch(() => route.path, closeSidebar)
+watch(() => route.path, () => {
+  closeSidebar()
+  isNotifOpen.value = false
+})
 
 async function logout() {
   if (isLoggingOut.value) return
@@ -91,6 +164,27 @@ async function logout() {
         </router-link>
       </nav>
 
+      <div class="operator-workspace-label operator-workspace-label--secondary">PERSONAL &amp; SITE</div>
+      <nav class="operator-navigation" aria-label="Quick navigation">
+        <router-link
+          v-if="!isPreview"
+          to="/profile"
+          class="operator-nav-link"
+          @click="closeSidebar"
+        >
+          <Icon name="user" />
+          <span>Driver Profile &amp; Passes</span>
+        </router-link>
+        <router-link
+          to="/"
+          class="operator-nav-link"
+          @click="closeSidebar"
+        >
+          <Icon name="home" />
+          <span>Public Parking Map</span>
+        </router-link>
+      </nav>
+
       <div class="operator-sidebar-spacer" />
 
       <div class="operator-sidebar-help">
@@ -103,12 +197,15 @@ async function logout() {
       </div>
 
       <div class="operator-sidebar-account">
-        <div class="operator-avatar">{{ initials }}</div>
+        <div class="operator-avatar">
+          <img v-if="savedAvatar" :src="savedAvatar" :alt="displayName" class="operator-avatar-img" />
+          <span v-else>{{ initials }}</span>
+        </div>
         <div class="operator-account-copy">
           <strong>{{ displayName }}</strong>
-          <span>{{ isPreview ? 'Preview session' : 'Parking operator' }}</span>
+          <span>{{ isPreview ? 'Preview session' : 'Verified Operator' }}</span>
         </div>
-        <router-link v-if="!isPreview" to="/profile" class="account-settings-link" aria-label="Account and profile" title="Account and profile">
+        <router-link v-if="!isPreview" to="/operator/settings" class="account-settings-link" aria-label="Profile and settings" title="Profile & Settings">
           <Icon name="settings" />
         </router-link>
       </div>
@@ -138,12 +235,69 @@ async function logout() {
             <Icon name="menu" />
           </button>
           <div>
-            <p class="operator-topbar-eyebrow">PARKLY OPERATOR</p>
+            <p class="operator-topbar-eyebrow">PARKLY OPERATOR CONSOLE</p>
             <h1>{{ pageTitle }}</h1>
           </div>
         </div>
         <div class="operator-topbar-actions">
-          <span class="operator-live-status" :class="{ 'is-preview': isPreview }"><i /> {{ isPreview ? 'Preview data' : 'Workspace' }}</span>
+          <span class="operator-live-status" :class="{ 'is-preview': isPreview }">
+            <i /> {{ isPreview ? 'Preview data' : 'Live DB Sync' }}
+          </span>
+
+          <router-link to="/" class="operator-topbar-pill" title="Return to public Parkly website">
+            <Icon name="home" />
+            <span>Public Site</span>
+          </router-link>
+
+          <div v-if="!isPreview && authStore.isAuthenticated" class="operator-notif-wrap">
+            <button
+              type="button"
+              class="operator-icon-btn"
+              aria-label="Notifications"
+              title="Notifications"
+              @click.stop="toggleNotifDropdown"
+            >
+              <Icon name="bell" />
+              <span v-if="notificationsStore.unreadCount > 0" class="operator-notif-badge">
+                {{ notificationsStore.unreadCount > 9 ? '9+' : notificationsStore.unreadCount }}
+              </span>
+            </button>
+
+            <div v-if="isNotifOpen" class="operator-notif-popover" role="dialog" aria-label="Operator notifications">
+              <div class="operator-notif-head">
+                <strong>Notifications</strong>
+                <button
+                  v-if="notificationsStore.unreadCount > 0"
+                  type="button"
+                  class="operator-notif-mark"
+                  @click="notificationsStore.markAllAsRead()"
+                >
+                  Mark all read
+                </button>
+              </div>
+
+              <div v-if="!notificationsStore.items.length" class="operator-notif-empty">
+                No recent notifications.
+              </div>
+              <ul v-else class="operator-notif-list">
+                <li
+                  v-for="item in notificationsStore.items.slice(0, 5)"
+                  :key="item.id"
+                  class="operator-notif-item"
+                  :class="{ 'is-unread': !item.read_at }"
+                  @click="handleNotificationClick(item)"
+                >
+                  <strong>{{ item.data?.title || 'Parkly Alert' }}</strong>
+                  <p>{{ item.data?.message || '' }}</p>
+                </li>
+              </ul>
+
+              <router-link to="/notifications" class="operator-notif-all" @click="isNotifOpen = false">
+                View all notifications <Icon name="arrow" />
+              </router-link>
+            </div>
+          </div>
+
           <ThemeToggle />
         </div>
       </header>
@@ -172,7 +326,7 @@ async function logout() {
   min-height: 100dvh;
   display: flex;
   color: var(--color-text);
-  background: var(--color-bg);
+  background: transparent;
   font-family: var(--font-sans);
 }
 
@@ -227,11 +381,15 @@ async function logout() {
 }
 
 .operator-workspace-label {
-  margin: 38px 11px 12px;
+  margin: 30px 11px 10px;
   color: var(--color-text-subtle);
   font-size: 10px;
   font-weight: 800;
   letter-spacing: .13em;
+}
+
+.operator-workspace-label--secondary {
+  margin-top: 22px;
 }
 
 .operator-navigation {
@@ -352,12 +510,19 @@ async function logout() {
   width: 36px;
   height: 36px;
   flex: 0 0 36px;
+  overflow: hidden;
   place-items: center;
   border-radius: 11px;
   color: var(--color-primary);
   background: var(--color-primary-light);
   font-size: 12px;
   font-weight: 800;
+}
+
+.operator-avatar-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 .operator-account-copy {
@@ -458,7 +623,173 @@ async function logout() {
 }
 
 .operator-topbar-actions {
-  gap: 17px;
+  gap: 12px;
+}
+
+.operator-topbar-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 36px;
+  padding: 0 13px;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  color: var(--color-text);
+  background: var(--color-surface);
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: none;
+  transition: border-color .18s ease, color .18s ease, background-color .18s ease;
+}
+
+.operator-topbar-pill:hover {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+  background: var(--color-primary-light);
+}
+
+.operator-topbar-pill .parkly-sprite-icon {
+  width: 15px;
+  height: 15px;
+}
+
+.operator-notif-wrap {
+  position: relative;
+}
+
+.operator-icon-btn {
+  position: relative;
+  display: grid;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  border: 1px solid var(--color-border);
+  border-radius: 50%;
+  color: var(--color-text);
+  background: var(--color-surface);
+  cursor: pointer;
+  transition: border-color .18s ease, color .18s ease;
+}
+
+.operator-icon-btn:hover {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+}
+
+.operator-icon-btn .parkly-sprite-icon {
+  width: 17px;
+  height: 17px;
+}
+
+.operator-notif-badge {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  display: grid;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  place-items: center;
+  border: 2px solid var(--color-bg);
+  border-radius: 999px;
+  color: #fff;
+  background: var(--color-danger, #dc2626);
+  font-size: 9px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.operator-notif-popover {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  z-index: 60;
+  width: min(340px, calc(100vw - 32px));
+  border: 1px solid var(--color-border);
+  border-radius: 14px;
+  background: var(--color-surface);
+  box-shadow: var(--shadow-lg);
+  overflow: hidden;
+}
+
+.operator-notif-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 15px;
+  border-bottom: 1px solid var(--color-border);
+  font-size: 13px;
+}
+
+.operator-notif-mark {
+  padding: 0;
+  border: 0;
+  color: var(--color-primary);
+  background: transparent;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.operator-notif-empty {
+  padding: 22px 16px;
+  color: var(--color-text-muted);
+  font-size: 12px;
+  text-align: center;
+}
+
+.operator-notif-list {
+  margin: 0;
+  padding: 0;
+  max-height: 280px;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.operator-notif-item {
+  display: grid;
+  gap: 4px;
+  padding: 11px 15px;
+  border-bottom: 1px solid var(--color-border);
+  cursor: pointer;
+  transition: background-color .15s ease;
+}
+
+.operator-notif-item:hover {
+  background: var(--color-surface-subtle);
+}
+
+.operator-notif-item.is-unread {
+  background: color-mix(in srgb, var(--color-primary) 7%, var(--color-surface));
+}
+
+.operator-notif-item strong {
+  font-size: 12px;
+}
+
+.operator-notif-item p {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.operator-notif-all {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 11px 15px;
+  color: var(--color-primary);
+  background: var(--color-surface-subtle);
+  font-size: 11px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.operator-notif-all .parkly-sprite-icon {
+  width: 13px;
 }
 
 .operator-live-status {
@@ -594,8 +925,15 @@ async function logout() {
     gap: 9px;
   }
 
-  .operator-live-status {
+  .operator-live-status,
+  .operator-topbar-pill span {
     display: none;
+  }
+
+  .operator-topbar-pill {
+    width: 36px;
+    padding: 0;
+    justify-content: center;
   }
 
   .operator-page-content {

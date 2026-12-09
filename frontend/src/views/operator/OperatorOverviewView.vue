@@ -14,17 +14,89 @@ const overview = ref(null)
 const recentBookings = ref([])
 const facilities = ref([])
 
+const bdtRevenueText = computed(() => {
+  const rows = overview.value?.verified_payments || []
+  const bdtRow = rows.find(row => String(row.currency || 'BDT').toUpperCase() === 'BDT')
+  if (bdtRow) {
+    const amount = Number(bdtRow.amount) || 0
+    return `৳${amount.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`
+  }
+  if (rows.length) {
+    const first = rows[0]
+    const amount = Number(first.amount) || 0
+    return `${first.currency} ${amount.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`
+  }
+  return '৳0'
+})
+
+const aggregateOccupancy = computed(() => {
+  const totals = capacitySummary.value.reduce((acc, item) => {
+    acc.total += Number(item.total) || 0
+    acc.available += Number(item.available) || 0
+    return acc
+  }, { total: 0, available: 0 })
+  const occupied = Math.max(0, totals.total - totals.available)
+  const pct = totals.total > 0 ? Math.round((occupied / totals.total) * 100) : 0
+  return { ...totals, occupied, pct }
+})
+
 const metrics = computed(() => {
   const data = overview.value
   if (!data) return []
   return [
-    { group: 'Facilities', label: 'Total facilities', value: data.facilities?.total ?? 0, icon: 'building', tone: 'teal' },
-    { group: 'Facilities', label: 'Active facilities', value: data.facilities?.active ?? 0, icon: 'check', tone: 'green' },
-    { group: 'Facilities', label: 'Inactive facilities', value: data.facilities?.inactive ?? 0, icon: 'info', tone: 'amber' },
-    { group: 'Bookings', label: 'Total bookings', value: data.bookings?.total ?? 0, icon: 'calendar', tone: 'blue' },
-    { group: 'Bookings', label: 'Current bookings', value: data.bookings?.current ?? 0, icon: 'clock', tone: 'amber' },
-    { group: 'Bookings', label: 'Completed bookings', value: data.bookings?.completed ?? 0, icon: 'clock-check', tone: 'green' },
+    { group: 'Facilities', label: 'Active / total facilities', display: `${data.facilities?.active ?? 0} / ${data.facilities?.total ?? 0}`, icon: 'building', tone: 'teal' },
+    { group: 'Occupancy', label: `Live occupancy (${aggregateOccupancy.value.available} free)`, display: aggregateOccupancy.value.total > 0 ? `${aggregateOccupancy.value.pct}%` : '—', icon: 'car', tone: 'green' },
+    { group: 'Bookings', label: 'Active on-site bookings', display: (data.bookings?.current ?? 0).toLocaleString(), icon: 'clock', tone: 'amber' },
+    { group: 'Bookings', label: 'Total reservations', display: (data.bookings?.total ?? 0).toLocaleString(), icon: 'calendar', tone: 'blue' },
+    { group: 'Bookings', label: 'Completed stays', display: (data.bookings?.completed ?? 0).toLocaleString(), icon: 'clock-check', tone: 'green' },
+    { group: 'Revenue', label: 'Verified collections', display: bdtRevenueText.value, icon: 'wallet', tone: 'teal' },
   ]
+})
+
+const operationalAlerts = computed(() => {
+  const alerts = []
+  for (const facility of capacitySummary.value) {
+    if (!facility.is_active) {
+      alerts.push({
+        id: `inactive-${facility.id}`,
+        tone: 'amber',
+        title: `${facility.name} is inactive`,
+        detail: 'Hidden from public driver search until re-activated.',
+        to: '/operator/facilities',
+        action: 'Manage facility',
+      })
+    }
+    if (!facility.total) {
+      alerts.push({
+        id: `noslots-${facility.id}`,
+        tone: 'amber',
+        title: `${facility.name} has no slot capacity configured`,
+        detail: 'Set vehicle capacities and rates so drivers can book.',
+        to: '/operator/availability',
+        action: 'Configure slots',
+      })
+    } else if (facility.available <= Math.max(2, Math.floor(facility.total * 0.12))) {
+      alerts.push({
+        id: `low-${facility.id}`,
+        tone: 'red',
+        title: `Low availability at ${facility.name}`,
+        detail: `Only ${facility.available} of ${facility.total} spaces remaining.`,
+        to: '/operator/occupancy',
+        action: 'Live occupancy',
+      })
+    }
+    if (Array.isArray(facility.rates) && facility.rates.length === 0) {
+      alerts.push({
+        id: `norates-${facility.id}`,
+        tone: 'amber',
+        title: `Missing vehicle pricing at ${facility.name}`,
+        detail: 'Configure hourly/daily rates per supported vehicle category.',
+        to: '/operator/availability',
+        action: 'Set pricing',
+      })
+    }
+  }
+  return alerts.slice(0, 4)
 })
 
 const capacitySummary = computed(() => facilities.value.map((facility) => {
@@ -109,10 +181,32 @@ onMounted(loadOverview)
             <span class="metric-icon" :class="`tone-${metric.tone}`"><Icon :name="metric.icon" /></span>
             <span class="metric-caption">{{ metric.group }}</span>
           </div>
-          <strong class="metric-value">{{ metric.value.toLocaleString() }}</strong>
+          <strong class="metric-value">{{ metric.display }}</strong>
           <span class="metric-label">{{ metric.label }}</span>
         </article>
       </div>
+
+      <section v-if="operationalAlerts.length" class="surface-panel alerts-panel" aria-label="Operational attention">
+        <div class="panel-heading">
+          <div>
+            <p class="eyebrow">OPERATIONAL ATTENTION</p>
+            <h3>Actionable facility checks</h3>
+          </div>
+          <span class="alert-count-pill">{{ operationalAlerts.length }} active</span>
+        </div>
+        <div class="alerts-grid">
+          <article v-for="alert in operationalAlerts" :key="alert.id" class="ops-alert-item" :class="`is-${alert.tone}`">
+            <span class="ops-alert-icon"><Icon name="alert" /></span>
+            <div class="ops-alert-copy">
+              <strong>{{ alert.title }}</strong>
+              <p>{{ alert.detail }}</p>
+            </div>
+            <RouterLink :to="alert.to" class="text-link">
+              {{ alert.action }} <Icon name="arrow" />
+            </RouterLink>
+          </article>
+        </div>
+      </section>
 
       <div class="overview-grid">
         <section class="surface-panel recent-panel">
@@ -301,6 +395,78 @@ onMounted(loadOverview)
   display: grid;
   grid-template-columns: minmax(0, 1.45fr) minmax(290px, .9fr);
   gap: 16px;
+}
+
+.alerts-panel {
+  border-color: color-mix(in srgb, #f59e0b 28%, var(--color-border));
+}
+
+.alert-count-pill {
+  padding: 4px 10px;
+  border-radius: 999px;
+  color: color-mix(in srgb, #b45309 85%, var(--color-text));
+  background: rgba(245, 158, 11, .14);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.alerts-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 11px;
+}
+
+.ops-alert-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--color-surface-subtle);
+}
+
+.ops-alert-item.is-red {
+  border-color: rgba(220, 38, 38, .25);
+  background: color-mix(in srgb, #dc2626 6%, var(--color-surface));
+}
+
+.ops-alert-icon {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  place-items: center;
+  border-radius: 10px;
+  color: color-mix(in srgb, #b45309 85%, var(--color-text));
+  background: rgba(245, 158, 11, .15);
+}
+
+.ops-alert-item.is-red .ops-alert-icon {
+  color: var(--color-danger);
+  background: rgba(220, 38, 38, .12);
+}
+
+.ops-alert-icon .parkly-sprite-icon {
+  width: 17px;
+  height: 17px;
+}
+
+.ops-alert-copy {
+  flex: 1;
+  min-width: 0;
+}
+
+.ops-alert-copy strong {
+  display: block;
+  font-size: 12.5px;
+}
+
+.ops-alert-copy p {
+  margin: 3px 0 0;
+  color: var(--color-text-muted);
+  font-size: 11px;
+  line-height: 1.45;
 }
 
 .surface-panel {

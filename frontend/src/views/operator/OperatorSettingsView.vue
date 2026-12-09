@@ -1,14 +1,18 @@
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, nextTick, onMounted, reactive, ref } from 'vue'
 import { RouterLink } from 'vue-router'
+import PasswordStrengthBar from '../../components/auth/PasswordStrengthBar.vue'
+import PhoneOtpVerificationModal from '../../components/auth/PhoneOtpVerificationModal.vue'
 import AppButton from '../../components/common/AppButton.vue'
 import AppInput from '../../components/common/AppInput.vue'
 import Icon from '../../components/icons/Icon.vue'
 import { useTheme } from '../../composables/useTheme'
 import { operatorService } from '../../services/operatorService'
 import { useAuthStore } from '../../stores/auth'
+import { useNotificationsStore } from '../../stores/notifications'
 
 const authStore = useAuthStore()
+const notificationsStore = useNotificationsStore()
 const { currentTheme, themePreference, setTheme } = useTheme()
 const isPreviewMode = operatorService.isPreviewMode()
 const isLoading = ref(!isPreviewMode)
@@ -16,8 +20,37 @@ const loadError = ref('')
 const hasNoAccount = ref(false)
 const isSavingProfile = ref(false)
 const isSavingPassword = ref(false)
+const isSavingNotifPrefs = ref(false)
 const profileSuccess = ref('')
 const passwordSuccess = ref('')
+const notifPrefSuccess = ref('')
+const notifPrefError = ref('')
+
+// Avatar state (synced with Navbar & OperatorDashboardLayout via localStorage)
+const avatarInput = ref(null)
+const avatarPreview = ref('')
+
+// Verification workflows (Email + Phone OTP)
+const isSendingEmailVerify = ref(false)
+const emailVerifyCooldown = ref(0)
+const isInitiatingPhoneVerify = ref(false)
+const showPhoneOtpModal = ref(false)
+const phoneOtpData = reactive({
+  phone: '',
+  cooldown: 60,
+  devOtp: '',
+})
+const verificationNotice = reactive({
+  type: '',
+  message: '',
+})
+
+// Multi-channel Notification Preferences
+const notifForm = reactive({
+  in_app: true,
+  email: true,
+  sms: true,
+})
 
 const previewAccount = {
   id: 'preview-operator',
@@ -59,6 +92,67 @@ const passwordErrors = reactive({
 
 const account = computed(() => isPreviewMode ? previewAccount : authStore.user)
 
+const initials = computed(() => {
+  const name = profileForm.name.trim() || account.value?.name || 'OP'
+  return name.split(/\s+/).filter(Boolean).map(part => part[0]).slice(0, 2).join('').toUpperCase()
+})
+
+const displayAvatar = computed(() => avatarPreview.value || account.value?.avatar || '')
+
+function getAvatarStorageKey(user = account.value) {
+  const uid = user?.id || user?.email || 'guest'
+  return `parkly_profile_avatar_${uid}`
+}
+
+function loadSavedAvatar(user = account.value) {
+  if (isPreviewMode || !user) {
+    avatarPreview.value = ''
+    return
+  }
+  try {
+    const saved = localStorage.getItem(getAvatarStorageKey(user))
+    avatarPreview.value = saved || ''
+  } catch {
+    avatarPreview.value = ''
+  }
+}
+
+function chooseAvatar() {
+  if (isPreviewMode) return
+  avatarInput.value?.click()
+}
+
+function handleAvatarChange(event) {
+  if (isPreviewMode) return
+  const [file] = event.target.files || []
+  if (!file || !file.type.startsWith('image/')) return
+  const reader = new FileReader()
+  reader.onload = () => {
+    const dataUrl = String(reader.result || '')
+    avatarPreview.value = dataUrl
+    try {
+      localStorage.setItem(getAvatarStorageKey(), dataUrl)
+    } catch {
+      // ignore storage quota errors
+    }
+    window.dispatchEvent(new CustomEvent('parkly-avatar-updated', { detail: dataUrl }))
+    profileSuccess.value = 'Profile photo updated.'
+  }
+  reader.readAsDataURL(file)
+}
+
+function removeAvatar() {
+  if (isPreviewMode) return
+  avatarPreview.value = ''
+  try {
+    localStorage.removeItem(getAvatarStorageKey())
+  } catch {
+    // ignore
+  }
+  window.dispatchEvent(new CustomEvent('parkly-avatar-updated', { detail: '' }))
+  profileSuccess.value = 'Profile photo removed.'
+}
+
 const profileIsDirty = computed(() => Boolean(account.value)
   && (
     profileForm.name.trim() !== (account.value.name || '')
@@ -70,6 +164,12 @@ function syncProfileForm(user) {
   profileForm.name = user?.name || ''
   profileForm.email = user?.email || ''
   profileForm.phone = user?.phone || ''
+}
+
+function syncNotificationForm() {
+  notifForm.in_app = Boolean(notificationsStore.preferences?.in_app ?? true)
+  notifForm.email = Boolean(notificationsStore.preferences?.email ?? true)
+  notifForm.sms = Boolean(notificationsStore.preferences?.sms ?? true)
 }
 
 async function loadProfile() {
@@ -90,6 +190,9 @@ async function loadProfile() {
       return
     }
     syncProfileForm(user)
+    loadSavedAvatar(user)
+    await notificationsStore.fetchPreferences()
+    syncNotificationForm()
   } catch (error) {
     loadError.value = error.response?.data?.message || error.message || 'Could not load your account information.'
   } finally {
@@ -230,6 +333,122 @@ function updateTheme(event) {
   }
 }
 
+async function handleSendEmailVerification() {
+  if (isPreviewMode || isSendingEmailVerify.value || emailVerifyCooldown.value > 0) return
+  if (account.value?.email_verified_at) {
+    verificationNotice.type = 'success'
+    verificationNotice.message = 'Your email address is already verified.'
+    return
+  }
+  isSendingEmailVerify.value = true
+  verificationNotice.message = ''
+  try {
+    const res = await authStore.sendEmailVerification()
+    verificationNotice.type = 'success'
+    verificationNotice.message = res?.message || 'Verification email sent. Check your inbox.'
+    emailVerifyCooldown.value = 60
+    const cdTimer = setInterval(() => {
+      if (emailVerifyCooldown.value > 0) {
+        emailVerifyCooldown.value--
+      } else {
+        clearInterval(cdTimer)
+      }
+    }, 1000)
+  } catch (err) {
+    verificationNotice.type = 'error'
+    verificationNotice.message = err.response?.data?.message || 'Unable to send verification email.'
+  } finally {
+    isSendingEmailVerify.value = false
+  }
+}
+
+async function handlePhoneVerificationAction() {
+  if (isPreviewMode || isInitiatingPhoneVerify.value) return
+  const inputPhone = profileForm.phone.trim()
+  if (!inputPhone) {
+    profileErrors.phone = 'Enter your phone number to verify via OTP.'
+    nextTick(() => document.getElementById('operator-profile-phone')?.focus())
+    return
+  }
+
+  const validBDRegex = /^(\+?880|0)?1[3-9]\d{8}$/
+  const validGeneralRegex = /^\+?[0-9\s\-()]{8,20}$/
+  if (!validBDRegex.test(inputPhone.replace(/[\s\-]/g, '')) && !validGeneralRegex.test(inputPhone)) {
+    profileErrors.phone = 'Enter a valid phone number (e.g. +880 1700-000000).'
+    nextTick(() => document.getElementById('operator-profile-phone')?.focus())
+    return
+  }
+
+  profileErrors.phone = ''
+  isInitiatingPhoneVerify.value = true
+  try {
+    if (inputPhone !== (account.value?.phone || '')) {
+      await authStore.updateProfile({
+        name: profileForm.name.trim() || account.value?.name,
+        email: profileForm.email.trim() || account.value?.email,
+        phone: inputPhone,
+      })
+    }
+    const data = await authStore.sendPhoneOtp(inputPhone)
+    phoneOtpData.phone = data.phone || inputPhone
+    phoneOtpData.cooldown = data.cooldown_remaining || 60
+    phoneOtpData.devOtp = data.dev_otp || ''
+    showPhoneOtpModal.value = true
+  } catch (err) {
+    profileErrors.phone = err.response?.data?.message || err.message || 'Unable to send OTP code.'
+  } finally {
+    isInitiatingPhoneVerify.value = false
+  }
+}
+
+async function onVerifyOtpSubmit(code, onError) {
+  try {
+    await authStore.verifyPhoneOtp(code)
+    showPhoneOtpModal.value = false
+    verificationNotice.type = 'success'
+    verificationNotice.message = 'Phone number verified successfully.'
+    if (account.value?.phone) {
+      profileForm.phone = account.value.phone
+    }
+  } catch (err) {
+    onError(err.response?.data?.message || 'Invalid or expired verification code.')
+  }
+}
+
+async function onResendOtp(callback) {
+  try {
+    const data = await authStore.sendPhoneOtp(phoneOtpData.phone)
+    phoneOtpData.devOtp = data.dev_otp || ''
+    callback(data.cooldown_remaining || 60)
+  } catch (err) {
+    callback(60, err.response?.data?.message || 'Unable to resend verification code.')
+  }
+}
+
+function onChangeNumberFromModal() {
+  showPhoneOtpModal.value = false
+  nextTick(() => document.getElementById('operator-profile-phone')?.focus())
+}
+
+async function saveNotificationPreferences() {
+  if (isPreviewMode || isSavingNotifPrefs.value) return
+  isSavingNotifPrefs.value = true
+  notifPrefSuccess.value = ''
+  notifPrefError.value = ''
+  try {
+    await notificationsStore.updatePreferences({
+      in_app: notifForm.in_app,
+      email: notifForm.email,
+      sms: notifForm.sms,
+    })
+    notifPrefSuccess.value = 'Notification channels updated.'
+  } catch (err) {
+    notifPrefError.value = err.response?.data?.message || 'Could not update notification preferences.'
+  } finally {
+    isSavingNotifPrefs.value = false
+  }
+}
+
 function formatDate(value) {
   if (!value) return 'Not provided'
   const date = new Date(value)
@@ -244,9 +463,9 @@ onMounted(loadProfile)
   <section class="operator-settings-page">
     <header class="settings-page-heading">
       <div>
-        <p class="eyebrow">WORKSPACE PREFERENCES</p>
-        <h2>Settings</h2>
-        <p class="muted-copy">Manage your operator account, security and dashboard preferences.</p>
+        <p class="eyebrow">OPERATOR PROFILE &amp; WORKSPACE PREFERENCES</p>
+        <h2>Profile &amp; Settings</h2>
+        <p class="muted-copy">Manage your operator identity, avatar, verification, security, notifications and personal driver access.</p>
       </div>
     </header>
 
@@ -274,21 +493,61 @@ onMounted(loadProfile)
 
     <div v-else-if="account" class="settings-layout">
       <nav class="settings-section-nav" aria-label="Settings sections">
-        <a href="#account-profile"><Icon name="info" /> Account profile</a>
+        <a href="#account-profile"><Icon name="user" /> Account profile</a>
         <a href="#account-security"><Icon name="shield" /> Security</a>
-        <a href="#account-information"><Icon name="info" /> Account information</a>
-        <a href="#business-settings"><Icon name="building" /> Business settings</a>
+        <a href="#account-information"><Icon name="info" /> Verification &amp; status</a>
+        <a href="#notification-preferences"><Icon name="bell" /> Notifications</a>
+        <a href="#business-settings"><Icon name="building" /> Business &amp; driver</a>
         <a href="#preferences"><Icon name="settings" /> Preferences</a>
       </nav>
 
       <div class="settings-content">
         <article id="account-profile" class="settings-card">
           <div class="settings-card-heading">
-            <span class="settings-card-icon"><Icon name="info" /></span>
+            <span class="settings-card-icon"><Icon name="user" /></span>
             <div>
               <p class="eyebrow">ACCOUNT PROFILE</p>
-              <h3>Personal information</h3>
-              <p>Update the contact information associated with your operator account.</p>
+              <h3>Personal identity &amp; contact</h3>
+              <p>Update your profile photo and contact information across Parkly.</p>
+            </div>
+          </div>
+
+          <div class="operator-avatar-panel">
+            <div class="operator-avatar-preview">
+              <img v-if="displayAvatar" :src="displayAvatar" :alt="account.name" class="operator-avatar-photo" />
+              <span v-else>{{ initials }}</span>
+            </div>
+            <div class="operator-avatar-copy">
+              <strong>{{ account.name || 'Parking Operator' }}</strong>
+              <span>{{ account.email }}</span>
+              <div class="operator-avatar-buttons">
+                <AppButton
+                  variant="secondary"
+                  size="sm"
+                  type="button"
+                  :disabled="isPreviewMode"
+                  @click="chooseAvatar"
+                >
+                  Upload photo
+                </AppButton>
+                <AppButton
+                  v-if="displayAvatar"
+                  variant="ghost"
+                  size="sm"
+                  type="button"
+                  :disabled="isPreviewMode"
+                  @click="removeAvatar"
+                >
+                  Remove
+                </AppButton>
+              </div>
+              <input
+                ref="avatarInput"
+                type="file"
+                accept="image/*"
+                class="sr-only-file"
+                @change="handleAvatarChange"
+              />
             </div>
           </div>
 
@@ -313,14 +572,31 @@ onMounted(loadProfile)
               :error="profileErrors.email"
               required
             />
-            <AppInput
-              id="operator-profile-phone"
-              v-model="profileForm.phone"
-              type="tel"
-              label="Phone number"
-              :disabled="isPreviewMode || isLoading || isSavingProfile"
-              :error="profileErrors.phone"
-            />
+            <div class="phone-verify-field">
+              <AppInput
+                id="operator-profile-phone"
+                v-model="profileForm.phone"
+                type="tel"
+                label="Phone number"
+                placeholder="+880 1700-000000"
+                :disabled="isPreviewMode || isLoading || isSavingProfile"
+                :error="profileErrors.phone"
+              />
+              <div class="phone-verify-bar">
+                <span v-if="account.phone_verified_at && profileForm.phone.trim() === (account.phone || '')" class="verified-inline-pill">
+                  <Icon name="check" /> Phone verified for SMS alerts
+                </span>
+                <button
+                  v-else-if="!isPreviewMode"
+                  type="button"
+                  class="inline-verify-btn"
+                  :disabled="isInitiatingPhoneVerify"
+                  @click="handlePhoneVerificationAction"
+                >
+                  {{ isInitiatingPhoneVerify ? 'Sending OTP…' : 'Verify phone via OTP' }}
+                </button>
+              </div>
+            </div>
             <p class="field-note">Changing your email or phone may require verification again.</p>
             <div class="form-actions">
               <AppButton
@@ -359,16 +635,19 @@ onMounted(loadProfile)
               :error="passwordErrors.current_password"
               required
             />
-            <AppInput
-              id="operator-new-password"
-              v-model="passwordForm.password"
-              type="password"
-              label="New password"
-              hint="Use at least 8 characters."
-              :disabled="isPreviewMode || isSavingPassword"
-              :error="passwordErrors.password"
-              required
-            />
+            <div>
+              <AppInput
+                id="operator-new-password"
+                v-model="passwordForm.password"
+                type="password"
+                label="New password"
+                hint="Use at least 8 characters."
+                :disabled="isPreviewMode || isSavingPassword"
+                :error="passwordErrors.password"
+                required
+              />
+              <PasswordStrengthBar :password="passwordForm.password" />
+            </div>
             <AppInput
               id="operator-confirm-password"
               v-model="passwordForm.password_confirmation"
@@ -397,9 +676,17 @@ onMounted(loadProfile)
             <span class="settings-card-icon"><Icon name="info" /></span>
             <div>
               <p class="eyebrow">ACCOUNT INFORMATION</p>
-              <h3>Operator account</h3>
-              <p>Current account details and verification status.</p>
+              <h3>Operator account &amp; verification</h3>
+              <p>Current role permissions and verified communication channels.</p>
             </div>
+          </div>
+
+          <div
+            v-if="verificationNotice.message"
+            :class="verificationNotice.type === 'error' ? 'settings-error-inline' : 'settings-success'"
+            role="status"
+          >
+            {{ verificationNotice.message }}
           </div>
 
           <dl class="account-details">
@@ -408,25 +695,119 @@ onMounted(loadProfile)
               <dt>Account status</dt>
               <dd><span class="status-pill" :class="{ 'is-active': account.is_active }">{{ account.is_active ? 'Active' : 'Inactive' }}</span></dd>
             </div>
-            <div><dt>Email verification</dt><dd>{{ account.email_verified_at ? 'Verified' : 'Not verified' }}</dd></div>
-            <div><dt>Phone verification</dt><dd>{{ account.phone_verified_at ? 'Verified' : 'Not verified' }}</dd></div>
+            <div>
+              <dt>Email verification</dt>
+              <dd class="detail-with-action">
+                <span>{{ account.email_verified_at ? 'Verified' : 'Not verified' }}</span>
+                <button
+                  v-if="!account.email_verified_at && !isPreviewMode"
+                  type="button"
+                  class="inline-verify-btn"
+                  :disabled="isSendingEmailVerify || emailVerifyCooldown > 0"
+                  @click="handleSendEmailVerification"
+                >
+                  {{ emailVerifyCooldown > 0 ? `Retry (${emailVerifyCooldown}s)` : (isSendingEmailVerify ? 'Sending…' : 'Send link') }}
+                </button>
+              </dd>
+            </div>
+            <div>
+              <dt>Phone verification</dt>
+              <dd class="detail-with-action">
+                <span>{{ account.phone_verified_at ? 'Verified' : 'Not verified' }}</span>
+                <button
+                  v-if="!account.phone_verified_at && !isPreviewMode"
+                  type="button"
+                  class="inline-verify-btn"
+                  :disabled="isInitiatingPhoneVerify"
+                  @click="handlePhoneVerificationAction"
+                >
+                  {{ isInitiatingPhoneVerify ? 'Sending…' : 'Verify OTP' }}
+                </button>
+              </dd>
+            </div>
             <div><dt>Member since</dt><dd>{{ formatDate(account.created_at) }}</dd></div>
             <div v-if="isPreviewMode"><dt>Sample account</dt><dd>Illustrative only</dd></div>
           </dl>
+        </article>
+
+        <article id="notification-preferences" class="settings-card">
+          <div class="settings-card-heading">
+            <span class="settings-card-icon"><Icon name="bell" /></span>
+            <div>
+              <p class="eyebrow">ALERT CHANNELS</p>
+              <h3>Multi-channel notifications</h3>
+              <p>Control how Parkly notifies you about new bookings, cancellations, low slots and reviews.</p>
+            </div>
+          </div>
+
+          <div v-if="notifPrefSuccess" class="settings-success" role="status">{{ notifPrefSuccess }}</div>
+          <div v-if="notifPrefError" class="settings-error-inline" role="alert">{{ notifPrefError }}</div>
+
+          <div class="notif-channel-grid">
+            <label class="notif-channel-row">
+              <span>
+                <strong>In-App Workspace Alerts</strong>
+                <small>Real-time bell alerts inside the Operator Console and Parkly Navbar.</small>
+              </span>
+              <input v-model="notifForm.in_app" type="checkbox" :disabled="isPreviewMode || isSavingNotifPrefs" />
+            </label>
+
+            <label class="notif-channel-row">
+              <span>
+                <strong>Email Notifications</strong>
+                <small>Booking summaries, cancellations, payment confirmations and facility notices.</small>
+              </span>
+              <input v-model="notifForm.email" type="checkbox" :disabled="isPreviewMode || isSavingNotifPrefs" />
+            </label>
+
+            <label class="notif-channel-row">
+              <span>
+                <strong>SMS Dispatch</strong>
+                <small>Instant mobile SMS alerts for urgent bookings and low-slot thresholds (requires verified phone).</small>
+              </span>
+              <input v-model="notifForm.sms" type="checkbox" :disabled="isPreviewMode || isSavingNotifPrefs" />
+            </label>
+          </div>
+
+          <div class="form-actions" style="margin-top: 14px;">
+            <AppButton
+              variant="secondary"
+              size="sm"
+              type="button"
+              :loading="isSavingNotifPrefs"
+              :disabled="isPreviewMode"
+              @click="saveNotificationPreferences"
+            >
+              Save notification channels
+            </AppButton>
+          </div>
         </article>
 
         <article id="business-settings" class="settings-card business-settings-card">
           <div class="settings-card-heading">
             <span class="settings-card-icon"><Icon name="building" /></span>
             <div>
-              <p class="eyebrow">BUSINESS SETTINGS</p>
-              <h3>Facility details live in My Facilities</h3>
-              <p>Manage facility names, addresses, contact details and operating status from the existing facility workspace.</p>
+              <p class="eyebrow">WORKSPACE &amp; DRIVER ACCESS</p>
+              <h3>Facilities &amp; personal parking bookings</h3>
+              <p>Manage your registered parking garages in My Facilities, or open your personal Driver Profile when booking spaces for your own vehicle.</p>
             </div>
           </div>
-          <RouterLink to="/operator/facilities" class="settings-link">
-            Go to My Facilities <Icon name="arrow" />
-          </RouterLink>
+          <div class="workspace-link-grid">
+            <RouterLink to="/operator/facilities" class="workspace-bridge-card">
+              <div>
+                <strong>My Facilities</strong>
+                <span>Edit garage names, addresses, rates, capacity and status.</span>
+              </div>
+              <Icon name="arrow" />
+            </RouterLink>
+            <RouterLink v-if="!isPreviewMode" to="/profile" class="workspace-bridge-card">
+              <div>
+                <strong>Personal Driver Profile &amp; Gate Pass</strong>
+                <span>View your own vehicle bookings, digital QR gate passes and receipts.</span>
+              </div>
+              <Icon name="arrow" />
+            </RouterLink>
+          </div>
         </article>
 
         <article id="preferences" class="settings-card">
@@ -458,6 +839,17 @@ onMounted(loadProfile)
         </article>
       </div>
     </div>
+
+    <PhoneOtpVerificationModal
+      v-if="showPhoneOtpModal"
+      v-model="showPhoneOtpModal"
+      :phone="phoneOtpData.phone"
+      :cooldown="phoneOtpData.cooldown"
+      :dev-otp="phoneOtpData.devOtp"
+      @verify="onVerifyOtpSubmit"
+      @resend="onResendOtp"
+      @change-number="onChangeNumberFromModal"
+    />
   </section>
 </template>
 
@@ -713,6 +1105,210 @@ onMounted(loadProfile)
 
 .settings-link :deep(.parkly-sprite-icon) {
   width: 14px;
+}
+
+.operator-avatar-panel {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  margin-bottom: 18px;
+  padding: 13px 15px;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--color-surface-subtle);
+}
+
+.operator-avatar-preview {
+  display: grid;
+  width: 58px;
+  height: 58px;
+  flex: 0 0 58px;
+  overflow: hidden;
+  place-items: center;
+  border: 2px solid color-mix(in srgb, var(--color-primary) 30%, var(--color-border));
+  border-radius: 16px;
+  color: var(--color-primary);
+  background: var(--color-primary-light);
+  font-size: 18px;
+  font-weight: 800;
+}
+
+.operator-avatar-photo {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.operator-avatar-copy {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+}
+
+.operator-avatar-copy strong {
+  font-size: 13px;
+}
+
+.operator-avatar-copy span {
+  overflow: hidden;
+  color: var(--color-text-muted);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.operator-avatar-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.sr-only-file {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+
+.phone-verify-field {
+  display: grid;
+  gap: 7px;
+}
+
+.phone-verify-bar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.verified-inline-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  color: var(--color-success);
+  background: color-mix(in srgb, var(--color-success) 12%, transparent);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.verified-inline-pill :deep(.parkly-sprite-icon) {
+  width: 13px;
+  height: 13px;
+}
+
+.inline-verify-btn {
+  padding: 4px 10px;
+  border: 1px solid color-mix(in srgb, var(--color-primary) 35%, var(--color-border));
+  border-radius: 999px;
+  color: var(--color-primary);
+  background: var(--color-primary-light);
+  font: inherit;
+  font-size: 10px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: opacity .15s ease;
+}
+
+.inline-verify-btn:disabled {
+  opacity: .55;
+  cursor: not-allowed;
+}
+
+.detail-with-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.notif-channel-grid {
+  display: grid;
+  gap: 10px;
+}
+
+.notif-channel-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: var(--color-surface-subtle);
+  cursor: pointer;
+}
+
+.notif-channel-row > span {
+  display: grid;
+  gap: 3px;
+}
+
+.notif-channel-row strong {
+  font-size: 12px;
+}
+
+.notif-channel-row small {
+  color: var(--color-text-muted);
+  font-size: 10.5px;
+  line-height: 1.45;
+}
+
+.notif-channel-row input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 18px;
+  accent-color: var(--color-primary);
+  cursor: pointer;
+}
+
+.workspace-link-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+}
+
+.workspace-bridge-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 15px;
+  border: 1px solid var(--color-border);
+  border-radius: 11px;
+  color: var(--color-text);
+  background: var(--color-surface-subtle);
+  text-decoration: none;
+  transition: border-color .18s ease, background-color .18s ease;
+}
+
+.workspace-bridge-card:hover {
+  border-color: var(--color-primary);
+  background: var(--color-primary-light);
+}
+
+.workspace-bridge-card strong {
+  display: block;
+  font-size: 12px;
+  color: var(--color-primary);
+}
+
+.workspace-bridge-card span {
+  display: block;
+  margin-top: 4px;
+  color: var(--color-text-muted);
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.workspace-bridge-card :deep(.parkly-sprite-icon) {
+  width: 16px;
+  flex: 0 0 16px;
+  color: var(--color-primary);
 }
 
 .theme-preference {

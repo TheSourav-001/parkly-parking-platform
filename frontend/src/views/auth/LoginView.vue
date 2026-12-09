@@ -86,7 +86,20 @@ async function handleLogin() {
       remember: form.remember,
     })
 
-    router.push('/')
+    const redirectTarget = typeof route.query.redirect === 'string' && route.query.redirect.startsWith('/')
+      ? route.query.redirect
+      : null
+    const role = authStore.userRole || authStore.user?.role
+
+    if (redirectTarget) {
+      router.push(redirectTarget)
+    } else if (role === 'operator') {
+      router.push('/operator')
+    } else if (role === 'admin') {
+      router.push('/admin')
+    } else {
+      router.push('/')
+    }
   } catch (err) {
     if (err.response?.status === 422 || err.response?.status === 401) {
       const responseErrors = err.response?.data?.errors
