@@ -303,10 +303,31 @@ onMounted(loadOverview)
   gap: 18px;
 }
 
+.page-intro {
+  flex-wrap: wrap;
+  padding: 26px 28px;
+  border-radius: 20px;
+  color: #fff;
+  background:
+    radial-gradient(520px 220px at 95% 0, rgba(44, 199, 159, .28), transparent 65%),
+    linear-gradient(135deg, #0A4D42, #063B33);
+  box-shadow: 0 18px 40px rgba(6, 59, 51, .22);
+}
+
+.page-intro .eyebrow { color: #7BE8C4; }
+.page-intro .muted-copy { color: rgba(255, 255, 255, .78); }
+.page-intro :deep(.parkly-button) {
+  min-height: 44px;
+  color: #063B33;
+  background: #fff;
+  border-color: #fff;
+}
+
 .page-intro h2 {
   margin: 0;
+  color: #fff;
   font-size: clamp(24px, 3vw, 32px);
-  letter-spacing: -.04em;
+  letter-spacing: -.03em;
 }
 
 .eyebrow {
@@ -375,14 +396,20 @@ onMounted(loadOverview)
 .tone-amber { color: color-mix(in srgb, #b45309 82%, var(--color-text)); background: rgba(245, 158, 11, .13); }
 
 .metric-caption {
-  color: var(--color-text-subtle);
-  font-size: 10px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  color: var(--color-text-muted);
+  background: var(--color-surface-subtle);
+  font-size: 11px;
+  font-weight: 600;
 }
 
 .metric-value {
-  margin-top: 9px;
+  margin-top: 6px;
   font-size: 30px;
-  letter-spacing: -.04em;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -.03em;
 }
 
 .metric-label {

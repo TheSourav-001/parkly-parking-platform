@@ -316,6 +316,28 @@ async function logout() {
         <span>Parking, made simpler.</span>
       </footer>
     </section>
+
+    <!-- Mobile Bottom Navigation (<= 767px) -->
+    <nav class="operator-bottom-nav" aria-label="Mobile operator navigation">
+      <router-link
+        v-for="item in navigation.slice(0, 4)"
+        :key="`mob-${item.to}`"
+        :to="item.to"
+        class="operator-bottom-link"
+        :class="{ 'is-active': isActive(item) }"
+      >
+        <Icon :name="item.icon" />
+        <span>{{ item.label.replace('My ', '').replace('Live ', '') }}</span>
+      </router-link>
+      <router-link
+        to="/operator/settings"
+        class="operator-bottom-link"
+        :class="{ 'is-active': isActive({ to: '/operator/settings' }) }"
+      >
+        <Icon name="settings" />
+        <span>Settings</span>
+      </router-link>
+    </nav>
   </div>
 </template>
 
@@ -565,7 +587,14 @@ async function logout() {
 .operator-logout {
   justify-content: flex-start !important;
   gap: 10px !important;
-  color: var(--color-text-muted) !important;
+  border: 1px solid rgba(220, 38, 38, .45) !important;
+  color: #dc2626 !important;
+  background: rgba(220, 38, 38, .04) !important;
+}
+
+.operator-logout:hover {
+  border-color: #dc2626 !important;
+  background: rgba(220, 38, 38, .1) !important;
 }
 
 .operator-logout .parkly-sprite-icon {
@@ -954,6 +983,235 @@ async function logout() {
   .operator-footer {
     padding: 14px 16px 18px;
     font-size: 9px;
+  }
+}
+</style>
+
+<style>
+/* =====================================================================
+   PARKLY OPERATOR CONSOLE — DESIGN SYSTEM LAYER
+   Shared tokens + component normalisation for every /operator/* page.
+   HCI principles applied: consistent hierarchy, 44px touch targets,
+   visible focus states, AA contrast, reduced motion support.
+   ===================================================================== */
+.operator-app {
+  --ops-radius-lg: 18px;
+  --ops-radius-md: 13px;
+  --ops-radius-sm: 10px;
+  --ops-shadow: 0 1px 2px rgba(10, 40, 34, .04), 0 8px 24px rgba(10, 40, 34, .06);
+  --ops-shadow-hover: 0 2px 4px rgba(10, 40, 34, .05), 0 14px 32px rgba(10, 40, 34, .09);
+  --ops-ring: 0 0 0 3px color-mix(in srgb, var(--color-primary) 35%, transparent);
+  font-size: 14px;
+}
+
+/* ---------- Sidebar ---------- */
+.operator-app .operator-sidebar {
+  padding: 22px 16px 16px;
+  overflow-y: auto;
+  background: color-mix(in srgb, var(--color-surface) 96%, transparent);
+  backdrop-filter: blur(12px);
+}
+.operator-app .operator-brand { padding: 0 8px 18px; border-bottom: 1px solid var(--color-border); }
+.operator-app .operator-workspace-label { margin: 22px 12px 8px; font-size: 10.5px; letter-spacing: .14em; }
+.operator-app .operator-nav-link {
+  min-height: 44px;
+  font-size: 13.5px;
+  font-weight: 600;
+  border-radius: 11px;
+}
+.operator-app .operator-nav-link > .parkly-sprite-icon:first-child {
+  width: 32px;
+  height: 32px;
+  padding: 7px;
+  border-radius: 9px;
+  background: var(--color-surface-subtle);
+  transition: background-color .15s ease, color .15s ease;
+}
+.operator-app .operator-nav-link.is-active > .parkly-sprite-icon:first-child { color: #fff; background: var(--color-primary); }
+.operator-app .operator-nav-link.is-active { font-weight: 700; }
+.operator-app .operator-nav-link:focus-visible { outline: none; box-shadow: var(--ops-ring); }
+.operator-app .operator-sidebar-help { border-radius: var(--ops-radius-md); background: linear-gradient(160deg, var(--color-primary-light), var(--color-surface-subtle)); }
+.operator-app .operator-sidebar-help strong { font-size: 13px; }
+.operator-app .operator-sidebar-help p { font-size: 12px; }
+.operator-app .operator-sidebar-help a { font-size: 12px; }
+.operator-app .operator-sidebar-account { padding: 14px 6px 10px; }
+.operator-app .operator-account-copy strong { font-size: 13px; }
+.operator-app .operator-account-copy span { font-size: 11.5px; color: var(--color-success); font-weight: 600; }
+.operator-app .operator-avatar { width: 40px; height: 40px; flex-basis: 40px; border-radius: 12px; }
+
+/* ---------- Topbar ---------- */
+.operator-app .operator-topbar { min-height: 76px; background: color-mix(in srgb, var(--color-surface) 82%, transparent); }
+.operator-app .operator-topbar-eyebrow { font-size: 10.5px; color: var(--color-primary); }
+.operator-app .operator-topbar h1 { font-size: clamp(18px, 2vw, 22px); }
+.operator-app .operator-icon-btn,
+.operator-app .operator-topbar-pill { min-height: 40px; height: 40px; }
+.operator-app .operator-icon-btn { width: 40px; }
+.operator-app .operator-live-status { padding: 6px 11px; border: 1px solid var(--color-border); border-radius: 999px; background: var(--color-surface); font-size: 12px; }
+
+/* ---------- Page container ---------- */
+.operator-app .operator-page-content { max-width: 1440px; font-size: 14px; }
+
+/* ---------- Typography normalisation ---------- */
+.operator-app .operator-page-content .eyebrow {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .12em;
+  color: var(--color-primary);
+}
+.operator-app .operator-page-content .muted-copy { font-size: 14px; line-height: 1.55; color: var(--color-text-muted); }
+.operator-app .operator-page-content .page-heading-row h2,
+.operator-app .operator-page-content .page-heading h2,
+.operator-app .operator-page-content .page-intro h2 {
+  font-size: clamp(24px, 2.8vw, 30px);
+  font-weight: 750;
+  letter-spacing: -.025em;
+  line-height: 1.15;
+}
+.operator-app .operator-page-content h3 { letter-spacing: -.01em; }
+
+/* ---------- Unified surfaces ---------- */
+.operator-app .operator-page-content .surface-panel,
+.operator-app .operator-page-content .metric-card,
+.operator-app .operator-page-content .collection-panel,
+.operator-app .operator-page-content .facility-card,
+.operator-app .operator-page-content .summary-card,
+.operator-app .operator-page-content .breakdown-panel,
+.operator-app .operator-page-content .occupancy-dashboard-panel,
+.operator-app .operator-page-content .vehicle-management-card,
+.operator-app .operator-page-content .history-panel,
+.operator-app .operator-page-content .filter-panel,
+.operator-app .operator-page-content .table-shell,
+.operator-app .operator-page-content .selected-facility-banner,
+.operator-app .operator-page-content .rate-editor,
+.operator-app .operator-page-content .availability-editor {
+  border: 1px solid var(--color-border);
+  border-radius: var(--ops-radius-lg);
+  background: var(--color-surface);
+  box-shadow: var(--ops-shadow);
+}
+.operator-app .operator-page-content .facility-card,
+.operator-app .operator-page-content .metric-card,
+.operator-app .operator-page-content .summary-card {
+  transition: box-shadow .18s ease, transform .18s ease, border-color .18s ease;
+}
+.operator-app .operator-page-content .facility-card:hover,
+.operator-app .operator-page-content .metric-card:hover,
+.operator-app .operator-page-content .summary-card:hover {
+  border-color: color-mix(in srgb, var(--color-primary) 30%, var(--color-border));
+  box-shadow: var(--ops-shadow-hover);
+  transform: translateY(-2px);
+}
+
+/* ---------- Tables ---------- */
+.operator-app .operator-page-content table { font-size: 13.5px; }
+.operator-app .operator-page-content thead th {
+  padding-block: 12px;
+  color: var(--color-text-muted);
+  background: var(--color-surface-subtle);
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+.operator-app .operator-page-content tbody tr { transition: background-color .12s ease; }
+.operator-app .operator-page-content tbody tr:hover { background: color-mix(in srgb, var(--color-primary) 5%, var(--color-surface)); }
+.operator-app .operator-page-content tbody td { padding-block: 13px; }
+
+/* ---------- Status pills ---------- */
+.operator-app .operator-page-content .status-pill,
+.operator-app .operator-page-content .facility-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 24px;
+  padding: 0 10px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+  text-transform: capitalize;
+}
+
+/* ---------- Form controls ---------- */
+.operator-app .operator-page-content select,
+.operator-app .operator-page-content .compact-select,
+.operator-app .operator-page-content .search-box input {
+  min-height: 42px;
+  border-radius: var(--ops-radius-sm);
+  font-size: 13.5px;
+}
+.operator-app .operator-page-content :is(input, select, textarea, button, a):focus-visible {
+  outline: none;
+  box-shadow: var(--ops-ring);
+}
+
+/* ---------- Banners ---------- */
+.operator-app .operator-page-content .preview-data-banner,
+.operator-app .operator-page-content .notice-banner,
+.operator-app .operator-page-content .occupancy-notice {
+  border-radius: var(--ops-radius-md);
+  font-size: 13px;
+}
+
+/* Mobile Bottom Navigation */
+.operator-bottom-nav {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  .operator-bottom-nav {
+    position: fixed;
+    z-index: 45;
+    inset: auto 0 0 0;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 2px;
+    padding: 6px 6px calc(6px + env(safe-area-inset-bottom, 0px));
+    border-top: 1px solid var(--color-border);
+    background: color-mix(in srgb, var(--color-surface) 94%, transparent);
+    backdrop-filter: blur(14px);
+    box-shadow: 0 -6px 24px rgba(10, 40, 34, .08);
+  }
+
+  .operator-bottom-link {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    min-height: 48px;
+    padding: 4px 2px;
+    border-radius: 10px;
+    color: var(--color-text-muted);
+    font-size: 10px;
+    font-weight: 600;
+    text-decoration: none;
+    transition: color .15s ease, background-color .15s ease;
+  }
+
+  .operator-bottom-link .parkly-sprite-icon {
+    width: 18px;
+    height: 18px;
+  }
+
+  .operator-bottom-link.is-active {
+    color: var(--color-primary);
+    background: var(--color-primary-light);
+    font-weight: 700;
+  }
+
+  .operator-app .operator-page-content {
+    padding: 16px 12px 24px;
+  }
+
+  .operator-app .operator-footer {
+    padding-bottom: 84px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .operator-app *, .operator-app *::before, .operator-app *::after {
+    transition-duration: 0s !important;
+    animation-duration: 0s !important;
   }
 }
 </style>

@@ -844,6 +844,14 @@ async function handleSendEmailVerification() {
 
           <!-- Quick Action Buttons -->
           <div class="identity-actions">
+            <router-link
+              v-if="user.role === 'operator' || user.role === 'admin'"
+              :to="user.role === 'operator' ? '/operator' : '/admin'"
+              class="identity-console-link"
+            >
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="14" y="14" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /></svg>
+              <span>{{ user.role === 'operator' ? 'Operator Dashboard' : 'Admin Dashboard' }}</span>
+            </router-link>
             <AppButton
               variant="secondary"
               size="sm"
@@ -4034,6 +4042,23 @@ async function handleSendEmailVerification() {
   background: rgba(239, 68, 68, 0.2) !important;
   border-color: #ef4444 !important;
 }
+
+.identity-console-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 38px;
+  padding: 0 16px;
+  border-radius: 999px;
+  color: #fff;
+  background: var(--color-primary, #0d9488);
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.identity-console-link:hover { filter: brightness(1.06); }
+.identity-console-link:focus-visible { outline: 3px solid rgba(13, 148, 136, .45); outline-offset: 2px; }
 
 .workspace-switch-banner {
   display: flex;
