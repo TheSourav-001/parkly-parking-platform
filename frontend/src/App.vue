@@ -43,6 +43,7 @@ function handleNavigate(targetId) {
     <AppSplashScreen />
 
     <Navbar
+      v-if="!route.path.startsWith('/admin')"
       @openSearch="handleOpenSearch"
       @navigate="handleNavigate"
     />
@@ -53,7 +54,7 @@ function handleNavigate(targetId) {
       </RouteErrorBoundary>
     </main>
 
-    <SiteFooter v-if="!isAuthRoute && !isProfileRoute && !isBookingRoute" />
+    <SiteFooter v-if="!isAuthRoute && !isProfileRoute && !isBookingRoute && !route.path.startsWith('/admin')" />
   </div>
 </template>
 

@@ -142,6 +142,29 @@ const routes = [
     meta: { title: 'List Your Parking — Parkly', isAuth: false },
   },
   {
+    path: '/admin/login',
+    name: 'AdminLogin',
+    component: () => import('../views/admin/AdminLoginView.vue'),
+    meta: { title: 'Admin Sign In — Parkly' },
+  },
+  {
+    path: '/admin',
+    component: () => import('../components/admin/AdminLayout.vue'),
+    meta: { requiresAuth: true, requiresAdmin: true, title: 'Admin Dashboard — Parkly' },
+    children: [
+      { path: '', name: 'AdminOverview', component: () => import('../views/admin/AdminOverviewView.vue'), meta: { title: 'Admin Overview — Parkly' } },
+      { path: 'facilities', name: 'AdminFacilities', component: () => import('../views/admin/AdminFacilitiesView.vue'), meta: { title: 'Facilities & Rates — Parkly Admin' } },
+      { path: 'master-data', name: 'AdminMasterData', component: () => import('../views/admin/AdminMasterDataView.vue'), meta: { title: 'Vehicles & Locations — Parkly Admin' } },
+      { path: 'bookings', name: 'AdminBookings', component: () => import('../views/admin/AdminBookingsView.vue'), meta: { title: 'Bookings — Parkly Admin' } },
+      { path: 'payments', name: 'AdminPayments', component: () => import('../views/admin/AdminPaymentsView.vue'), meta: { title: 'Payments & Invoices — Parkly Admin' } },
+      { path: 'users', name: 'AdminUsers', component: () => import('../views/admin/AdminUsersView.vue'), meta: { title: 'Users & Roles — Parkly Admin' } },
+      { path: 'enquiries', name: 'AdminEnquiries', component: () => import('../views/admin/AdminEnquiriesView.vue'), meta: { title: 'Operator Enquiries — Parkly Admin' } },
+      { path: 'reviews', name: 'AdminReviews', component: () => import('../views/admin/AdminReviewsView.vue'), meta: { title: 'Reviews Moderation — Parkly Admin' } },
+      { path: 'support', name: 'AdminSupport', component: () => import('../views/admin/AdminSupportView.vue'), meta: { title: 'Support & Newsletter — Parkly Admin' } },
+      { path: 'audit-logs', name: 'AdminAuditLogs', component: () => import('../views/admin/AdminAuditLogsView.vue'), meta: { title: 'Audit Logs & System — Parkly Admin' } },
+    ],
+  },
+  {
     path: '/:pathMatch(.*)*',
     redirect: '/',
   },
@@ -208,7 +231,15 @@ router.beforeEach(async (to, from, next) => {
 
   // Prevent unauthenticated users from visiting requiresAuth pages
   if (to.meta?.requiresAuth && !authStore.isAuthenticated) {
+    if (to.meta?.requiresAdmin) {
+      return next({ path: '/admin/login', query: { redirect: to.fullPath } })
+    }
     return next({ path: '/login', query: { redirect: to.fullPath } })
+  }
+
+  // Prevent non-admin users from visiting requiresAdmin pages
+  if (to.meta?.requiresAdmin && authStore.user?.role !== 'admin') {
+    return next({ path: '/admin/login', query: { redirect: to.fullPath } })
   }
 
   next()
