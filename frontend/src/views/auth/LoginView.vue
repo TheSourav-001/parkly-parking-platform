@@ -71,6 +71,36 @@ function validateForm() {
   return isValid
 }
 
+function getPostLoginRedirect(user, intendedRedirect) {
+  const defaultPath = user?.role === 'admin'
+    ? '/admin'
+    : user?.role === 'operator' && user.is_active
+      ? '/operator'
+      : '/'
+
+  if (
+    typeof intendedRedirect !== 'string' ||
+    !intendedRedirect.startsWith('/') ||
+    intendedRedirect.startsWith('//') ||
+    intendedRedirect.includes('\\')
+  ) {
+    return defaultPath
+  }
+
+  const target = router.resolve(intendedRedirect)
+  if (
+    !target.matched.length ||
+    target.meta.guestOnly ||
+    target.path === '/admin/login' ||
+    (target.meta.requiresAdmin && user?.role !== 'admin') ||
+    (target.meta.requiresOperator && !(user?.role === 'operator' && user.is_active))
+  ) {
+    return defaultPath
+  }
+
+  return target.fullPath
+}
+
 async function handleLogin() {
   if (isSubmitting.value) return
   if (!validateForm()) return
@@ -86,7 +116,7 @@ async function handleLogin() {
       remember: form.remember,
     })
 
-    router.push('/')
+    router.push(getPostLoginRedirect(authStore.user, route.query.redirect))
   } catch (err) {
     if (err.response?.status === 422 || err.response?.status === 401) {
       const responseErrors = err.response?.data?.errors

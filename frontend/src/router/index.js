@@ -266,6 +266,12 @@ const router = createRouter({
   },
 })
 
+function getRoleRedirect(user) {
+  if (user?.role === 'admin') return '/admin'
+  if (user?.role === 'operator' && user.is_active) return '/operator'
+  return '/'
+}
+
 // Route guard to handle guestOnly & requiresAuth routes and post-Google callback.
 router.beforeEach(async (to, from, next) => {
   const authStore = useAuthStore()
@@ -280,7 +286,11 @@ router.beforeEach(async (to, from, next) => {
 
   // Handle Google OAuth callback parameter on arrival at any route
   if (to.query.google === 'success') {
-    await authStore.handleGoogleCallback()
+    const authenticated = await authStore.handleGoogleCallback()
+    if (authenticated && authStore.isAuthenticated) {
+      return next({ path: getRoleRedirect(authStore.user), replace: true })
+    }
+
     // Clean up temporary google query parameter from URL
     const query = { ...to.query }
     delete query.google
@@ -289,7 +299,7 @@ router.beforeEach(async (to, from, next) => {
 
   // Prevent authenticated users from visiting guestOnly auth pages
   if (to.meta?.guestOnly && authStore.isAuthenticated) {
-    return next({ path: '/' })
+    return next({ path: getRoleRedirect(authStore.user) })
   }
 
   // Prevent unauthenticated users from visiting requiresAuth pages
