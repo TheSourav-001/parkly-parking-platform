@@ -777,6 +777,21 @@ async function handleSendEmailVerification() {
     </div>
 
     <div v-else-if="user" class="dashboard-container">
+      <!-- Role Workspace Switcher Banner for Operator / Admin -->
+      <div v-if="user.role === 'operator' || user.role === 'admin'" class="workspace-switch-banner">
+        <div class="workspace-switch-copy">
+          <span class="workspace-switch-eyebrow">{{ user.role === 'operator' ? 'OPERATOR CONSOLE' : 'ADMIN CONSOLE' }}</span>
+          <strong>{{ user.role === 'operator' ? 'Manage your parking facilities, live occupancy, pricing & bookings' : 'Manage platform users, facility approvals & system operations' }}</strong>
+          <p>You are currently viewing your personal Driver Profile &amp; Gate Passes. Switch back to your primary console anytime.</p>
+        </div>
+        <router-link :to="user.role === 'operator' ? '/operator' : '/admin'" class="workspace-switch-btn">
+          <span>{{ user.role === 'operator' ? 'Open Operator Dashboard' : 'Open Admin Dashboard' }}</span>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <path d="M5 12h14M13 5l7 7-7 7" />
+          </svg>
+        </router-link>
+      </div>
+
       <!-- ================= 1. CLEAN IDENTITY HEADER ================= -->
       <section class="identity-card">
         <div class="identity-content">
@@ -4018,5 +4033,64 @@ async function handleSendEmailVerification() {
 .identity-actions button:last-child:hover {
   background: rgba(239, 68, 68, 0.2) !important;
   border-color: #ef4444 !important;
+}
+
+.workspace-switch-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-bottom: 18px;
+  padding: 18px 22px;
+  border: 1px solid color-mix(in srgb, var(--color-primary, #0d9488) 32%, var(--color-border, #e2e8f0));
+  border-radius: 18px;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--color-primary, #0d9488) 10%, var(--color-surface, #fff)), var(--color-surface, #fff));
+  box-shadow: var(--shadow-sm);
+}
+
+.workspace-switch-copy {
+  display: grid;
+  gap: 4px;
+  max-width: 640px;
+}
+
+.workspace-switch-eyebrow {
+  color: var(--color-primary, #0d9488);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+}
+
+.workspace-switch-copy strong {
+  color: var(--color-text);
+  font-size: 15px;
+}
+
+.workspace-switch-copy p {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.workspace-switch-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 18px;
+  border-radius: 999px;
+  color: #fff;
+  background: var(--color-primary, #0d9488);
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: transform 0.15s ease, opacity 0.15s ease;
+}
+
+.workspace-switch-btn:hover {
+  opacity: 0.93;
+  transform: translateY(-1px);
 }
 </style>
