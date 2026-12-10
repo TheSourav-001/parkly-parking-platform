@@ -720,7 +720,7 @@ onBeforeUnmount(() => {
           </h1>
 
           <p class="hero-description">
-            Discover nearby parking spaces, compare prices, check availability, and book your parking spot effortlessly with Parkly.
+            Discover nearby parking spaces, compare prices, check availability, and book your parking spot with Parkly.
           </p>
 
           <div class="hero-ctas">

@@ -37,7 +37,7 @@ const steps = [
   {
     number: '4',
     title: 'Get Your Digital Pass',
-    subtitle: 'Effortless Entry',
+    subtitle: 'Direct Gate Entry',
     description: 'Receive your dynamic QR parking pass and Google Maps route. Drive up to the gate, scan, and park.',
     icon: 'qr-code',
   },
@@ -53,7 +53,7 @@ const steps = [
           <span class="eyebrow-dot" aria-hidden="true"></span>
           HOW PARKLY WORKS
         </div>
-        <h2 class="section-title">Parking in four effortless steps.</h2>
+        <h2 class="section-title">Parking in four simple steps.</h2>
         <p class="section-subtitle">
           Say goodbye to uncertain parking searches and stressful street meters.
         </p>

@@ -123,7 +123,7 @@ onUnmounted(() => {
         <section id="overview" class="doc-section">
           <h2>1. Privacy Commitment & Scope</h2>
           <p>
-            At Parkly ("we", "us", or "our"), safeguarding your personal details and vehicle telemetry is central to our mission of delivering seamless smart urban mobility. This Privacy Policy applies to personal data collected across the Parkly platform, mobile applications, parking partner gate systems, and customer support channels.
+            At Parkly ("we", "us", or "our"), safeguarding your personal details and vehicle telemetry is central to our mission of delivering reliable urban parking. This Privacy Policy applies to personal data collected across the Parkly platform, mobile applications, parking partner gate systems, and customer support channels.
           </p>
           <div class="highlight-box">
             <strong>Key Guarantee:</strong> Parkly never sells your personal identity, license plate records, or GPS trip histories to data brokers, ad networks, or unauthorized third parties.
