@@ -195,6 +195,7 @@ const navGroups = [
     label: 'ACCOUNT',
     items: [
       { to: '/admin/profile', label: 'My Profile', paths: ['M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2', 'M12 7a4 4 0 1 0 0-8 4 4 0 0 0 0 8z'] },
+      { to: '/', label: 'Site Preview', paths: ['M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z', 'M9 22V12h6v10'] },
     ],
   },
 ];
@@ -379,5 +380,10 @@ onMounted(() => {
   width: 8px;
   height: 8px;
   padding: 0;
+}
+.sidebar-footer-link {
+  margin-top: auto;
+  padding-top: 10px;
+  border-top: 1px solid var(--admin-border, rgba(15, 23, 42, 0.1));
 }
 </style>
