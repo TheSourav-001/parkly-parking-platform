@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 156 54" width="156" height="54">
+  <rect x="0.75" y="0.75" width="154.5" height="52.5" rx="8" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.5"/>
+  <!-- SSLCommerz Shield -->
+  <g transform="translate(12, 12)">
+    <path d="M14,2 L26,6 V15 C26,22 20,27 14,29 C8,27 2,22 2,15 V6 L14,2 Z" fill="#1C549D"/>
+    <path d="M9,15 L12.5,18.5 L20,11" stroke="#34D399" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  </g>
+  <!-- SSLCOMMERZ Wordmark -->
+  <text x="44" y="29" fill="#1C549D" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-weight="900" font-size="13.5" letter-spacing="-0.2">SSLCOMMERZ</text>
+  <text x="45" y="40" fill="#2BB673" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-weight="700" font-size="7.5" letter-spacing="0.4">SECURED GATEWAY</text>
+</svg>

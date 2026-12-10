@@ -13,6 +13,7 @@ import LocationDataUseView from '../views/legal/LocationDataUseView.vue'
 import ContactView from '../views/ContactView.vue'
 import OperatorEnquiryView from '../views/OperatorEnquiryView.vue'
 import { useAuthStore } from '../stores/auth'
+import { enterOperatorPreview, exitOperatorPreview, isOperatorPreviewMode } from '../services/operatorPreview'
 
 const routes = [
   {
@@ -38,6 +39,89 @@ const routes = [
   name: 'parking-details',
   component: () => import('../views/ParkingDetailsView.vue'),
   meta: { title: 'Parking Details — Parkly' },
+  },
+  {
+    path: '/parking/:id/reviews',
+    name: 'parking-reviews',
+    component: () => import('../views/ParkingReviewsView.vue'),
+    meta: { title: 'Parking Reviews — Parkly' },
+  },
+  {
+    path: '/notifications',
+    name: 'notifications',
+    component: () => import('../views/NotificationsView.vue'),
+    meta: { title: 'Notifications — Parkly', requiresAuth: true },
+  },
+  {
+    path: '/booking/:facilityId',
+    name: 'booking-details',
+    component: () => import('../views/booking/BookingDetailsView.vue'),
+    meta: { title: 'Reserve Parking — Parkly', requiresAuth: true },
+  },
+  {
+    path: '/booking/:bookingId/review',
+    name: 'booking-review',
+    component: () => import('../views/booking/BookingReviewView.vue'),
+    meta: { title: 'Review Booking — Parkly', requiresAuth: true },
+  },
+  {
+    path: '/booking/:bookingId/payment',
+    name: 'booking-payment',
+    component: () => import('../views/booking/BookingPaymentView.vue'),
+    meta: { title: 'Payment — Parkly', requiresAuth: true },
+  },
+  {
+    path: '/booking/:bookingId/confirmation',
+    name: 'booking-confirmation',
+    component: () => import('../views/booking/BookingSuccessView.vue'),
+    meta: { title: 'Booking Confirmed — Parkly', requiresAuth: true },
+  },
+  {
+    path: '/operator',
+    component: () => import('../layouts/OperatorDashboardLayout.vue'),
+    meta: {
+      requiresAuth: true,
+      requiresOperator: true,
+      operatorLayout: true,
+    },
+    children: [
+      {
+        path: '',
+        name: 'operator-overview',
+        component: () => import('../views/operator/OperatorOverviewView.vue'),
+        meta: { title: 'Overview — Parkly Operator', pageTitle: 'Overview' },
+      },
+      {
+        path: 'facilities',
+        name: 'operator-facilities',
+        component: () => import('../views/operator/OperatorFacilitiesView.vue'),
+        meta: { title: 'My Facilities — Parkly Operator', pageTitle: 'My Facilities' },
+      },
+      {
+        path: 'bookings',
+        name: 'operator-bookings',
+        component: () => import('../views/operator/OperatorBookingsView.vue'),
+        meta: { title: 'Bookings — Parkly Operator', pageTitle: 'Bookings' },
+      },
+      {
+        path: 'occupancy',
+        name: 'operator-occupancy',
+        component: () => import('../views/operator/OperatorOccupancyView.vue'),
+        meta: { title: 'Live Occupancy — Parkly Operator', pageTitle: 'Live Occupancy' },
+      },
+      {
+        path: 'availability',
+        name: 'operator-availability',
+        component: () => import('../views/operator/OperatorAvailabilityView.vue'),
+        meta: { title: 'Pricing & Availability — Parkly Operator', pageTitle: 'Pricing & Availability' },
+      },
+      {
+        path: 'settings',
+        name: 'operator-settings',
+        component: () => import('../views/operator/OperatorSettingsView.vue'),
+        meta: { title: 'Settings — Parkly Operator', pageTitle: 'Settings' },
+      },
+    ],
   },
   {
     path: '/profile',
@@ -112,6 +196,30 @@ const routes = [
     meta: { title: 'List Your Parking — Parkly', isAuth: false },
   },
   {
+    path: '/admin/login',
+    name: 'AdminLogin',
+    component: () => import('../views/admin/AdminLoginView.vue'),
+    meta: { title: 'Admin Sign In — Parkly' },
+  },
+  {
+    path: '/admin',
+    component: () => import('../components/admin/AdminLayout.vue'),
+    meta: { requiresAuth: true, requiresAdmin: true, title: 'Admin Dashboard — Parkly' },
+    children: [
+      { path: '', name: 'AdminOverview', component: () => import('../views/admin/AdminOverviewView.vue'), meta: { title: 'Admin Overview — Parkly' } },
+      { path: 'facilities', name: 'AdminFacilities', component: () => import('../views/admin/AdminFacilitiesView.vue'), meta: { title: 'Facilities & Rates — Parkly Admin' } },
+      { path: 'master-data', name: 'AdminMasterData', component: () => import('../views/admin/AdminMasterDataView.vue'), meta: { title: 'Vehicles & Locations — Parkly Admin' } },
+      { path: 'bookings', name: 'AdminBookings', component: () => import('../views/admin/AdminBookingsView.vue'), meta: { title: 'Bookings — Parkly Admin' } },
+      { path: 'payments', name: 'AdminPayments', component: () => import('../views/admin/AdminPaymentsView.vue'), meta: { title: 'Payments & Invoices — Parkly Admin' } },
+      { path: 'users', name: 'AdminUsers', component: () => import('../views/admin/AdminUsersView.vue'), meta: { title: 'Users & Roles — Parkly Admin' } },
+      { path: 'enquiries', name: 'AdminEnquiries', component: () => import('../views/admin/AdminEnquiriesView.vue'), meta: { title: 'Operator Enquiries — Parkly Admin' } },
+      { path: 'reviews', name: 'AdminReviews', component: () => import('../views/admin/AdminReviewsView.vue'), meta: { title: 'Reviews Moderation — Parkly Admin' } },
+      { path: 'support', name: 'AdminSupport', component: () => import('../views/admin/AdminSupportView.vue'), meta: { title: 'Support & Newsletter — Parkly Admin' } },
+      { path: 'audit-logs', name: 'AdminAuditLogs', component: () => import('../views/admin/AdminAuditLogsView.vue'), meta: { title: 'Audit Logs & System — Parkly Admin' } },
+      { path: 'profile', name: 'AdminProfile', component: () => import('../views/admin/AdminProfileView.vue'), meta: { title: 'Admin Profile & Security — Parkly Admin' } },
+    ],
+  },
+  {
     path: '/:pathMatch(.*)*',
     redirect: '/',
   },
@@ -158,9 +266,24 @@ const router = createRouter({
   },
 })
 
-// Route guard to handle guestOnly & requiresAuth routes and post-Google callback
+// Route guard to handle guestOnly & requiresAuth routes and post-Google callback.
 router.beforeEach(async (to, from, next) => {
   const authStore = useAuthStore()
+  const currentRole = authStore.userRole || authStore.user?.role
+  const isRealOperator = authStore.isAuthenticated && currentRole === 'operator'
+
+  if (import.meta.env.DEV && to.meta?.operatorLayout && to.query.preview === '1' && !isRealOperator) {
+    enterOperatorPreview()
+  } else if (!to.meta?.operatorLayout || isRealOperator) {
+    exitOperatorPreview()
+  }
+
+  // The local preview bypasses only the UI guard when explicitly entered (?preview=1).
+  const isLocalOperatorPreview =
+    import.meta.env.DEV &&
+    Boolean(to.meta?.operatorLayout) &&
+    !isRealOperator &&
+    (to.query.preview === '1' || isOperatorPreviewMode())
 
   // Handle Google OAuth callback parameter on arrival at any route
   if (to.query.google === 'success') {
@@ -173,12 +296,33 @@ router.beforeEach(async (to, from, next) => {
 
   // Prevent authenticated users from visiting guestOnly auth pages
   if (to.meta?.guestOnly && authStore.isAuthenticated) {
+    if (currentRole === 'operator') return next({ path: '/operator' })
+    if (currentRole === 'admin') return next({ path: '/admin' })
     return next({ path: '/' })
   }
 
   // Prevent unauthenticated users from visiting requiresAuth pages
-  if (to.meta?.requiresAuth && !authStore.isAuthenticated) {
+  if (to.meta?.requiresAuth && !authStore.isAuthenticated && !isLocalOperatorPreview) {
+    if (to.meta?.requiresAdmin) {
+      return next({ path: '/admin/login', query: { redirect: to.fullPath } })
+    }
     return next({ path: '/login', query: { redirect: to.fullPath } })
+  }
+
+  // Prevent non-admin users from visiting requiresAdmin pages
+  if (to.meta?.requiresAdmin && authStore.user?.role !== 'admin') {
+    return next({ path: '/admin/login', query: { redirect: to.fullPath } })
+  }
+
+  if (to.meta?.requiresOperator && !isLocalOperatorPreview) {
+    if (authStore.userRole !== 'operator') {
+      return next({ path: '/profile' })
+    }
+
+    if (!authStore.user?.is_active) {
+      await authStore.logout()
+      return next({ path: '/login', query: { account: 'inactive' } })
+    }
   }
 
   next()

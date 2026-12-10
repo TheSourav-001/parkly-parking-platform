@@ -15,6 +15,7 @@
 import { ref, computed, onMounted, nextTick } from 'vue'
 import AppButton from '../common/AppButton.vue'
 import ParklyMap from '../parking/ParklyMap.vue'
+import ParklyChatInterface from '../chat/ParklyChatInterface.vue'
 import { useSearchFiltersStore } from '../../stores/searchFilters'
 import { useRouter } from 'vue-router'
 import {
@@ -484,70 +485,12 @@ function openFacilityDetails(id) {
             </AppButton>
           </div>
 
-          <!-- Mode 2: Compact Inline AI Chatbot (Same Size as Search Card) -->
-          <div v-else class="search-ai-card">
-            <div ref="aiChatBodyRef" class="inline-ai-messages">
-              <div
-                v-for="msg in aiMessages"
-                :key="msg.id"
-                class="inline-msg-row"
-                :class="msg.role === 'user' ? 'is-user' : 'is-ai'"
-              >
-                <div class="inline-msg-bubble">
-                  <p class="inline-msg-text">{{ msg.content }}</p>
-                  <div v-if="msg.facilities && msg.facilities.length > 0" class="inline-ai-facs">
-                    <div v-for="fac in msg.facilities" :key="fac.id" class="inline-fac-pill">
-                      <span class="inline-fac-name">{{ fac.name }} (৳{{ fac.vehicle_rates?.[0]?.rate_amount || 50 }}/hr)</span>
-                      <div class="inline-fac-btns">
-                        <button type="button" class="inline-fac-btn" @click="previewAiFacilityOnMap(fac)">Map</button>
-                        <button type="button" class="inline-fac-btn is-primary" @click="router.push(`/parking/${fac.id}`)">Details →</button>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-              <div v-if="isAiSending" class="inline-msg-row is-ai">
-                <div class="inline-msg-bubble">Thinking...</div>
-              </div>
-            </div>
-
-            <div class="ai-input-wrapper">
-              <button
-                type="button"
-                class="inline-mic-btn"
-                :class="{ 'is-listening': isAiListening }"
-                title="Voice Input (Bangla / English)"
-                @click="toggleInlineVoice"
-              >
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
-                  <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
-                  <line x1="12" y1="19" x2="12" y2="22" />
-                </svg>
-              </button>
-              <select v-model="aiVoiceLang" class="inline-lang-sel" aria-label="Voice Language">
-                <option value="bn-BD">বাং</option>
-                <option value="en-US">EN</option>
-              </select>
-              <input
-                v-model="aiQuery"
-                type="text"
-                placeholder="যেকোনো ভাষায় লিখুন বা মাইকে বলুন..."
-                class="ai-input-control"
-                @keyup.enter="handleAiSubmit"
-              />
-              <AppButton
-                variant="primary"
-                size="sm"
-                pill
-                class="ai-submit-btn"
-                :disabled="isAiSending"
-                @click="handleAiSubmit"
-              >
-                Send
-              </AppButton>
-            </div>
-          </div>
+          <!-- Mode 2: Redesigned Ask Parkly AI Chat Interface -->
+          <ParklyChatInterface
+            v-else
+            :show-tabs="false"
+            @ai-search="(q) => emit('aiSearch', q)"
+          />
 
           <!-- Search Results List (Only shown in Direct Search mode) -->
           <div v-if="!isAiMode" class="discovery-results">

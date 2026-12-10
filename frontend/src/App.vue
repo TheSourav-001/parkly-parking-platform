@@ -16,6 +16,8 @@ const router = useRouter()
 
 const isAuthRoute = computed(() => Boolean(route.meta && route.meta.isAuth))
 const isProfileRoute = computed(() => route.name === 'profile')
+const isBookingRoute = computed(() => String(route.name || '').startsWith('booking-'))
+const isOperatorRoute = computed(() => Boolean(route.meta && route.meta.operatorLayout))
 
 function scrollOrNavigate(targetId) {
   const el = document.getElementById(targetId)
@@ -42,6 +44,7 @@ function handleNavigate(targetId) {
     <AppSplashScreen />
 
     <Navbar
+      v-if="!isOperatorRoute && !route.path.startsWith('/admin')"
       @openSearch="handleOpenSearch"
       @navigate="handleNavigate"
     />
@@ -52,7 +55,7 @@ function handleNavigate(targetId) {
       </RouteErrorBoundary>
     </main>
 
-    <SiteFooter v-if="!isAuthRoute && !isProfileRoute" />
+    <SiteFooter v-if="!isAuthRoute && !isProfileRoute && !isBookingRoute && !isOperatorRoute && !route.path.startsWith('/admin')" />
   </div>
 </template>
 

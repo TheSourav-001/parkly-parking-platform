@@ -19,6 +19,7 @@ class ParkingFacility extends Model
         'name',
         'slug',
         'address_text',
+        'contact_number',
         'latitude',
         'longitude',
         'description',
@@ -30,7 +31,7 @@ class ParkingFacility extends Model
     protected function casts(): array
     {
         return [
-            'latitude'  => 'decimal:7',
+            'latitude' => 'decimal:7',
             'longitude' => 'decimal:7',
             'is_active' => 'boolean',
         ];
@@ -59,6 +60,16 @@ class ParkingFacility extends Model
     public function division()
     {
         return $this->belongsTo(Location::class, 'division_id');
+    }
+
+    public function photos()
+    {
+        return $this->hasMany(FacilityPhoto::class, 'parking_facility_id');
+    }
+
+    public function reviews()
+    {
+        return $this->hasMany(Review::class, 'parking_facility_id');
     }
 
     public function creator()
