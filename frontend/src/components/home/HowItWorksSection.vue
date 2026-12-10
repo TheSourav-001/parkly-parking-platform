@@ -38,7 +38,7 @@ const steps = [
     number: '4',
     title: 'Get Your Digital Pass',
     subtitle: 'Effortless Entry',
-    description: 'Receive your dynamic QR parking pass and Google Maps route. Drive up to the gate, scan, and park seamlessly.',
+    description: 'Receive your dynamic QR parking pass and Google Maps route. Drive up to the gate, scan, and park.',
     icon: 'qr-code',
   },
 ]

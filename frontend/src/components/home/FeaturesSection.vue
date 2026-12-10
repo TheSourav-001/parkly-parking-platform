@@ -46,7 +46,7 @@ const features = [
     id: 'booking',
     step: '04',
     title: 'Easy Online Booking',
-    tag: 'SEAMLESS PASS',
+    tag: 'QR GATE PASS',
     description: 'Reserve your spot in two taps. Instant digital pass with QR code verification for automated gate check-in.',
     iconType: 'ticket',
     highlight: 'QR Pass',

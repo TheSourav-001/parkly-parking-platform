@@ -1189,7 +1189,8 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 10px;
   box-shadow: var(--shadow-card-elevated);
-  backdrop-filter: blur(8px);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
 }
 
 .card-pulse-indicator {
