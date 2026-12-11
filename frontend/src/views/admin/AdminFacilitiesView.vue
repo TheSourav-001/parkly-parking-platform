@@ -39,9 +39,9 @@
           <tr v-for="f in adminStore.facilities" :key="f.id">
             <td>
               <strong>{{ f.name }}</strong>
-              <div class="muted">{{ f.address }}</div>
+              <div class="muted">{{ f.address_text || f.address }}</div>
             </td>
-            <td>{{ f.location ? `${f.location.thana}, ${f.location.area}` : '—' }}</td>
+            <td>{{ f.location ? (f.location.name || `${f.location.thana}, ${f.location.area}`) : '—' }}</td>
             <td>
               <button class="badge-btn" :class="f.is_verified ? 'ok' : 'warn'" @click="adminStore.toggleVerifyFacility(f.id)">
                 {{ f.is_verified ? 'Verified' : 'Pending' }}
@@ -125,7 +125,7 @@ const openEdit = (f) => {
   editingId.value = f.id;
   form.value = {
     name: f.name,
-    address: f.address,
+    address: f.address_text || f.address || '',
     location_id: f.location_id,
     latitude: f.latitude,
     longitude: f.longitude,

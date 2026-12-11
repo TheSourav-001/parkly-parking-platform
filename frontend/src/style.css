@@ -438,6 +438,17 @@ img, video, svg {
   }
 }
 
+@media (max-width: 767px) {
+  html {
+    scrollbar-gutter: auto;
+  }
+}
+
+#app :where(.content-container, .parkly-app, .operator-app, .operator-main, .operator-page-content) {
+  min-width: 0;
+  max-width: 100%;
+}
+
 
 /* Opaque white across the entire light-mode homepage. */
 html:not([data-theme="dark"]) #app :is(.parkly-homepage, .parkly-homepage > section) {

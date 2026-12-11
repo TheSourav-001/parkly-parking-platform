@@ -439,6 +439,7 @@ onMounted(async () => {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 8px;
   padding-bottom: 12px;
   border-bottom: 1px solid var(--color-border);
 }
@@ -447,8 +448,14 @@ onMounted(async () => {
   display: flex;
   align-items: center;
   gap: 8px;
+  min-width: 0;
   font-size: 0.875rem;
   color: var(--color-text);
+}
+
+.mock-brand strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .mock-dot {
@@ -722,6 +729,8 @@ onMounted(async () => {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
 }
 
 .lifecycle-label {
@@ -749,6 +758,7 @@ onMounted(async () => {
   display: flex;
   align-items: center;
   gap: 6px;
+  min-width: 0;
   font-size: 0.72rem;
   font-weight: 600;
   padding: 6px 8px;
@@ -788,6 +798,33 @@ onMounted(async () => {
   .operators-grid {
     grid-template-columns: 1fr;
     gap: 40px;
+  }
+}
+
+@media (max-width: 480px) {
+  .dashboard-mock-card {
+    padding: 16px;
+  }
+
+  .mock-header {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .mock-badge {
+    margin-left: 16px;
+  }
+
+  .lifecycle-steps {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 5px;
+  }
+
+  .lc-step {
+    gap: 4px;
+    padding-inline: 5px;
+    font-size: 0.65rem;
+    overflow-wrap: anywhere;
   }
 }
 </style>

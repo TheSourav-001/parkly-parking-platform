@@ -251,4 +251,33 @@ onMounted(() => {
   color: var(--color-text-muted);
   margin: 0;
 }
+
+@media (max-width: 640px) {
+  .table-header-row {
+    display: none;
+  }
+
+  .table-data-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px 12px;
+    padding: 14px 16px;
+  }
+
+  .zone-info,
+  .zone-inventory {
+    min-width: 0;
+    flex-wrap: wrap;
+  }
+
+  .zone-cta {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    justify-self: end;
+  }
+
+  .table-view-btn {
+    white-space: nowrap;
+    padding-inline: 10px;
+  }
+}
 </style>

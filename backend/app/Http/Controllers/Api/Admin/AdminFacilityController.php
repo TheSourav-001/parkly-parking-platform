@@ -18,13 +18,13 @@ class AdminFacilityController extends Controller
 {
     public function index(Request $request)
     {
-        $query = ParkingFacility::with(['location:id,parent_id,name,name_en,type'])
+        $query = ParkingFacility::with(['location:id,name,type,slug,parent_id'])
             ->withCount(['bookings', 'reviews']);
 
         if ($search = $request->query('search')) {
             $query->where(function ($q) use ($search) {
                 $q->where('name', 'like', "%{$search}%")
-                    ->orWhere('address', 'like', "%{$search}%")
+                    ->orWhere('address_text', 'like', "%{$search}%")
                     ->orWhere('slug', 'like', "%{$search}%");
             });
         }
@@ -34,11 +34,11 @@ class AdminFacilityController extends Controller
         }
 
         if ($request->filled('is_verified')) {
-            $query->where('is_verified', filter_var($request->query('is_verified'), FILTER_VALIDATE_BOOLEAN));
+            $query->where('is_active', filter_var($request->query('is_verified'), FILTER_VALIDATE_BOOLEAN));
         }
 
         if ($thana = $request->query('thana')) {
-            $query->whereHas('location', fn ($q) => $q->where('thana', $thana));
+            $query->whereHas('location', fn ($q) => $q->where('name', $thana));
         }
 
         $facilities = $query->latest()->paginate((int) $request->query('per_page', 15));
@@ -69,24 +69,20 @@ class AdminFacilityController extends Controller
         $validated = $request->validate([
             'name' => 'required|string|max:255',
             'slug' => 'nullable|string|max:255|unique:parking_facilities,slug',
-            'address' => 'required|string|max:500',
+            'address' => 'required_without:address_text|string|max:500',
+            'address_text' => 'required_without:address|string|max:500',
             'location_id' => 'required|exists:locations,id',
             'latitude' => 'required|numeric|between:-90,90',
             'longitude' => 'required|numeric|between:-180,180',
-            'facility_type' => 'nullable|string|max:100',
-            'operating_hours' => 'nullable|string|max:255',
-            'contact_phone' => 'nullable|string|max:50',
+            'contact_number' => 'nullable|string|max:50',
             'place_id' => 'nullable|string|max:255',
-            'gate_entry' => 'nullable|string|max:255',
-            'height_restriction' => 'nullable|string|max:100',
-            'vehicle_restriction' => 'nullable|string|max:255',
-            'accessibility_info' => 'nullable|string|max:255',
-            'amenities' => 'nullable|array',
+            'description' => 'nullable|string|max:1000',
             'is_active' => 'boolean',
-            'is_verified' => 'boolean',
         ]);
 
-        $validated['slug'] = $validated['slug'] ?: Str::slug($validated['name']) . '-' . Str::random(4);
+        $validated['address_text'] = $validated['address_text'] ?? $validated['address'];
+        unset($validated['address']);
+        $validated['slug'] = !empty($validated['slug']) ? $validated['slug'] : Str::slug($validated['name']) . '-' . Str::random(4);
         $facility = ParkingFacility::create($validated);
 
         AuditLogService::record($request, 'facility.create', 'ParkingFacility', $facility->id, null, $facility->toArray());
@@ -107,12 +103,14 @@ class AdminFacilityController extends Controller
             'name' => 'sometimes|string|max:255',
             'slug' => 'sometimes|string|max:255|unique:parking_facilities,slug,' . $facility->id,
             'address' => 'sometimes|string|max:500',
+            'address_text' => 'sometimes|string|max:500',
             'location_id' => 'sometimes|exists:locations,id',
             'latitude' => 'sometimes|numeric|between:-90,90',
             'longitude' => 'sometimes|numeric|between:-180,180',
             'facility_type' => 'nullable|string|max:100',
             'operating_hours' => 'nullable|string|max:255',
             'contact_phone' => 'nullable|string|max:50',
+            'contact_number' => 'nullable|string|max:50',
             'place_id' => 'nullable|string|max:255',
             'gate_entry' => 'nullable|string|max:255',
             'height_restriction' => 'nullable|string|max:100',
@@ -120,8 +118,16 @@ class AdminFacilityController extends Controller
             'accessibility_info' => 'nullable|string|max:255',
             'amenities' => 'nullable|array',
             'is_active' => 'boolean',
-            'is_verified' => 'boolean',
         ]);
+
+        if (isset($validated['address'])) {
+            $validated['address_text'] = $validated['address'];
+            unset($validated['address']);
+        }
+        if (isset($validated['contact_phone'])) {
+            $validated['contact_number'] = $validated['contact_phone'];
+            unset($validated['contact_phone']);
+        }
 
         $facility->update($validated);
         Cache::forget("parkly_facility_details_{$facility->id}");

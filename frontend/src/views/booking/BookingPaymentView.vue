@@ -1638,4 +1638,15 @@ onMounted(loadBooking)
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+@media (max-width: 960px) {
+  .pm-page { padding: 18px clamp(12px, 4vw, 24px) 48px; }
+  .pm-wrap { width: 100%; min-width: 0; }
+  .pm-wrap :is(section, article, form, fieldset, aside) { min-width: 0; }
+  .pm-wrap :is(input, select, textarea, button) { max-width: 100%; }
+  .pm-wrap :is(h1, h2, h3, p, strong) { overflow-wrap: anywhere; }
+}
+@media (max-width: 600px) {
+  .pm-card { padding: 18px 16px; border-radius: 18px; }
+  .pm-wrap :is(.booking-summary-card, .summary-card) { position: static; width: 100%; }
+}
 </style>
