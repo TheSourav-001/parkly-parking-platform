@@ -735,6 +735,9 @@ onUnmounted(() => {
 }
 
 .mobile-drawer-pill {
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   width: 100%;
   max-width: 480px;
   background-color: var(--color-surface);
@@ -838,6 +841,10 @@ onUnmounted(() => {
 
 /* Responsive: Hide desktop links on tablet/mobile */
 @media (max-width: 992px) {
+  .mobile-menu-btn {
+    display: inline-flex;
+  }
+
   .nav-links {
     display: none;
   }
@@ -962,5 +969,14 @@ onUnmounted(() => {
   font-weight: 600;
   color: #0e7a66;
   text-decoration: none;
+}
+@media (max-width: 640px) {
+  .notif-popover {
+    position: fixed;
+    inset: 72px 12px auto;
+    width: auto;
+    max-height: calc(100dvh - 84px);
+    overflow-y: auto;
+  }
 }
 </style>

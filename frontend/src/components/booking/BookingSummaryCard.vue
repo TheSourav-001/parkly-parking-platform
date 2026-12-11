@@ -115,11 +115,13 @@ defineEmits(['submit'])
 .booking-summary-card {
   background: var(--color-surface, #ffffff);
   border: 1px solid var(--color-border, #e2e8f0);
-  border-radius: 16px;
+  border-radius: var(--card-radius);
   padding: 22px;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.04);
+  box-shadow: var(--card-shadow);
   position: sticky;
   top: 96px;
+  border-block-start: 3px solid var(--color-primary);
+  font-variant-numeric: tabular-nums;
 }
 
 .summary-head {

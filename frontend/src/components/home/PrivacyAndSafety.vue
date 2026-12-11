@@ -114,7 +114,7 @@ const safetyPillars = [
     <div class="safety-container">
       <SectionHeader
         eyebrow="Privacy & Integrity"
-        title="Transparent Policies, Zero Misleading Promises"
+        title="Your location, payment and privacy"
         subtitle="See how Parkly protects your location, payments, and data — with honest real-world garage reporting."
       />
 

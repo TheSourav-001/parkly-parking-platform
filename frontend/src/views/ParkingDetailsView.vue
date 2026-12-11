@@ -2,6 +2,7 @@
 import { ref, computed, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import api from '../services/api'
+import PhotoMorphCard from '../components/ui/PhotoMorphCard.vue'
 import ParklyMap from '../components/parking/ParklyMap.vue'
 import SpriteIcons from '../components/icons/SpriteIcons.vue'
 import Icon from '../components/icons/Icon.vue'
@@ -631,29 +632,14 @@ watch(
 
       <template v-else-if="facility">
 
-        <!-- Page heading -->
-        <section class="page-heading">
-          <div>
-            <span class="eyebrow">PARKLY PARKING DIRECTORY</span>
-            <h1>Parking Details</h1>
-            <p>Everything you need to know before choosing your parking space.</p>
-          </div>
-
-          <div class="heading-tag">
-            <span class="live-dot"></span>
-            Facility Information
-          </div>
-        </section>
-
-        <!-- B. Facility overview Hero Card (Image 2 Design) -->
-        <section class="facility-hero">
+        <section class="facility-hero" aria-labelledby="facility-name">
+          <img v-if="galleryImages.length" class="facility-cover" :src="galleryImages[0].src" alt="" />
           <div class="hero-content">
             <div class="hero-brand-row">
-              <div class="hero-p-badge" aria-hidden="true">P</div>
               <div class="hero-title-group">
-                <span class="facility-category">PARKING FACILITY</span>
+                <span class="facility-category">PARKLY / FACILITY DIRECTORY</span>
                 <div class="hero-name-line">
-                  <h2>{{ facility.name || 'Parking Facility' }}</h2>
+                  <h1 id="facility-name">{{ facility.name || 'Parking Facility' }}</h1>
                   <span v-if="facility.is_verified || facility.verification_status === 'verified'" class="verified-inline-badge">
                     ✓ Verified Facility
                   </span>
@@ -746,96 +732,87 @@ watch(
           </div>
         </section>
 
-        <!-- C. Facility Photo Gallery -->
-        <section class="gallery-section">
-          <div class="gallery-heading">
-            <div>
-              <h2>Facility Gallery</h2>
-              <p>Take a closer look at the parking facilities.</p>
+        <nav class="facility-index" aria-label="Facility sections">
+          <a href="#facility-photos">Photos</a>
+          <a href="#facility-directions">Directions</a>
+          <a href="#facility-rates">Rates</a>
+          <a href="#facility-access">Entry &amp; access</a>
+          <a href="#facility-reviews">Reviews</a>
+        </nav>
+
+        <div class="facility-overview">
+          <!-- C. Facility Photo Gallery -->
+          <section id="facility-photos" class="gallery-section">
+            <div class="gallery-heading">
+              <div>
+                <h2>Facility Gallery</h2>
+
+              </div>
+
+              <span class="gallery-count">
+                {{ galleryImages.length }} {{ galleryImages.length === 1 ? 'Photo' : 'Photos' }}
+              </span>
             </div>
 
-            <span class="gallery-count">
-              {{ galleryImages.length }} {{ galleryImages.length === 1 ? 'Photo' : 'Photos' }}
-            </span>
-          </div>
+            <PhotoMorphCard
+              v-if="activeImage"
+              :image="activeImage"
+              :title="activeImage.label"
+              :description="facility.name"
+              :position="activeImageIndex + 1"
+              :count="galleryImages.length"
+              @previous="prevLightbox"
+              @next="nextLightbox"
+              @expand="openLightbox(activeImageIndex)"
+            />
+            <div v-else class="empty-card">
+              No facility photos have been uploaded yet.
+            </div>
+          </section>
 
-          <div v-if="galleryImages.length" class="photo-gallery">
-            <div class="gallery-main" @click="openLightbox(activeImageIndex)">
-              <img
-                :src="activeImage.src"
-                :alt="activeImage.alt"
-                class="main-gallery-image"
-                loading="lazy"
-              />
-              <div class="image-caption">
-                <span>{{ activeImage.label }}</span>
-                <span>Click to expand</span>
+          <!-- D. About This Facility Strip -->
+          <section class="about-strip-card">
+            <div class="about-strip-item">
+              <span class="detail-icon" aria-hidden="true">i</span>
+              <div>
+                <strong>About this facility</strong>
+                <p>{{ facility.description || 'Registered parking facility listed in the Parkly directory.' }}</p>
               </div>
             </div>
 
-            <div v-if="galleryImages.length > 1" class="gallery-thumbnails">
-              <button
-                v-for="(image, index) in galleryImages.slice(1, 4)"
-                :key="image.src + index"
-                type="button"
-                class="gallery-thumbnail"
-                :class="{ active: activeImageIndex === index + 1 }"
-                @click="activeImageIndex = index + 1"
-                @dblclick="openLightbox(index + 1)"
-                :aria-label="`View ${image.label}`"
-              >
-                <img :src="image.src" :alt="image.alt" loading="lazy" />
-              </button>
+            <div class="about-strip-item">
+              <span class="detail-icon" aria-hidden="true">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/>
+                </svg>
+              </span>
+              <div>
+                <small>Facility Address</small>
+                <strong>{{ formatAddress() }}</strong>
+              </div>
             </div>
-          </div>
 
-          <div v-else class="empty-card">
-            No facility photos have been uploaded yet.
-          </div>
-        </section>
-
-        <!-- D. About This Facility Strip -->
-        <section class="about-strip-card">
-          <div class="about-strip-item">
-            <span class="detail-icon" aria-hidden="true">i</span>
-            <div>
-              <strong>About this facility</strong>
-              <p>{{ facility.description || 'Registered parking facility listed in the Parkly directory.' }}</p>
+            <div class="about-strip-item">
+              <span class="detail-icon" aria-hidden="true">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/>
+                </svg>
+              </span>
+              <div>
+                <small>Contact Number</small>
+                <span class="pill-muted">{{ facility.phone || facility.contact_number || 'Not provided' }}</span>
+              </div>
             </div>
-          </div>
-
-          <div class="about-strip-item">
-            <span class="detail-icon" aria-hidden="true">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/>
-              </svg>
-            </span>
-            <div>
-              <small>Facility Address</small>
-              <strong>{{ formatAddress() }}</strong>
-            </div>
-          </div>
-
-          <div class="about-strip-item">
-            <span class="detail-icon" aria-hidden="true">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/>
-              </svg>
-            </span>
-            <div>
-              <small>Contact Number</small>
-              <span class="pill-muted">{{ facility.phone || facility.contact_number || 'Not provided' }}</span>
-            </div>
-          </div>
-        </section>
+          </section>
+        </div>
 
         <!-- E. Location & Directions + F. Parking Rates -->
         <section class="two-col-row">
           <div class="panel-card">
             <div class="panel-head">
               <div>
-                <h2>Location & Directions</h2>
-                <p>Find the facility on map and get directions easily.</p>
+                <h2 id="facility-directions">Location & Directions</h2>
+                <p>Plan your route to the entrance.</p>
               </div>
             </div>
 
@@ -873,7 +850,7 @@ watch(
           <div class="panel-card">
             <div class="panel-head">
               <div>
-                <h2>Parking Rates</h2>
+                <h2 id="facility-rates">Parking Rates</h2>
                 <p>Choose the rate applicable to your vehicle.</p>
               </div>
               <div class="period-tabs" role="tablist">
@@ -980,7 +957,7 @@ watch(
         </section>
 
         <!-- I. Entry & Access Information -->
-        <section class="access-card">
+        <section id="facility-access" class="access-card">
           <div class="access-layout">
             <div v-if="galleryImages[1] || galleryImages[0]" class="access-thumb">
               <img :src="(galleryImages[1] || galleryImages[0]).src" alt="Facility Entry" loading="lazy" />
@@ -1028,7 +1005,7 @@ watch(
         <section class="two-col-row">
           <div class="panel-card">
             <div class="panel-head">
-              <h2>Reviews &amp; Ratings</h2>
+              <h2 id="facility-reviews">Reviews &amp; Ratings</h2>
               <router-link :to="`/parking/${facility.id}/reviews`" class="rv-view-all">
                 View All Reviews <Icon name="arrow" />
               </router-link>
@@ -1099,8 +1076,8 @@ watch(
               </svg>
             </div>
             <div class="booking-content">
-              <h2>Ready to book your parking space?</h2>
-              <p>Reserve your spot now and enjoy a hassle-free parking experience.</p>
+              <h2>Book a space at {{ facility.name || 'this facility' }}</h2>
+              <p>Choose your vehicle and parking time.</p>
             </div>
           </div>
 
@@ -1516,7 +1493,7 @@ watch(
   position: relative;
   z-index: 2;
   flex: 0 1 420px;
-  min-width: 300px;
+  min-width: min(300px, 100%);
   max-width: 420px;
   padding: 15px;
   border: 1px solid rgba(255, 255, 255, .16);
@@ -1807,6 +1784,10 @@ watch(
   align-items: flex-start;
   gap: 15px;
   margin-bottom: 19px;
+  font-family: var(--font-display);
+  font-weight: 500;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
 }
 
 .section-number {
@@ -2967,12 +2948,13 @@ watch(
 .panel-card {
   background: var(--color-surface, #ffffff);
   border: 1px solid var(--color-border, #e2e8f0);
-  border-radius: 18px;
+  border-radius: var(--card-radius);
   padding: 20px;
   height: 100%;
   display: flex;
   flex-direction: column;
   gap: 14px;
+  box-shadow: var(--card-shadow);
 }
 
 .panel-head {
@@ -3358,6 +3340,80 @@ watch(
   .two-col-row,
   .access-specs-grid {
     grid-template-columns: 1fr;
+  }
+}
+/* Facility masthead and in-page directory */
+.facility-cover {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: .32;
+  mask-image: linear-gradient(100deg, transparent, black 80%);
+  pointer-events: none;
+}
+.hero-name-line h1 {
+  margin: 0;
+  color: white;
+  font: 500 clamp(2.1rem, 4.3vw, 3.6rem)/1.04 var(--font-display);
+  letter-spacing: -.04em;
+  overflow-wrap: anywhere;
+}
+.facility-hero {
+  padding: clamp(20px, 4vw, 48px);
+  border-radius: 14px;
+  box-shadow: none;
+}
+.hero-live-panel {
+  background: #103e35;
+  min-width: 0;
+}
+.facility-index {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 clamp(14px, 3vw, 36px);
+  margin-block: 12px 28px;
+  border-bottom: 1px solid var(--color-border);
+}
+.facility-index a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--color-text);
+  font-size: .875rem;
+  font-weight: 600;
+}
+.facility-index a:hover { color: var(--color-primary); }
+[id^="facility-"] { scroll-margin-top: 100px; }
+.gallery-main { border: 0; padding: 0; }
+.gallery-main:only-child { grid-column: 1 / -1; }
+.details-container :is(.panel-head, .gallery-heading, .access-header) h2 {
+  font: 500 clamp(1.35rem, 2.4vw, 1.9rem)/1.15 var(--font-display);
+  letter-spacing: -.025em;
+}
+@media (max-width: 700px) {
+  .facility-index { column-gap: 18px; }
+  .facility-cover { mask-image: linear-gradient(black, transparent 70%); }
+  .hero-live-panel { flex-basis: auto; width: 100%; }
+}
+.facility-overview {
+  display: grid;
+  gap: clamp(14px, 2vw, 26px);
+  margin-block: 20px 32px;
+}
+.facility-overview .gallery-section,
+.facility-overview .about-strip-card { margin: 0; min-width: 0; }
+@media (min-width: 901px) {
+  .facility-overview { grid-template-columns: minmax(0, 2fr) minmax(250px, 1fr); }
+  .facility-overview .about-strip-card {
+    grid-template-columns: 1fr;
+    align-content: center;
+    padding: clamp(20px, 3vw, 36px);
+  }
+  .facility-overview .about-strip-item + .about-strip-item {
+    padding-top: 20px;
+    border-top: 1px solid var(--glass-border);
   }
 }
 </style>

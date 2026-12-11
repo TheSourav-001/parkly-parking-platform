@@ -413,11 +413,12 @@ watch(
 .result-card {
   background: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-radius: 16px;
+  border-radius: 10px;
   padding: 16px;
   cursor: pointer;
-  transition: all var(--transition-fast);
+  transition: background-color var(--transition-fast), border-color var(--transition-fast), box-shadow var(--transition-fast);
   outline: none;
+  border-inline-start-width: 3px;
 }
 
 .result-card:hover {
@@ -431,6 +432,7 @@ watch(
 }
 
 .result-card.is-selected {
+  border-inline-start-width: 5px;
   border-color: var(--color-primary);
   background: var(--color-primary-light);
   box-shadow: var(--shadow-sm);

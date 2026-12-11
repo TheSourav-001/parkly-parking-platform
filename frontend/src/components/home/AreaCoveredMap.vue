@@ -122,7 +122,7 @@ onUnmounted(() => {
     <div class="area-container">
       <SectionHeader
         eyebrow="Area Covered"
-        title="Real Dhaka City Parking Coverage Map"
+        title="Explore the coverage map"
         :subtitle="`Parkly covers ${totalZones} major Dhaka zones with ${totalHubs} parking hubs. Click any Parkly logo pin on the Dhaka map to search that area.`"
       />
 

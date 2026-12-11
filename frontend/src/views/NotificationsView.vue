@@ -190,8 +190,9 @@ onUnmounted(() => {
 .notif-card {
   background: var(--color-surface, #ffffff);
   border: 1px solid var(--color-border, #e3ebe8);
-  border-radius: 18px;
+  border-radius: var(--card-radius);
   padding: 20px;
+  box-shadow: var(--card-shadow);
 }
 .notif-tabs {
   display: flex;
@@ -276,6 +277,8 @@ onUnmounted(() => {
 .prefs-card {
   display: grid;
   gap: 12px;
+  border-radius: var(--card-radius);
+  box-shadow: var(--card-shadow);
 }
 .prefs-card h2 {
   margin: 0;

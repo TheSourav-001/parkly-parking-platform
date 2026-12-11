@@ -365,6 +365,9 @@ onMounted(loadOverview)
   display: grid;
   gap: 8px;
   padding: 18px;
+  border-radius: 8px;
+  border-block-start: 2px solid var(--card-rule);
+  font-variant-numeric: tabular-nums;
 }
 
 .metric-card-top {

@@ -65,6 +65,16 @@
   max-width: 1320px;
 }
 
+.admin-page :is(.panel, .table-card, .kpi-card) {
+  background-color: var(--admin-sidebar-bg);
+  border-radius: var(--card-radius);
+  box-shadow: var(--card-shadow);
+}
+
+.admin-page :is(th, td) {
+  font-variant-numeric: tabular-nums;
+}
+
 .admin-page .page-header {
   display: flex;
   justify-content: space-between;

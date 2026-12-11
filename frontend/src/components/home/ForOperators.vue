@@ -2,7 +2,7 @@
 /**
  * ForOperators Component — Interactive Visual Storytelling & Live Operator Console
  *
- * Explains "List Your Space, Update Slots & Manage Reservations" through:
+ * Explains "Manage your garage" through:
  * 1. Interactive 4-step visual storytelling (no step forced/pre-selected; hover or click to explore).
  * 2. Live 24-bay visual parking lot grid that animates as slots change.
  * 3. Real updated platform metrics synced from /api/v1/facilities (or dhakaFacilities fallback).
@@ -104,7 +104,7 @@ onMounted(async () => {
         <div class="operators-content">
           <SectionHeader
             eyebrow="Commercial Garages & Facility Owners"
-            title="List Your Space, Update Slots & Manage Reservations"
+            title="Manage your garage"
             subtitle="See how garage owners manage slots, rates, and gate passes in real time — without expensive hardware."
             :centered="false"
           />
@@ -427,12 +427,12 @@ onMounted(async () => {
 .dashboard-mock-card {
   background-color: var(--color-bg);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-xl, 16px);
+  border-radius: var(--card-radius);
   padding: 24px;
   display: flex;
   flex-direction: column;
   gap: 16px;
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--card-shadow);
 }
 
 .mock-header {

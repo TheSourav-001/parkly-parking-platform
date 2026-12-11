@@ -105,6 +105,7 @@ const lampOpacity = computed(() => {
   return Math.min(1, (p - 0.65) / 0.15)
 })
 
+let trigger = null
 let ctx = null
 
 onMounted(() => {
@@ -112,10 +113,11 @@ onMounted(() => {
   if (isReducedMotion.value) return
 
   ctx = gsap.context(() => {
-    ScrollTrigger.create({
+    trigger = ScrollTrigger.create({
       trigger: storyWrapperRef.value,
-      start: 'top top',
-      end: 'bottom bottom',
+      start: () => 'top ' + getComputedStyle(storyWrapperRef.value.firstElementChild).top,
+      end: () => '+=' + (storyWrapperRef.value.offsetHeight - storyWrapperRef.value.firstElementChild.offsetHeight),
+      invalidateOnRefresh: true,
       scrub: 0.4,
       onUpdate: (self) => {
         scrollProgress.value = self.progress
@@ -139,8 +141,8 @@ onBeforeUnmount(() => {
 
 function scrollToStep(idx) {
   if (!storyWrapperRef.value || isReducedMotion.value) return
-  const rect = storyWrapperRef.value.getBoundingClientRect()
-  const scrollY = window.scrollY + rect.top + (idx / 6) * rect.height
+  if (!trigger) return
+  const scrollY = trigger.start + (trigger.end - trigger.start) * ((idx + 0.5) / steps.length)
   window.scrollTo({ top: scrollY, behavior: 'smooth' })
 }
 </script>
@@ -151,7 +153,7 @@ function scrollToStep(idx) {
     <div class="story-static-header">
       <SectionHeader
         eyebrow="The Parkly Journey"
-        title="From search to parking, in six simple steps"
+        title="From search to arrival"
         subtitle="Scroll down to explore how Parkly guides you from location discovery to staff-verified parking."
       />
     </div>
@@ -179,8 +181,18 @@ function scrollToStep(idx) {
             fill="none"
             xmlns="http://www.w3.org/2000/svg"
             class="scene-svg"
-            preserveAspectRatio="xMidYMax slice"
+            preserveAspectRatio="xMidYMax meet"
           >
+            <defs>
+              <pattern id="journey-curb" width="72" height="8" patternUnits="userSpaceOnUse">
+                <path d="M0 0h36v8H0z" fill="#6d877f" />
+                <path d="M36 0h36v8H36z" fill="#e6eee9" />
+              </pattern>
+            </defs>
+            <g class="passing-clouds" fill="#fff" opacity=".33" aria-hidden="true">
+              <path d="M560 351q4-13 18-12 6-25 31-19 15 2 21 18 16-2 23 13z"/>
+              <path d="M921 285q7-12 19-10 5-20 25-17 16 1 20 16 14-1 21 11z"/>
+            </g>
             <!-- Celestial: Sun/Moon positioned in right sky to avoid header & card -->
             <g :transform="`translate(${1180 - scrollProgress * 150}, ${320 + scrollProgress * 90})`">
               <!-- Sun (Day/Sunset) -->
@@ -240,8 +252,10 @@ function scrollToStep(idx) {
             <!-- Curb Sidewalk -->
             <rect x="0" y="684" width="1600" height="18" fill="#64748B" opacity="0.3" />
 
+            <rect x="0" y="696" width="1600" height="6" fill="url(#journey-curb)" />
+
             <!-- Dual-Lane Road Surface -->
-            <rect x="0" y="702" width="1600" height="148" fill="#1E293B" />
+            <rect class="journey-asphalt" x="0" y="702" width="1600" height="148" fill="#1E293B" />
 
             <!-- Animated Lane Divider Dashes (Road movement) -->
             <g class="animated-lane-dashes">
@@ -466,7 +480,7 @@ function scrollToStep(idx) {
   top: var(--nav-h, 72px);
   width: 100%;
   height: calc(100svh - var(--nav-h, 72px));
-  min-height: 540px;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -481,10 +495,19 @@ function scrollToStep(idx) {
   z-index: 1;
 }
 
+/* Size the illustration from street width. Surplus height is sky above it. */
 .scene-svg {
+  position: absolute;
+  inset: auto 0 0;
   width: 100%;
-  height: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
   display: block;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .passing-clouds { animation: journey-breeze 24s ease-in-out infinite alternate; }
+  @keyframes journey-breeze { to { transform: translateX(68px); } }
 }
 
 /* Animated Wheels & Road Dashes */
@@ -555,9 +578,9 @@ function scrollToStep(idx) {
 .panel-card {
   background-color: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-xl, 16px);
+  border-radius: var(--card-radius);
   padding: 20px 24px;
-  box-shadow: 0 10px 25px -4px rgba(0, 0, 0, 0.08);
+  box-shadow: var(--card-shadow);
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -635,11 +658,39 @@ function scrollToStep(idx) {
 }
 
 /* Mobile & Tablet Optimizations */
+@media (max-width: 1024px), (max-height: 600px) {
+  .scroll-story-outer { height: 350svh; }
+  .sticky-stage {
+    height: auto;
+    max-height: calc(100svh - var(--nav-h, 72px));
+    overflow-y: auto;
+  }
+  .scene-canvas-wrapper {
+    position: relative;
+    inset: auto;
+    order: 1;
+    aspect-ratio: 16 / 9;
+    height: auto;
+    max-height: 48svh;
+    flex: none;
+  }
+  .sky-docked-panel {
+    position: relative;
+    inset: auto;
+    max-height: none;
+    width: 100%;
+    padding: 8px clamp(12px, 4vw, 42px);
+  }
+  .rail-dot-btn {
+    min-width: 28px;
+    height: 28px;
+    background-clip: content-box;
+    border: 8px solid transparent;
+  }
+}
 @media (max-width: 768px) {
   .sky-docked-panel {
-    top: 12px;
-    left: 12px;
-    right: 12px;
+    inset: auto;
     width: auto;
   }
 

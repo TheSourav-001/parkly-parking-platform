@@ -447,11 +447,13 @@ function printInvoice() {
 .invoice-sheet {
   background: #ffffff;
   color: #0f172a;
-  border-radius: 12px;
+  border-radius: var(--card-radius);
   padding: 28px 34px 30px;
-  box-shadow: 0 20px 45px rgba(0, 0, 0, 0.22);
+  box-shadow: var(--card-shadow);
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   overflow-y: auto;
+  border-block-start: 3px solid var(--color-primary);
+  font-variant-numeric: tabular-nums;
 }
 
 .top-accent-bar {

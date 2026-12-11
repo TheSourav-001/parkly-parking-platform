@@ -176,7 +176,7 @@ onBeforeUnmount(() => {
     <div class="deck-static-header">
       <SectionHeader
         eyebrow="Vehicle Classes"
-        title="Pay only for what you park"
+        title="Parking rates by vehicle"
         subtitle="Fees are calculated on the server from each facility's configured rates."
       />
 

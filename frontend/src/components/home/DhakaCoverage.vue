@@ -59,7 +59,7 @@ onMounted(() => {
     <div class="coverage-container">
       <SectionHeader
         eyebrow="Coverage Hubs"
-        title="Official Dhaka Parking Networks"
+        title="Parking by neighbourhood"
         subtitle="Parkly connects verified parking inventory across key metropolitan business, civic, and transit districts."
       />
 
@@ -131,9 +131,11 @@ onMounted(() => {
 .coverage-table-card {
   background: var(--color-bg);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-xl, 16px);
+  border-radius: 8px;
   overflow: hidden;
   margin-bottom: 32px;
+  border-block-start: 2px solid var(--card-rule);
+  font-variant-numeric: tabular-nums;
 }
 
 .table-header-row {

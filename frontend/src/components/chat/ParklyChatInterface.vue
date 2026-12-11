@@ -581,8 +581,8 @@ onBeforeUnmount(() => {
   margin: 0 auto;
   background: var(--color-surface, #ffffff);
   border: 1px solid var(--color-border, #dce8e3);
-  border-radius: 22px;
-  box-shadow: var(--shadow-card-elevated, 0 12px 36px rgba(15, 23, 42, 0.06));
+  border-radius: var(--card-radius);
+  box-shadow: var(--card-shadow);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -795,6 +795,8 @@ onBeforeUnmount(() => {
   justify-content: space-between;
   align-items: center;
   gap: 10px;
+  border-inline-start-width: 3px;
+  transition: background-color var(--transition-fast), border-color var(--transition-fast), box-shadow var(--transition-fast);
 }
 
 .fac-mini-info {

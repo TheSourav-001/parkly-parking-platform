@@ -270,14 +270,16 @@ defineProps({
 }
 
 .notched-title {
-  font-family: var(--font-sans);
+  font-family: var(--font-display);
   font-size: 1.375rem;
   font-weight: 500;
   line-height: 1.25;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.035em;
   color: var(--color-text, #0F172A);
   margin: 0;
-  min-height: 2.5em;
+  padding-top: 10px;
+  border-top: 1px solid var(--card-rule);
+  text-wrap: balance;
 }
 
 .notched-desc {

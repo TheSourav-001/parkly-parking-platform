@@ -633,6 +633,9 @@ onMounted(loadFacilities)
   justify-items: start;
   gap: 7px;
   padding: 18px;
+  border-radius: 8px;
+  border-block-start: 2px solid var(--card-rule);
+  font-variant-numeric: tabular-nums;
 }
 
 .summary-icon {

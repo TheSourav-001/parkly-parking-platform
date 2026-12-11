@@ -365,6 +365,8 @@ onUnmounted(() => {
 
 .content-section {
   scroll-margin-top: 130px;
+  border-block-start: 1px solid var(--color-border);
+  padding-block-start: clamp(16px, 3vw, 28px);
 }
 
 .content-section h2 {
