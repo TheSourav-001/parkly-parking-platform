@@ -1421,6 +1421,7 @@ onBeforeUnmount(() => {
   .cta-primary,
   .cta-secondary {
     width: 100%;
+    min-height: 44px;
     justify-content: center;
   }
 
