@@ -45,7 +45,9 @@ export const useAdminStore = defineStore('admin', {
     },
 
     async fetchOverview(period = '7d') {
-      this.overviewLoading = true;
+      if (!this.overview) {
+        this.overviewLoading = true;
+      }
       this.overviewError = null;
       try {
         const res = await api.get(`/api/v1/admin/overview?period=${period}`);

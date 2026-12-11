@@ -245,6 +245,12 @@ onMounted(() => {
 }
 
 .admin-sidebar {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  height: 100dvh;
+  overflow-y: auto;
+  flex-shrink: 0;
   width: 260px;
   background: var(--admin-sidebar-bg);
   border-right: 1px solid var(--admin-border);
