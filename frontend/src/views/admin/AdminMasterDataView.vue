@@ -67,31 +67,47 @@
 
         <form @submit.prevent="addLocation" class="structured-form three">
           <label class="field-box">
-            <span class="field-label">DISTRICT</span>
-            <input v-model="locDistrict" placeholder="Dhaka" required />
+            <span class="field-label">NAME (EN / SLUG)</span>
+            <input v-model="locName" placeholder="e.g. Gulshan-2" required />
+            <small v-if="locErrors.name" class="field-err">{{ locErrors.name }}</small>
           </label>
           <label class="field-box">
-            <span class="field-label">THANA / ZONE</span>
-            <input v-model="locThana" placeholder="e.g. Gulshan" required />
+            <span class="field-label">TYPE</span>
+            <select v-model="locType">
+              <option value="division">Division</option>
+              <option value="district">District</option>
+              <option value="thana">Thana / Zone</option>
+              <option value="area">Area</option>
+            </select>
+            <small v-if="locErrors.type" class="field-err">{{ locErrors.type }}</small>
           </label>
           <label class="field-box">
-            <span class="field-label">AREA</span>
-            <input v-model="locArea" placeholder="e.g. Gulshan-2" required />
+            <span class="field-label">PARENT LOCATION</span>
+            <select v-model="locParentId">
+              <option :value="null">None (Root)</option>
+              <option v-for="p in filteredParentLocations" :key="p.id" :value="p.id">
+                {{ p.name }} ({{ p.type }})
+              </option>
+            </select>
+            <small v-if="locErrors.parent_id" class="field-err">{{ locErrors.parent_id }}</small>
           </label>
+          <div v-if="locSuccess" class="field-action full msg-ok">{{ locSuccess }}</div>
+          <div v-if="locErrors.general" class="field-action full msg-err">{{ locErrors.general }}</div>
           <div class="field-action full">
-            <button class="btn btn-primary" type="submit">+ Add Location</button>
+            <button class="btn btn-primary" type="submit" :disabled="locSaving">
+              {{ locSaving ? 'Saving...' : '+ Add Location' }}
+            </button>
           </div>
         </form>
 
         <div class="table-wrap">
           <div v-if="adminStore.locations.length === 0" class="empty-state">No locations found.</div>
           <table v-else class="data-table">
-            <thead><tr><th>District</th><th>Thana</th><th>Area</th><th>Facilities</th></tr></thead>
+            <thead><tr><th>Name</th><th>Type</th><th>Facilities</th></tr></thead>
             <tbody>
               <tr v-for="l in adminStore.locations" :key="l.id">
-                <td>{{ l.district || 'Dhaka' }}</td>
-                <td>{{ l.thana || l.name }}</td>
-                <td>{{ l.area || l.name }}</td>
+                <td>{{ l.name_en || l.name }}</td>
+                <td><span class="badge">{{ l.type }}</span></td>
                 <td>{{ l.parking_facilities_count || 0 }}</td>
               </tr>
             </tbody>
@@ -103,15 +119,25 @@
 </template>
 
 <script setup>
-import { onMounted, ref } from 'vue';
+import { computed, onMounted, reactive, ref } from 'vue';
 import { useAdminStore } from '../../stores/admin';
 
 const adminStore = useAdminStore();
 const vtName = ref('');
 const vtGroup = ref('Passenger');
-const locDistrict = ref('Dhaka');
-const locThana = ref('');
-const locArea = ref('');
+const locName = ref('');
+const locType = ref('area');
+const locParentId = ref(null);
+const locSaving = ref(false);
+const locSuccess = ref('');
+const locErrors = reactive({ name: '', type: '', parent_id: '', general: '' });
+
+const parentTypeMap = { division: null, district: 'division', thana: 'district', area: 'thana' };
+const filteredParentLocations = computed(() => {
+  const target = parentTypeMap[locType.value];
+  if (!target) return [];
+  return (adminStore.locations || []).filter((l) => l.type === target);
+});
 
 const addVehicle = async () => {
   try {
@@ -123,12 +149,32 @@ const addVehicle = async () => {
 };
 
 const addLocation = async () => {
+  locErrors.name = '';
+  locErrors.type = '';
+  locErrors.parent_id = '';
+  locErrors.general = '';
+  locSuccess.value = '';
+  locSaving.value = true;
   try {
-    await adminStore.createLocation({ district: locDistrict.value, thana: locThana.value, area: locArea.value });
-    locThana.value = '';
-    locArea.value = '';
+    await adminStore.createLocation({
+      name: locName.value.trim(),
+      name_en: locName.value.trim(),
+      type: locType.value,
+      parent_id: locParentId.value,
+    });
+    locName.value = '';
+    locParentId.value = null;
+    locSuccess.value = 'Location added successfully.';
   } catch (err) {
-    adminStore.notify(err.response?.data?.message || 'Failed to add location.', 'error');
+    const errs = err.response?.data?.errors;
+    if (errs) {
+      if (errs.name) locErrors.name = errs.name[0];
+      if (errs.type) locErrors.type = errs.type[0];
+      if (errs.parent_id) locErrors.parent_id = errs.parent_id[0];
+    }
+    locErrors.general = err.response?.data?.message || 'Failed to add location.';
+  } finally {
+    locSaving.value = false;
   }
 };
 
@@ -166,4 +212,7 @@ onMounted(() => {
 .field-action.full { grid-column: 1 / -1; }
 .table-wrap { overflow-x: auto; border-top: 1px solid var(--admin-border, rgba(15, 23, 42, 0.12)); padding-top: 8px; }
 .btn-sm { padding: 5px 10px; font-size: 0.78rem; }
+.field-err { color: #dc2626; font-size: 0.74rem; margin-top: 2px; }
+.msg-ok { color: #16a34a; font-size: 0.82rem; font-weight: 600; }
+.msg-err { color: #dc2626; font-size: 0.82rem; font-weight: 600; }
 </style>

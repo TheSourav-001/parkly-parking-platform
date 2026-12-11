@@ -17,12 +17,13 @@ const copied = ref(false)
 async function loadConfirmation() {
   loading.value = true
   try {
-    const res = await bookingService.getBooking(route.params.bookingId)
-    booking.value = res.data?.data || res.data
+    const refCode = String(route.query.ref || '')
+    const res = await bookingService.getBooking(route.params.bookingId, refCode)
+    booking.value = res.data?.data || res.data || res
 
     try {
-      const passRes = await bookingService.getDigitalPass(route.params.bookingId)
-      passData.value = passRes.data?.data || passRes.data
+      const passRes = await bookingService.getDigitalPass(route.params.bookingId, refCode || booking.value?.booking_reference || '')
+      passData.value = passRes.data?.data || passRes.data || passRes
     } catch (e) {
       // Non-blocking pass fallback
     }
@@ -374,14 +375,13 @@ onMounted(loadConfirmation)
 <style scoped>
 .success-view-page {
   min-height: 100vh;
-  background-color: #f7fafc;
-  padding: 32px 24px 64px;
-  color: #1e293b;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  background: transparent;
+  padding: 28px 20px 72px;
+  color: var(--color-text, #0f1f1b);
 }
 
 .success-view-container {
-  max-width: 1080px;
+  max-width: 1120px;
   margin: 0 auto;
 }
 

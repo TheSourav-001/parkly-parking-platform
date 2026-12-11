@@ -139,6 +139,30 @@ class BookingController extends Controller
 
             $details = $calc['data'];
 
+            // Overlap check for same driver + vehicle plate in active bookings
+            $plate = trim((string) ($validated['vehicle_plate_number'] ?? ''));
+            if ($plate !== '') {
+                $overlap = Booking::where('vehicle_plate_number', $plate)
+                    ->whereIn('booking_status', ['pending_payment', 'confirmed', 'active', 'checked_in'])
+                    ->where(function ($q) use ($user, $validated) {
+                        if ($user) {
+                            $q->where('user_id', $user->id);
+                        } else {
+                            $q->where('customer_phone', $validated['customer_phone']);
+                        }
+                    })
+                    ->where('planned_start_at', '<', $details['planned_end_at'])
+                    ->where('planned_end_at', '>', $details['planned_start_at'])
+                    ->exists();
+
+                if ($overlap) {
+                    return response()->json([
+                        'status'  => 'error',
+                        'message' => 'এই গাড়ির নম্বরপ্লেটের জন্য নির্বাচিত সময়ে ইতিমধ্যেই একটি সক্রিয় বুকিং রয়েছে।',
+                    ], 422);
+                }
+            }
+
             $bookingReference = 'PK-' . strtoupper(Str::random(4)) . '-' . rand(1000, 9999);
 
             $booking = Booking::create([
@@ -184,7 +208,7 @@ class BookingController extends Controller
      */
     public function show($id, Request $request): JsonResponse
     {
-        $user = $request->user();
+        $user = $request->user('sanctum') ?? $request->user();
 
         $booking = Booking::with([
             'parkingFacility.location',
@@ -194,8 +218,10 @@ class BookingController extends Controller
             'invoice',
         ])->findOrFail($id);
 
-        // Security: ensure booking belongs to user if authenticated
-        if ($booking->user_id && $user && $booking->user_id !== $user->id) {
+        $refMatch = $request->filled('ref') && $request->query('ref') === $booking->booking_reference;
+        $isFacilityOperator = $user && $booking->parkingFacility && (int) $booking->parkingFacility->created_by === (int) $user->id;
+
+        if ($booking->user_id && !$refMatch && (!$user || ((int) $booking->user_id !== (int) $user->id && $user->role !== 'admin' && !$isFacilityOperator))) {
             return response()->json([
                 'status'  => 'error',
                 'message' => 'Unauthorized access to this booking.',

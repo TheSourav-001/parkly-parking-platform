@@ -1,10 +1,9 @@
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, reactive, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { bookingService, paymentService } from '../../services/bookingService'
 import CheckoutProgress from '../../components/booking/CheckoutProgress.vue'
 
-// Official payment logos
 import bkashLogo from '../../assets/payment-logos/bkash.png'
 import nagadLogo from '../../assets/payment-logos/nagad.png'
 import rocketLogo from '../../assets/payment-logos/rocket.png'
@@ -17,134 +16,401 @@ const router = useRouter()
 
 const booking = ref(null)
 const loading = ref(true)
-const isPaying = ref(false)
+const isInitiating = ref(false)
+const isVerifying = ref(false)
 const errorMsg = ref('')
 
-const activeCategory = ref('online') // 'online' | 'card' | 'bank'
-const selectedPaymentMethod = ref('bkash')
+// Selected top-level channel: 'card' | 'mfs' | 'sslcommerz' | 'bank'
+const selectedChannel = ref('card')
+// Selected MFS provider when selectedChannel === 'mfs'
+const selectedWallet = ref('bkash')
 
-const paymentMethods = [
-  {
-    id: 'bkash',
-    shortName: 'bKash',
-    name: 'bKash Direct Merchant Gateway',
-    desc: 'Instant auto-debit authorization via official bKash Payment API',
-    logo: bkashLogo,
-    tag: 'Fastest (20s)',
-    categories: ['online'],
-  },
-  {
-    id: 'nagad',
-    shortName: 'Nagad',
-    name: 'Nagad Digital Payment',
-    desc: 'Pay directly via Bangladesh Post digital financial services',
-    logo: nagadLogo,
-    categories: ['online'],
-  },
-  {
-    id: 'rocket',
-    shortName: 'Rocket',
-    name: 'Rocket (Dutch-Bangla Bank)',
-    desc: 'Direct DBBL mobile banking transaction & instant SMS receipt',
-    logo: rocketLogo,
-    categories: ['online', 'bank'],
-  },
-  {
-    id: 'upay',
-    shortName: 'Upay',
-    name: 'Upay (UCB Fintech)',
-    desc: 'United Commercial Bank mobile financial gateway',
-    logo: upayLogo,
-    categories: ['online'],
-  },
+const channels = [
   {
     id: 'card',
-    shortName: 'Card',
-    name: 'Visa, Mastercard & American Express',
-    desc: 'Local & International card checkout with 3D Secure 2.0 OTP',
+    title: 'Debit / Credit Card',
+    sub: 'Visa, Mastercard & Amex (3DS 2.0)',
     logo: cardsLogo,
-    categories: ['online', 'card'],
+  },
+  {
+    id: 'mfs',
+    title: 'Mobile Banking (MFS)',
+    sub: 'bKash, Nagad, Rocket & Upay',
+    logo: bkashLogo,
   },
   {
     id: 'sslcommerz',
-    shortName: 'SSLCommerz',
-    name: 'SSLCommerz Aggregated Gateway',
-    desc: 'All Bangladeshi Banks, Mobile Wallets & EMI plans via SSLCommerz',
+    title: 'SSLCommerz Sandbox',
+    sub: 'Hosted Multi-Channel Gateway',
     logo: sslcommerzLogo,
-    categories: ['online', 'card', 'bank'],
+  },
+  {
+    id: 'bank',
+    title: 'Bank Transfer',
+    sub: 'Citytouch, Astha, NexusPay & EBL',
+    logo: null,
   },
 ]
 
-const filteredMethods = computed(() => {
-  return paymentMethods.filter((m) => m.categories.includes(activeCategory.value))
+const wallets = [
+  { id: 'bkash', name: 'bKash', logo: bkashLogo, accent: '#e2136e' },
+  { id: 'nagad', name: 'Nagad', logo: nagadLogo, accent: '#f7941d' },
+  { id: 'rocket', name: 'Rocket', logo: rocketLogo, accent: '#8c3494' },
+  { id: 'upay', name: 'Upay', logo: upayLogo, accent: '#0055a5' },
+]
+
+const bdBanks = [
+  'BRAC Bank PLC (Astha)',
+  'City Bank PLC (Citytouch)',
+  'Dutch-Bangla Bank (NexusPay)',
+  'Eastern Bank PLC (Skybanking)',
+  'Islami Bank Bangladesh (CellFin)',
+]
+
+// Form inputs per payment method
+const cardForm = reactive({
+  number: '',
+  holder: '',
+  expiry: '',
+  cvv: '',
 })
 
-function switchCategory(cat) {
-  activeCategory.value = cat
-  const first = filteredMethods.value[0]
-  if (first && !filteredMethods.value.some((m) => m.id === selectedPaymentMethod.value)) {
-    selectedPaymentMethod.value = first.id
+const walletForm = reactive({
+  number: '',
+})
+
+const bankForm = reactive({
+  bankName: bdBanks[0],
+  holder: '',
+  accountNumber: '',
+})
+
+const sslForm = reactive({
+  channel: 'Visa / Mastercard / MFS',
+})
+
+const fieldErrors = reactive({
+  card_number: '',
+  card_holder: '',
+  card_expiry: '',
+  card_cvv: '',
+  wallet_number: '',
+  bank_name: '',
+  account_holder: '',
+  account_number: '',
+})
+
+// Sandbox OTP Verification Modal state
+const sandboxModal = reactive({
+  open: false,
+  transactionReference: '',
+  provider: '',
+  maskedAccount: '',
+  sandboxOtp: '',
+  pinRequired: false,
+  otpInput: '',
+  pinInput: '',
+  modalError: '',
+})
+
+function clearFieldErrors() {
+  Object.keys(fieldErrors).forEach((k) => {
+    fieldErrors[k] = ''
+  })
+  errorMsg.value = ''
+}
+
+function selectChannel(chId) {
+  selectedChannel.value = chId
+  clearFieldErrors()
+}
+
+// Card Formatting & Validation Helpers
+const rawCardDigits = computed(() => cardForm.number.replace(/\D+/g, ''))
+
+const detectedCardBrand = computed(() => {
+  const d = rawCardDigits.value
+  if (/^4/.test(d)) return 'VISA'
+  if (/^(5[1-5]|2[2-7])/.test(d)) return 'MASTERCARD'
+  if (/^3[47]/.test(d)) return 'AMEX'
+  return 'CARD'
+})
+
+function onCardNumberInput(e) {
+  const digits = e.target.value.replace(/\D+/g, '').slice(0, 16)
+  cardForm.number = digits.replace(/(\d{4})(?=\d)/g, '$1 ')
+  fieldErrors.card_number = ''
+}
+
+function onCardExpiryInput(e) {
+  let digits = e.target.value.replace(/\D+/g, '').slice(0, 4)
+  if (digits.length >= 3) {
+    cardForm.expiry = `${digits.slice(0, 2)}/${digits.slice(2)}`
+  } else {
+    cardForm.expiry = digits
   }
+  fieldErrors.card_expiry = ''
+}
+
+function onCardCvvInput(e) {
+  cardForm.cvv = e.target.value.replace(/\D+/g, '').slice(0, 4)
+  fieldErrors.card_cvv = ''
+}
+
+function passesLuhn(digits) {
+  let sum = 0
+  let alt = false
+  for (let i = digits.length - 1; i >= 0; i--) {
+    let n = Number(digits[i])
+    if (alt) {
+      n *= 2
+      if (n > 9) n -= 9
+    }
+    sum += n
+    alt = !alt
+  }
+  return sum > 0 && sum % 10 === 0
+}
+
+function isFutureExpiry(exp) {
+  const m = /^(\d{2})\/(\d{2})$/.exec(exp.trim())
+  if (!m) return false
+  const month = Number(m[1])
+  const year = 2000 + Number(m[2])
+  if (month < 1 || month > 12) return false
+  const now = new Date()
+  const cy = now.getFullYear()
+  const cm = now.getMonth() + 1
+  return year > cy || (year === cy && month >= cm)
+}
+
+// Sandbox 1-Click Test Helpers
+function fillTestCard(brand = 'visa') {
+  clearFieldErrors()
+  cardForm.number = brand === 'mc' ? '5555 5555 5555 4444' : '4242 4242 4242 4242'
+  cardForm.holder = (booking.value?.customer_name || 'TANVIR HOSSAIN').toUpperCase()
+  cardForm.expiry = '12/29'
+  cardForm.cvv = '424'
+}
+
+function fillTestWallet() {
+  clearFieldErrors()
+  walletForm.number = '01700000000'
+}
+
+function fillTestBank() {
+  clearFieldErrors()
+  bankForm.holder = booking.value?.customer_name || 'Tanvir Hossain'
+  bankForm.accountNumber = '150248992014'
+}
+
+const effectivePaymentMethod = computed(() => {
+  if (selectedChannel.value === 'mfs') return selectedWallet.value
+  return selectedChannel.value
+})
+
+const payButtonLabel = computed(() => {
+  const amt = Number(booking.value?.total_amount || 0).toLocaleString()
+  if (selectedChannel.value === 'card') return `Pay ৳${amt} via ${detectedCardBrand.value === 'CARD' ? 'Card' : detectedCardBrand.value}`
+  if (selectedChannel.value === 'mfs') {
+    const w = wallets.find((x) => x.id === selectedWallet.value)
+    return `Pay ৳${amt} with ${w?.name || 'Wallet'}`
+  }
+  if (selectedChannel.value === 'sslcommerz') return `Pay ৳${amt} via SSLCommerz Sandbox`
+  return `Pay ৳${amt} via Bank Transfer`
+})
+
+function validateActiveMethod() {
+  clearFieldErrors()
+  let ok = true
+
+  if (selectedChannel.value === 'card') {
+    const digits = rawCardDigits.value
+    if (digits.length < 13 || digits.length > 19 || !passesLuhn(digits)) {
+      fieldErrors.card_number = 'Enter a valid card number (or click "Fill Test Visa" above).'
+      ok = false
+    }
+    if (!cardForm.holder.trim() || cardForm.holder.trim().length < 2) {
+      fieldErrors.card_holder = 'Enter the cardholder name.'
+      ok = false
+    }
+    if (!isFutureExpiry(cardForm.expiry)) {
+      fieldErrors.card_expiry = 'Enter a valid future MM/YY date.'
+      ok = false
+    }
+    if (cardForm.cvv.length < 3) {
+      fieldErrors.card_cvv = 'Enter 3 or 4-digit CVV.'
+      ok = false
+    }
+  } else if (selectedChannel.value === 'mfs') {
+    const clean = walletForm.number.replace(/[\s\-]+/g, '')
+    if (!/^(?:\+?880|0)1[3-9]\d{8}$/.test(clean)) {
+      fieldErrors.wallet_number = 'Enter a valid 11-digit BD mobile wallet number (e.g. 01700000000).'
+      ok = false
+    }
+  } else if (selectedChannel.value === 'bank') {
+    if (!bankForm.holder.trim() || bankForm.holder.trim().length < 2) {
+      fieldErrors.account_holder = 'Enter the account holder name.'
+      ok = false
+    }
+    if (bankForm.accountNumber.replace(/\s+/g, '').length < 6) {
+      fieldErrors.account_number = 'Enter a valid account/reference number (min 6 chars).'
+      ok = false
+    }
+  }
+
+  return ok
 }
 
 async function loadBooking() {
   loading.value = true
   errorMsg.value = ''
   try {
-    const res = await bookingService.getBooking(route.params.bookingId)
-    booking.value = res.data?.data || res.data
+    const refCode = String(route.query.ref || '')
+    const res = await bookingService.getBooking(route.params.bookingId, refCode)
+    booking.value = res.data?.data || res.data || res
+
+    if (booking.value?.customer_name) {
+      cardForm.holder = booking.value.customer_name.toUpperCase()
+      bankForm.holder = booking.value.customer_name
+    }
+    if (booking.value?.customer_phone) {
+      const clean = booking.value.customer_phone.replace(/[\s\-()]/g, '')
+      if (/^(?:\+?880|0)1[3-9]\d{8}$/.test(clean)) {
+        walletForm.number = clean.replace(/^\+?88/, '')
+      }
+    }
+    if (route.query.gateway === 'fail') {
+      errorMsg.value = 'Gateway transaction was declined. You can retry below.'
+    } else if (route.query.gateway === 'cancel') {
+      errorMsg.value = 'Payment was cancelled. Your booking hold is still active.'
+    }
   } catch (err) {
-    console.error('Failed to load booking for payment:', err)
     errorMsg.value = err.response?.data?.message || 'Failed to load booking details for payment.'
   } finally {
     loading.value = false
   }
 }
 
+const facilityInfo = computed(() => booking.value?.parking_facility || booking.value?.parkingFacility || {})
+const vehicleInfo = computed(() => booking.value?.vehicle_type || booking.value?.vehicleType || {})
 const durationHours = computed(() => {
   if (!booking.value?.duration_minutes) return 1
   return Math.ceil(Number(booking.value.duration_minutes) / 60)
 })
 
-const selectedMethodObj = computed(() => {
-  return paymentMethods.find((m) => m.id === selectedPaymentMethod.value) || paymentMethods[0]
-})
+async function handleInitiatePayment() {
+  if (!booking.value || isInitiating.value) return
+  if (!validateActiveMethod()) return
 
-const facilityInfo = computed(() => {
-  return booking.value?.parking_facility || booking.value?.parkingFacility || {}
-})
-
-const vehicleInfo = computed(() => {
-  return booking.value?.vehicle_type || booking.value?.vehicleType || {}
-})
-
-async function handlePayNow() {
-  if (!booking.value || isPaying.value) return
-  isPaying.value = true
+  isInitiating.value = true
   errorMsg.value = ''
 
   try {
-    // 1. Initiate real sandbox payment via backend API
-    const initRes = await paymentService.initiatePayment({
+    const payload = {
       booking_id: booking.value.id || Number(route.params.bookingId),
-      payment_method: selectedPaymentMethod.value,
-    })
+      payment_method: effectivePaymentMethod.value,
+      require_otp: true,
+    }
 
-    const trxRef = initRes.data?.data?.transaction_reference || initRes.data?.transaction_reference
+    if (selectedChannel.value === 'card') {
+      payload.card_number = rawCardDigits.value
+      payload.card_holder = cardForm.holder.trim()
+      payload.card_expiry = cardForm.expiry.trim()
+      payload.card_cvv = cardForm.cvv
+    } else if (selectedChannel.value === 'mfs') {
+      payload.wallet_number = walletForm.number.trim()
+    } else if (selectedChannel.value === 'bank') {
+      payload.bank_name = bankForm.bankName
+      payload.account_holder = bankForm.holder.trim()
+      payload.account_number = bankForm.accountNumber.trim()
+    } else if (selectedChannel.value === 'sslcommerz') {
+      payload.ssl_channel = sslForm.channel
+    }
 
-    // 2. Verify transaction via backend sandbox callback API
-    await paymentService.verifyPayment({
-      transaction_reference: trxRef,
-      status: 'success',
-    })
+    const initRes = await paymentService.initiatePayment(payload)
+    const data = initRes.data || initRes
 
-    // 3. Navigate directly to Confirmation & Digital Pass
-    router.push(`/booking/${booking.value.id || route.params.bookingId}/confirmation`)
+    // If external hosted SSLCommerz URL is returned, redirect browser directly
+    if (data.redirect_url) {
+      window.location.href = data.redirect_url
+      return
+    }
+
+    // Open Step 2: Interactive Sandbox OTP (+ Wallet PIN) Gateway Verification Modal
+    sandboxModal.transactionReference = data.transaction_reference
+    sandboxModal.provider = String(data.provider || effectivePaymentMethod.value).toUpperCase()
+    sandboxModal.maskedAccount = data.masked_account || 'SANDBOX ACCOUNT'
+    sandboxModal.sandboxOtp = String(data.sandbox_otp || '123456')
+    sandboxModal.pinRequired = Boolean(data.pin_required)
+    sandboxModal.otpInput = ''
+    sandboxModal.pinInput = ''
+    sandboxModal.modalError = ''
+    sandboxModal.open = true
   } catch (err) {
-    console.error('Payment failed:', err)
-    errorMsg.value = err.response?.data?.message || 'Payment authorization failed. Please try again.'
+    const errs = err.response?.data?.errors
+    if (errs) {
+      Object.keys(errs).forEach((k) => {
+        if (k in fieldErrors) fieldErrors[k] = errs[k][0]
+      })
+    }
+    errorMsg.value = err.response?.data?.message || 'Unable to initiate sandbox payment. Check your details.'
   } finally {
-    isPaying.value = false
+    isInitiating.value = false
+  }
+}
+
+function autofillSandboxCredentials() {
+  sandboxModal.otpInput = sandboxModal.sandboxOtp || '123456'
+  if (sandboxModal.pinRequired && !sandboxModal.pinInput) {
+    sandboxModal.pinInput = '1212'
+  }
+  sandboxModal.modalError = ''
+}
+
+async function submitSandboxVerification(outcome = 'success') {
+  if (isVerifying.value) return
+  sandboxModal.modalError = ''
+
+  if (outcome === 'success') {
+    if (!sandboxModal.otpInput.trim()) {
+      sandboxModal.modalError = 'Enter the 6-digit Sandbox OTP code (or click Auto-fill).'
+      return
+    }
+    if (sandboxModal.pinRequired && !/^\d{4,5}$/.test(sandboxModal.pinInput.trim())) {
+      sandboxModal.modalError = 'Enter a 4 or 5-digit Sandbox Wallet PIN (e.g. 1212).'
+      return
+    }
+  }
+
+  isVerifying.value = true
+  try {
+    await paymentService.verifyPayment({
+      transaction_reference: sandboxModal.transactionReference,
+      status: outcome,
+      otp_code: sandboxModal.otpInput.trim(),
+      wallet_pin: sandboxModal.pinRequired ? sandboxModal.pinInput.trim() : undefined,
+    })
+
+    sandboxModal.open = false
+    const refCode = booking.value?.booking_reference || route.query.ref || ''
+    const refQuery = refCode ? `?ref=${encodeURIComponent(refCode)}` : ''
+    router.push(`/booking/${booking.value.id || route.params.bookingId}/confirmation${refQuery}`)
+  } catch (err) {
+    const msg =
+      err.response?.data?.errors?.otp_code?.[0] ||
+      err.response?.data?.errors?.wallet_pin?.[0] ||
+      err.response?.data?.message ||
+      'Payment verification failed.'
+
+    if (outcome !== 'success') {
+      sandboxModal.open = false
+      errorMsg.value = msg
+    } else {
+      sandboxModal.modalError = msg
+    }
+  } finally {
+    isVerifying.value = false
   }
 }
 
@@ -152,841 +418,1222 @@ onMounted(loadBooking)
 </script>
 
 <template>
-  <main class="payment-view-page">
-    <div class="payment-view-container">
-      <!-- 4-Stage Stepper Header -->
+  <main class="pm-page">
+    <div class="pm-wrap">
       <CheckoutProgress :current-step="3" />
 
-      <!-- Page Headings -->
-      <div class="page-title-box">
-        <div class="title-meta-badge">STAGE 03 &bull; SECURE PAYMENT GATEWAY</div>
-        <h1>Choose Your Payment Method</h1>
-        <p>
-          Complete your parking reservation for
-          <strong>{{ facilityInfo.name || 'your selected parking bay' }}</strong>.
-        </p>
+      <header class="pm-head">
+        <div class="pm-head-top">
+          <span class="pm-eyebrow">STEP 03 · SANDBOX PAYMENT GATEWAY</span>
+          <span class="pm-sandbox-pill">SANDBOX TEST ENVIRONMENT</span>
+        </div>
+        <h1>Complete Your Payment</h1>
+        <p>Select a payment method, enter the required credentials, and verify via Sandbox OTP.</p>
+      </header>
+
+      <div v-if="loading" class="pm-loading">
+        <div class="pm-spinner"></div>
+        <p>Loading reservation and payment gateway…</p>
       </div>
 
-      <div v-if="loading" class="checkout-loading">
-        <div class="spinner"></div>
-        <p>Connecting to secure payment switch...</p>
-      </div>
-
-      <div v-else-if="errorMsg && !booking" class="error-banner">
+      <div v-else-if="errorMsg && !booking" class="pm-error-banner" role="alert">
         {{ errorMsg }}
       </div>
 
-      <div v-else-if="booking" class="two-column-layout">
-        <!-- LEFT COLUMN: Unified Payment Card -->
-        <section class="payment-card-panel">
-          <!-- 3-Tab Segmented Switcher -->
-          <div class="payment-tabs-bar" role="tablist">
-            <button
-              type="button"
-              role="tab"
-              class="payment-tab-btn"
-              :class="{ 'is-active': activeCategory === 'online' }"
-              @click="switchCategory('online')"
-            >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <rect x="2" y="5" width="20" height="14" rx="2" />
-                <line x1="2" y1="10" x2="22" y2="10" />
-              </svg>
-              <span>Online Payment</span>
-            </button>
-
-            <button
-              type="button"
-              role="tab"
-              class="payment-tab-btn"
-              :class="{ 'is-active': activeCategory === 'card' }"
-              @click="switchCategory('card')"
-            >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <rect x="1" y="4" width="22" height="16" rx="2" ry="2" />
-                <line x1="1" y1="10" x2="23" y2="10" />
-              </svg>
-              <span>Card Payment</span>
-            </button>
-
-            <button
-              type="button"
-              role="tab"
-              class="payment-tab-btn"
-              :class="{ 'is-active': activeCategory === 'bank' }"
-              @click="switchCategory('bank')"
-            >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <polygon points="12 2 2 7 22 7 12 2" />
-                <polyline points="2 17 22 17" />
-                <line x1="6" y1="10" x2="6" y2="17" />
-                <line x1="10" y1="10" x2="10" y2="17" />
-                <line x1="14" y1="10" x2="14" y2="17" />
-                <line x1="18" y1="10" x2="18" y2="17" />
-              </svg>
-              <span>Bank Transfer</span>
-            </button>
-          </div>
-
-          <!-- Payment Methods List -->
-          <div class="payment-methods-list">
-            <label
-              v-for="method in filteredMethods"
-              :key="method.id"
-              class="payment-option-row"
-              :class="{ 'is-selected': selectedPaymentMethod === method.id }"
-            >
-              <div class="radio-col">
-                <input
-                  type="radio"
-                  name="paymentMethod"
-                  :value="method.id"
-                  v-model="selectedPaymentMethod"
-                  class="custom-radio-input"
-                />
-              </div>
-
-              <div class="method-brand-badge-box">
-                <img :src="method.logo" :alt="method.name" :class="['official-logo-img', `logo-${method.id}`]" />
-              </div>
-
-              <div class="method-info">
-                <div class="method-title-row">
-                  <h3>{{ method.name }}</h3>
-                  <span v-if="method.tag" class="tag-chip">
-                    <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor">
-                      <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
-                    </svg>
-                    {{ method.tag }}
-                  </span>
-                </div>
-                <p class="method-desc">{{ method.desc }}</p>
-              </div>
-            </label>
-          </div>
-
-          <div v-if="errorMsg" class="error-banner mt-4">
-            {{ errorMsg }}
-          </div>
-
-          <!-- PCI-DSS Trust Footer -->
-          <div class="trust-badges-bar">
-            <div class="secure-badge">
-              <div class="shield-icon-wrap">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0d9488" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-                  <polyline points="9 12 11 14 15 10" />
-                </svg>
-              </div>
-              <div>
-                <strong>PCI-DSS Certified &amp; Central Bank Compliant Gateway</strong>
-                <p>256-Bit TLS End-to-End Encryption. Your payment is 100% secure with no PIN or CVV stored.</p>
-              </div>
+      <div v-else-if="booking" class="pm-grid">
+        <!-- LEFT COLUMN: PAYMENT CHANNELS + CREDENTIALS -->
+        <section class="pm-main">
+          <!-- 1. Method Selector Grid -->
+          <div class="pm-card">
+            <div class="pm-section-head">
+              <h2>1. Select Payment Method</h2>
+              <span>All transactions run in safe Sandbox mode</span>
             </div>
 
-            <div class="pci-badge">
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
-                <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
-                <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+            <div class="pm-channel-grid" role="radiogroup" aria-label="Payment method">
+              <button
+                v-for="ch in channels"
+                :key="ch.id"
+                type="button"
+                role="radio"
+                :aria-checked="selectedChannel === ch.id"
+                class="pm-channel-tile"
+                :class="{ 'is-active': selectedChannel === ch.id }"
+                @click="selectChannel(ch.id)"
+              >
+                <div class="pm-channel-top">
+                  <div class="pm-channel-radio">
+                    <span v-if="selectedChannel === ch.id" class="pm-radio-dot"></span>
+                  </div>
+                  <div v-if="ch.logo" class="pm-logo-pill">
+                    <img :src="ch.logo" :alt="ch.title" />
+                  </div>
+                  <div v-else class="pm-bank-icon">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <polygon points="12 2 2 7 22 7 12 2" />
+                      <line x1="6" y1="10" x2="6" y2="17" />
+                      <line x1="10" y1="10" x2="10" y2="17" />
+                      <line x1="14" y1="10" x2="14" y2="17" />
+                      <line x1="18" y1="10" x2="18" y2="17" />
+                      <line x1="2" y1="20" x2="22" y2="20" />
+                    </svg>
+                  </div>
+                </div>
+                <div class="pm-channel-copy">
+                  <strong>{{ ch.title }}</strong>
+                  <small>{{ ch.sub }}</small>
+                </div>
+              </button>
+            </div>
+          </div>
+
+          <!-- 2. Method-Specific Input Form -->
+          <div class="pm-card">
+            <!-- A. CARD FORM -->
+            <template v-if="selectedChannel === 'card'">
+              <div class="pm-form-header">
+                <div>
+                  <h2>2. Enter Card Details</h2>
+                  <p>Supports Visa, Mastercard, and American Express with 3D Secure 2.0 OTP.</p>
+                </div>
+                <div class="pm-quickfill-group">
+                  <button type="button" class="pm-fill-btn" @click="fillTestCard('visa')">Fill Test Visa</button>
+                  <button type="button" class="pm-fill-btn" @click="fillTestCard('mc')">Fill Mastercard</button>
+                </div>
+              </div>
+
+              <!-- Live Card Preview Strip -->
+              <div class="pm-card-preview">
+                <div class="pm-card-preview-top">
+                  <span class="pm-chip-icon"></span>
+                  <strong class="pm-brand-tag">{{ detectedCardBrand }}</strong>
+                </div>
+                <div class="pm-card-preview-num">
+                  {{ cardForm.number || '•••• •••• •••• ••••' }}
+                </div>
+                <div class="pm-card-preview-bottom">
+                  <div>
+                    <small>CARDHOLDER</small>
+                    <span>{{ cardForm.holder || 'YOUR NAME' }}</span>
+                  </div>
+                  <div>
+                    <small>EXPIRES</small>
+                    <span>{{ cardForm.expiry || 'MM/YY' }}</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="pm-fields">
+                <div class="pm-field">
+                  <label for="cardNumber">Card Number <span>*</span></label>
+                  <div class="pm-input-wrap">
+                    <input
+                      id="cardNumber"
+                      :value="cardForm.number"
+                      type="text"
+                      inputmode="numeric"
+                      autocomplete="cc-number"
+                      placeholder="4242 4242 4242 4242"
+                      class="pm-input pm-mono"
+                      :class="{ 'has-error': fieldErrors.card_number }"
+                      @input="onCardNumberInput"
+                    />
+                    <span class="pm-inline-brand">{{ detectedCardBrand }}</span>
+                  </div>
+                  <small v-if="fieldErrors.card_number" class="pm-err">{{ fieldErrors.card_number }}</small>
+                </div>
+
+                <div class="pm-field">
+                  <label for="cardHolder">Cardholder Name <span>*</span></label>
+                  <input
+                    id="cardHolder"
+                    v-model="cardForm.holder"
+                    type="text"
+                    autocomplete="cc-name"
+                    placeholder="NAME ON CARD"
+                    class="pm-input pm-upper"
+                    :class="{ 'has-error': fieldErrors.card_holder }"
+                    @input="fieldErrors.card_holder = ''"
+                  />
+                  <small v-if="fieldErrors.card_holder" class="pm-err">{{ fieldErrors.card_holder }}</small>
+                </div>
+
+                <div class="pm-fields-2col">
+                  <div class="pm-field">
+                    <label for="cardExpiry">Expiry Date (MM/YY) <span>*</span></label>
+                    <input
+                      id="cardExpiry"
+                      :value="cardForm.expiry"
+                      type="text"
+                      inputmode="numeric"
+                      autocomplete="cc-exp"
+                      placeholder="12/29"
+                      class="pm-input pm-mono"
+                      :class="{ 'has-error': fieldErrors.card_expiry }"
+                      @input="onCardExpiryInput"
+                    />
+                    <small v-if="fieldErrors.card_expiry" class="pm-err">{{ fieldErrors.card_expiry }}</small>
+                  </div>
+
+                  <div class="pm-field">
+                    <label for="cardCvv">CVV / CVC <span>*</span></label>
+                    <input
+                      id="cardCvv"
+                      :value="cardForm.cvv"
+                      type="password"
+                      inputmode="numeric"
+                      autocomplete="cc-csc"
+                      placeholder="•••"
+                      maxlength="4"
+                      class="pm-input pm-mono"
+                      :class="{ 'has-error': fieldErrors.card_cvv }"
+                      @input="onCardCvvInput"
+                    />
+                    <small v-if="fieldErrors.card_cvv" class="pm-err">{{ fieldErrors.card_cvv }}</small>
+                  </div>
+                </div>
+              </div>
+            </template>
+
+            <!-- B. MOBILE BANKING (MFS) FORM -->
+            <template v-else-if="selectedChannel === 'mfs'">
+              <div class="pm-form-header">
+                <div>
+                  <h2>2. Choose Mobile Wallet &amp; Number</h2>
+                  <p>Tokenized Sandbox checkout with OTP &amp; Wallet PIN verification.</p>
+                </div>
+                <button type="button" class="pm-fill-btn" @click="fillTestWallet">Fill Test Wallet</button>
+              </div>
+
+              <div class="pm-wallet-grid">
+                <button
+                  v-for="w in wallets"
+                  :key="w.id"
+                  type="button"
+                  class="pm-wallet-btn"
+                  :class="{ 'is-active': selectedWallet === w.id }"
+                  @click="selectedWallet = w.id; clearFieldErrors()"
+                >
+                  <div class="pm-wallet-logo">
+                    <img :src="w.logo" :alt="w.name" />
+                  </div>
+                  <strong>{{ w.name }}</strong>
+                </button>
+              </div>
+
+              <div class="pm-fields">
+                <div class="pm-field">
+                  <label for="walletNumber">{{ wallets.find(w => w.id === selectedWallet)?.name }} Account Number <span>*</span></label>
+                  <input
+                    id="walletNumber"
+                    v-model="walletForm.number"
+                    type="tel"
+                    inputmode="tel"
+                    placeholder="01700000000"
+                    class="pm-input pm-mono"
+                    :class="{ 'has-error': fieldErrors.wallet_number }"
+                    @input="fieldErrors.wallet_number = ''"
+                  />
+                  <small v-if="fieldErrors.wallet_number" class="pm-err">{{ fieldErrors.wallet_number }}</small>
+                  <small v-else class="pm-hint">Step 1: Enter wallet number → Step 2: Verify Sandbox OTP &amp; PIN.</small>
+                </div>
+              </div>
+            </template>
+
+            <!-- C. SSLCOMMERZ SANDBOX -->
+            <template v-else-if="selectedChannel === 'sslcommerz'">
+              <div class="pm-form-header">
+                <div>
+                  <h2>2. SSLCommerz Sandbox Switch</h2>
+                  <p>Unified Bangladeshi payment switch for Cards, Mobile Wallets, and Net Banking.</p>
+                </div>
+              </div>
+
+              <div class="pm-fields">
+                <div class="pm-field">
+                  <label for="sslChannel">Preferred Gateway Channel</label>
+                  <select id="sslChannel" v-model="sslForm.channel" class="pm-input">
+                    <option value="Visa / Mastercard / MFS">All Channels (Cards + MFS + Net Banking)</option>
+                    <option value="Local & International Cards">Local &amp; International Cards (3DS)</option>
+                    <option value="Mobile Banking (bKash / Nagad)">Mobile Banking (bKash / Nagad / Rocket)</option>
+                    <option value="Internet Banking">Internet Banking (BD Commercial Banks)</option>
+                  </select>
+                </div>
+
+                <div class="pm-info-note">
+                  <strong>Payer Profile:</strong> {{ booking.customer_name }} ({{ booking.customer_phone }}) — Clicking Pay initiates an SSLCommerz Sandbox transaction and prompts for 6-digit OTP verification.
+                </div>
+              </div>
+            </template>
+
+            <!-- D. BANK TRANSFER -->
+            <template v-else>
+              <div class="pm-form-header">
+                <div>
+                  <h2>2. Direct Bank / Net-Banking Details</h2>
+                  <p>Authorize payment from your internet banking account via Sandbox OTP.</p>
+                </div>
+                <button type="button" class="pm-fill-btn" @click="fillTestBank">Fill Test Account</button>
+              </div>
+
+              <div class="pm-fields">
+                <div class="pm-field">
+                  <label for="bankSelect">Select Bank <span>*</span></label>
+                  <select id="bankSelect" v-model="bankForm.bankName" class="pm-input">
+                    <option v-for="b in bdBanks" :key="b" :value="b">{{ b }}</option>
+                  </select>
+                </div>
+
+                <div class="pm-fields-2col">
+                  <div class="pm-field">
+                    <label for="bankHolder">Account Holder Name <span>*</span></label>
+                    <input
+                      id="bankHolder"
+                      v-model="bankForm.holder"
+                      type="text"
+                      placeholder="Account holder name"
+                      class="pm-input"
+                      :class="{ 'has-error': fieldErrors.account_holder }"
+                      @input="fieldErrors.account_holder = ''"
+                    />
+                    <small v-if="fieldErrors.account_holder" class="pm-err">{{ fieldErrors.account_holder }}</small>
+                  </div>
+
+                  <div class="pm-field">
+                    <label for="bankAccNo">Account / Reference No. <span>*</span></label>
+                    <input
+                      id="bankAccNo"
+                      v-model="bankForm.accountNumber"
+                      type="text"
+                      placeholder="150248992014"
+                      class="pm-input pm-mono"
+                      :class="{ 'has-error': fieldErrors.account_number }"
+                      @input="fieldErrors.account_number = ''"
+                    />
+                    <small v-if="fieldErrors.account_number" class="pm-err">{{ fieldErrors.account_number }}</small>
+                  </div>
+                </div>
+              </div>
+            </template>
+
+            <div v-if="errorMsg" class="pm-error-banner pm-mt" role="alert">
+              {{ errorMsg }}
+            </div>
+
+            <div class="pm-security-strip">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+                <polyline points="9 12 11 14 15 10" />
               </svg>
-              <span>100% Secure</span>
+              <span>256-bit TLS encrypted checkout. Full card numbers, CVV, and PINs are never stored in the database.</span>
             </div>
           </div>
         </section>
 
-        <!-- RIGHT COLUMN: Facility Hero + Booking Summary -->
-        <aside class="payment-summary-col">
-          <div class="sticky-sidebar summary-card">
-            <!-- Top Facility Photo Banner -->
-            <div class="facility-banner">
-              <img src="/images/parking/parking-main.jpg" alt="Parking Facility" class="facility-banner-img" />
-              <div class="facility-banner-overlay">
-                <div class="facility-title-row">
-                  <h3>{{ facilityInfo.name || 'Selected Parking Facility' }}</h3>
-                  <span class="verified-tick" title="Verified Facility">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="#0d9488" stroke="#ffffff" stroke-width="2.5">
-                      <circle cx="12" cy="12" r="10" stroke="none" />
-                      <polyline points="8 12 11 15 16 9" fill="none" />
-                    </svg>
-                  </span>
-                </div>
-                <p class="facility-banner-addr">
-                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
-                    <circle cx="12" cy="10" r="3" />
-                  </svg>
-                  <span>{{ facilityInfo.address_text || facilityInfo.location?.name || 'Dhaka, Bangladesh' }}</span>
-                </p>
-              </div>
+        <!-- RIGHT COLUMN: STICKY RESERVATION SUMMARY -->
+        <aside class="pm-side">
+          <div class="pm-card pm-summary">
+            <div class="pm-summary-facility">
+              <span class="pm-ref-tag">{{ booking.booking_reference }}</span>
+              <h3>{{ facilityInfo.name || 'Selected Parking Facility' }}</h3>
+              <p>{{ facilityInfo.address_text || facilityInfo.location?.name || 'Dhaka, Bangladesh' }}</p>
             </div>
 
-            <!-- Booking Summary Body -->
-            <div class="summary-body">
-              <div class="summary-header">
-                <span class="summary-icon-badge">
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#0d9488" stroke-width="2">
-                    <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" />
-                    <rect x="8" y="2" width="8" height="4" rx="1" ry="1" />
-                  </svg>
-                </span>
-                <h3>Booking Summary</h3>
+            <dl class="pm-kv">
+              <div>
+                <dt>Vehicle</dt>
+                <dd>{{ vehicleInfo.name || 'Car / Sedan' }}</dd>
               </div>
-
-              <div class="summary-specs-list">
-                <div class="spec-row">
-                  <span class="spec-label">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                      <path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2" />
-                      <circle cx="7" cy="17" r="2" />
-                      <circle cx="17" cy="17" r="2" />
-                    </svg>
-                    <span>Vehicle</span>
-                  </span>
-                  <span class="spec-value">
-                    {{ vehicleInfo.name || 'Car/Sedan' }}<template v-if="booking.vehicle_plate_number"> ({{ booking.vehicle_plate_number }})</template>
-                  </span>
-                </div>
-
-                <div class="spec-row">
-                  <span class="spec-label">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                      <circle cx="12" cy="12" r="10" />
-                      <polyline points="12 6 12 12 16 14" />
-                    </svg>
-                    <span>Duration</span>
-                  </span>
-                  <span class="spec-value">{{ durationHours }} {{ durationHours === 1 ? 'Hour' : 'Hours' }}</span>
-                </div>
-
-                <div class="spec-row">
-                  <span class="spec-label">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                      <rect x="3" y="3" width="18" height="18" rx="3" />
-                      <path d="M9 17V7h4a3 3 0 0 1 0 6H9" />
-                    </svg>
-                    <span>Parking Rate</span>
-                  </span>
-                  <span class="spec-value font-mono">৳{{ Number(booking.unit_rate).toLocaleString() }} / hour</span>
-                </div>
-
-                <div class="spec-row">
-                  <span class="spec-label">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-                      <line x1="16" y1="13" x2="8" y2="13" />
-                      <line x1="16" y1="17" x2="8" y2="17" />
-                    </svg>
-                    <span>Base Charge</span>
-                  </span>
-                  <span class="spec-value font-mono">৳{{ Number(booking.base_amount).toLocaleString() }}</span>
-                </div>
-
-                <div class="spec-row">
-                  <span class="spec-label">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                      <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z" />
-                      <line x1="7" y1="7" x2="7.01" y2="7" />
-                    </svg>
-                    <span>Convenience Fee</span>
-                  </span>
-                  <span class="spec-value font-mono">৳0</span>
-                </div>
-
-                <div class="price-divider"></div>
-
-                <div class="spec-row total-highlight">
-                  <span class="total-label">Total Payable</span>
-                  <span class="total-amount font-mono">৳{{ Number(booking.total_amount).toLocaleString() }}</span>
-                </div>
+              <div v-if="booking.vehicle_plate_number">
+                <dt>Plate Number</dt>
+                <dd class="pm-mono">{{ booking.vehicle_plate_number }}</dd>
               </div>
-
-              <!-- Pay Now Button -->
-              <button
-                type="button"
-                class="btn-pay-now"
-                :disabled="isPaying"
-                @click="handlePayNow"
-              >
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
-                  <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
-                  <path d="M7 11V7a5 5 0 0 1 10 0v4" />
-                </svg>
-                <span>
-                  {{ isPaying ? 'Processing Payment...' : `Pay ৳${Number(booking.total_amount).toLocaleString()} with ${selectedMethodObj.shortName}` }}
-                </span>
-                <svg v-if="!isPaying" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
-                  <line x1="5" y1="12" x2="19" y2="12" />
-                  <polyline points="12 5 19 12 12 19" />
-                </svg>
-              </button>
-
-              <!-- Security Redirect Note Box -->
-              <div class="redirect-info-box">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#0d9488" stroke-width="2">
-                  <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-                  <polyline points="9 12 11 14 15 10" />
-                </svg>
-                <div>
-                  <strong>Secure payment via {{ selectedMethodObj.shortName }} merchant gateway.</strong>
-                  <span>You will be redirected to {{ selectedMethodObj.shortName }} to complete the payment.</span>
-                </div>
+              <div>
+                <dt>Duration</dt>
+                <dd>{{ durationHours }} {{ durationHours === 1 ? 'Hour' : 'Hours' }}</dd>
               </div>
+              <div>
+                <dt>Rate</dt>
+                <dd class="pm-mono">৳{{ Number(booking.unit_rate).toLocaleString() }} / hr</dd>
+              </div>
+              <div>
+                <dt>Parking Charge</dt>
+                <dd class="pm-mono">৳{{ Number(booking.base_amount).toLocaleString() }}</dd>
+              </div>
+              <div>
+                <dt>Gateway Fee</dt>
+                <dd class="pm-mono">৳0</dd>
+              </div>
+            </dl>
+
+            <div class="pm-total-row">
+              <span>Total Payable</span>
+              <strong class="pm-mono">৳{{ Number(booking.total_amount).toLocaleString() }}</strong>
             </div>
+
+            <button
+              type="button"
+              class="pm-pay-btn"
+              :disabled="isInitiating"
+              @click="handleInitiatePayment"
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+                <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+              </svg>
+              <span>{{ isInitiating ? 'Connecting to Sandbox…' : payButtonLabel }}</span>
+            </button>
           </div>
         </aside>
+      </div>
+    </div>
+
+    <!-- STEP 2 MODAL: INTERACTIVE SANDBOX OTP / 3DS / MFS AUTHORIZATION -->
+    <div v-if="sandboxModal.open" class="pm-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="sbxModalTitle">
+      <div class="pm-modal">
+        <div class="pm-modal-head">
+          <div>
+            <span class="pm-sandbox-pill">SANDBOX GATEWAY VERIFICATION</span>
+            <h3 id="sbxModalTitle">{{ sandboxModal.provider }} Authorization</h3>
+          </div>
+          <button type="button" class="pm-modal-close" aria-label="Close" @click="submitSandboxVerification('cancelled')">✕</button>
+        </div>
+
+        <dl class="pm-modal-summary">
+          <div>
+            <dt>Merchant</dt>
+            <dd>Parkly Technologies BD</dd>
+          </div>
+          <div>
+            <dt>Transaction Ref</dt>
+            <dd class="pm-mono">{{ sandboxModal.transactionReference }}</dd>
+          </div>
+          <div>
+            <dt>Account</dt>
+            <dd class="pm-mono">{{ sandboxModal.maskedAccount }}</dd>
+          </div>
+          <div>
+            <dt>Amount</dt>
+            <dd class="pm-mono pm-amount-em">৳{{ Number(booking?.total_amount || 0).toLocaleString() }}</dd>
+          </div>
+        </dl>
+
+        <div class="pm-otp-helper">
+          <div>
+            <small>SANDBOX TEST CREDENTIALS</small>
+            <strong>OTP: <span class="pm-mono">{{ sandboxModal.sandboxOtp }}</span><template v-if="sandboxModal.pinRequired"> · PIN: <span class="pm-mono">1212</span></template></strong>
+          </div>
+          <button type="button" class="pm-fill-btn" @click="autofillSandboxCredentials">Auto-fill Code</button>
+        </div>
+
+        <form class="pm-modal-form" @submit.prevent="submitSandboxVerification('success')">
+          <div class="pm-field">
+            <label for="sbxOtpInput">6-Digit Verification OTP <span>*</span></label>
+            <input
+              id="sbxOtpInput"
+              v-model="sandboxModal.otpInput"
+              type="text"
+              inputmode="numeric"
+              maxlength="6"
+              placeholder="Enter 6-digit OTP"
+              class="pm-input pm-otp-input pm-mono"
+              @input="sandboxModal.modalError = ''"
+            />
+          </div>
+
+          <div v-if="sandboxModal.pinRequired" class="pm-field">
+            <label for="sbxPinInput">Sandbox Wallet PIN (4–5 digits) <span>*</span></label>
+            <input
+              id="sbxPinInput"
+              v-model="sandboxModal.pinInput"
+              type="password"
+              inputmode="numeric"
+              maxlength="5"
+              placeholder="e.g. 1212"
+              class="pm-input pm-otp-input pm-mono"
+              @input="sandboxModal.modalError = ''"
+            />
+          </div>
+
+          <p v-if="sandboxModal.modalError" class="pm-err" role="alert">{{ sandboxModal.modalError }}</p>
+
+          <button type="submit" class="pm-pay-btn" :disabled="isVerifying">
+            {{ isVerifying ? 'Authorizing Transaction…' : `Confirm & Pay ৳${Number(booking?.total_amount || 0).toLocaleString()}` }}
+          </button>
+
+          <div class="pm-modal-subactions">
+            <button type="button" class="pm-sub-btn pm-sub-btn--danger" :disabled="isVerifying" @click="submitSandboxVerification('failed')">
+              Simulate Failed Payment
+            </button>
+            <button type="button" class="pm-sub-btn" :disabled="isVerifying" @click="submitSandboxVerification('cancelled')">
+              Cancel
+            </button>
+          </div>
+        </form>
       </div>
     </div>
   </main>
 </template>
 
 <style scoped>
-.payment-view-page {
+.pm-page {
   min-height: 100vh;
-  background-color: #f8fafc;
-  padding: 28px 24px 64px;
-  color: #1e293b;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  padding: 28px 20px 72px;
+  color: var(--color-text, #0f1f1b);
 }
 
-.payment-view-container {
+.pm-wrap {
   max-width: 1120px;
   margin: 0 auto;
 }
 
-.checkout-loading {
+.pm-head {
+  margin-bottom: 22px;
+}
+
+.pm-head-top {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+
+.pm-eyebrow {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  color: var(--color-primary, #0e7a66);
+}
+
+.pm-sandbox-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  background: rgba(245, 158, 11, 0.16);
+  color: #b45309;
+  border: 1px solid rgba(245, 158, 11, 0.35);
+}
+
+[data-theme='dark'] .pm-sandbox-pill {
+  color: #fcd34d;
+}
+
+.pm-head h1 {
+  margin: 0 0 6px;
+  font-size: clamp(24px, 3vw, 32px);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.pm-head p {
+  margin: 0;
+  font-size: 14px;
+  color: var(--color-text-muted, #5b6b66);
+}
+
+.pm-loading {
+  padding: 72px 20px;
   text-align: center;
-  padding: 80px 0;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 16px;
+  gap: 14px;
+  color: var(--color-text-muted, #5b6b66);
 }
 
-.spinner {
-  width: 38px;
-  height: 38px;
-  border: 3px solid rgba(13, 148, 136, 0.2);
-  border-top-color: #0d9488;
+.pm-spinner {
+  width: 36px;
+  height: 36px;
+  border: 3px solid var(--color-border, #e3ebe8);
+  border-top-color: var(--color-primary, #0e7a66);
   border-radius: 50%;
-  animation: spin 0.8s linear infinite;
+  animation: pmspin 0.8s linear infinite;
 }
 
-@keyframes spin {
+@keyframes pmspin {
   to { transform: rotate(360deg); }
 }
 
-.page-title-box {
-  margin-bottom: 24px;
-}
-
-.title-meta-badge {
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.8px;
-  color: #0d9488;
-  margin-bottom: 4px;
-}
-
-.page-title-box h1 {
-  font-size: 28px;
-  font-weight: 800;
-  color: #0f172a;
-  margin: 0 0 6px 0;
-  letter-spacing: -0.4px;
-}
-
-.page-title-box p {
-  font-size: 14px;
-  color: #64748b;
-  margin: 0;
-}
-
-.two-column-layout {
+.pm-grid {
   display: grid;
-  grid-template-columns: 1fr 370px;
-  gap: 24px;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  gap: 20px;
   align-items: start;
 }
 
-@media (max-width: 960px) {
-  .two-column-layout {
-    grid-template-columns: 1fr;
-  }
-}
-
-/* Left Unified Card */
-.payment-card-panel {
-  background: #ffffff;
-  border: 1px solid #e2e8f0;
-  border-radius: 14px;
-  padding: 20px;
-  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.03);
-}
-
-/* 3-Tab Segmented Bar */
-.payment-tabs-bar {
+.pm-main {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
-  border-radius: 10px;
-  padding: 4px;
-  gap: 4px;
-  margin-bottom: 18px;
+  gap: 16px;
+  min-width: 0;
 }
 
-.payment-tab-btn {
+.pm-card {
+  background: var(--color-surface, #ffffff);
+  border: 1px solid var(--color-border, #e3ebe8);
+  border-radius: 16px;
+  padding: 22px;
+  box-shadow: var(--sh-sm, 0 1px 2px rgba(10, 40, 34, 0.04));
+}
+
+.pm-section-head {
   display: flex;
-  align-items: center;
-  justify-content: center;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
   gap: 8px;
-  padding: 10px 12px;
-  border: none;
-  border-radius: 7px;
-  background: transparent;
-  color: #475569;
-  font-size: 13.5px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.2s ease;
+  margin-bottom: 16px;
 }
 
-.payment-tab-btn:hover:not(.is-active) {
-  color: #0f172a;
-  background: rgba(255, 255, 255, 0.7);
+.pm-section-head h2,
+.pm-form-header h2 {
+  margin: 0;
+  font-size: 16.5px;
+  font-weight: 800;
 }
 
-.payment-tab-btn.is-active {
-  background: #0d9488;
-  color: #ffffff;
-  box-shadow: 0 2px 6px rgba(13, 148, 136, 0.25);
+.pm-section-head span {
+  font-size: 12px;
+  color: var(--color-text-muted, #5b6b66);
 }
 
-@media (max-width: 580px) {
-  .payment-tabs-bar {
-    grid-template-columns: 1fr;
-  }
+.pm-channel-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
 }
 
-/* Payment Methods List */
-.payment-methods-list {
+.pm-channel-tile {
   display: flex;
   flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1.5px solid var(--color-border, #e3ebe8);
+  border-radius: 13px;
+  background: var(--color-surface, #ffffff);
+  color: var(--color-text, #0f1f1b);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.16s ease, background-color 0.16s ease;
+}
+
+.pm-channel-tile:hover {
+  border-color: var(--color-primary, #0e7a66);
+}
+
+.pm-channel-tile.is-active {
+  border-color: var(--color-primary, #0e7a66);
+  background: var(--color-surface-subtle, #f0faf6);
+  box-shadow: 0 0 0 1px var(--color-primary, #0e7a66);
+}
+
+.pm-channel-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   gap: 10px;
 }
 
-.payment-option-row {
-  display: flex;
-  align-items: center;
-  gap: 16px;
+.pm-channel-radio {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 1.5px solid var(--color-border, #cbd5e1);
+  display: grid;
+  place-items: center;
+}
+
+.pm-channel-tile.is-active .pm-channel-radio {
+  border-color: var(--color-primary, #0e7a66);
+}
+
+.pm-radio-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--color-primary, #0e7a66);
+}
+
+.pm-logo-pill {
+  height: 30px;
+  padding: 3px 8px;
+  border-radius: 7px;
   background: #ffffff;
-  border: 1.5px solid #e2e8f0;
-  border-radius: 10px;
-  padding: 12px 16px;
-  cursor: pointer;
-  transition: all 0.18s ease;
-}
-
-.payment-option-row:hover {
-  border-color: #94a3b8;
-}
-
-.payment-option-row.is-selected {
-  border-color: #0d9488;
-  background: #f0fdfa;
-  box-shadow: 0 0 0 1px #0d9488;
-}
-
-.radio-col {
+  border: 1px solid #e2e8f0;
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
-.custom-radio-input {
-  width: 17px;
-  height: 17px;
-  accent-color: #0d9488;
+.pm-logo-pill img {
+  max-height: 22px;
+  max-width: 84px;
+  object-fit: contain;
+}
+
+.pm-bank-icon {
+  width: 32px;
+  height: 30px;
+  border-radius: 7px;
+  background: var(--color-surface-subtle, #f0faf6);
+  color: var(--color-primary, #0e7a66);
+  display: grid;
+  place-items: center;
+}
+
+.pm-channel-copy {
+  display: grid;
+  gap: 2px;
+}
+
+.pm-channel-copy strong {
+  font-size: 14px;
+}
+
+.pm-channel-copy small {
+  font-size: 12px;
+  color: var(--color-text-muted, #5b6b66);
+}
+
+/* Form header & quick-fill */
+.pm-form-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 18px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--color-border, #e3ebe8);
+}
+
+.pm-form-header p {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--color-text-muted, #5b6b66);
+}
+
+.pm-quickfill-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.pm-fill-btn {
+  height: 32px;
+  padding: 0 11px;
+  border-radius: 8px;
+  border: 1px solid var(--color-primary, #0e7a66);
+  background: var(--color-surface-subtle, #f0faf6);
+  color: var(--color-primary, #0e7a66);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.pm-fill-btn:hover {
+  filter: brightness(0.97);
+}
+
+/* Live Visual Card Preview */
+.pm-card-preview {
+  margin-bottom: 18px;
+  padding: 18px 20px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #0a4d42, #063b33);
+  color: #ffffff;
+  display: grid;
+  gap: 14px;
+}
+
+.pm-card-preview-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.pm-chip-icon {
+  width: 34px;
+  height: 24px;
+  border-radius: 5px;
+  background: linear-gradient(135deg, #fbbf24, #d97706);
+}
+
+.pm-brand-tag {
+  font-size: 13px;
+  letter-spacing: 0.1em;
+  color: #7be8c4;
+}
+
+.pm-card-preview-num {
+  font-size: clamp(17px, 2.2vw, 21px);
+  font-weight: 750;
+  letter-spacing: 0.12em;
+  font-variant-numeric: tabular-nums;
+}
+
+.pm-card-preview-bottom {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.pm-card-preview-bottom small {
+  display: block;
+  font-size: 9.5px;
+  letter-spacing: 0.1em;
+  opacity: 0.72;
+}
+
+.pm-card-preview-bottom span {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+/* Wallet Tiles */
+.pm-wallet-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.pm-wallet-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 10px;
+  border-radius: 12px;
+  border: 1.5px solid var(--color-border, #e3ebe8);
+  background: var(--color-surface, #ffffff);
+  color: var(--color-text, #0f1f1b);
   cursor: pointer;
 }
 
-.method-brand-badge-box {
-  flex-shrink: 0;
-  width: 132px;
-  height: 44px;
+.pm-wallet-btn.is-active {
+  border-color: var(--color-primary, #0e7a66);
+  background: var(--color-surface-subtle, #f0faf6);
+  box-shadow: 0 0 0 1px var(--color-primary, #0e7a66);
+}
+
+.pm-wallet-logo {
+  width: 100%;
+  height: 36px;
+  border-radius: 7px;
   background: #ffffff;
   border: 1px solid #e2e8f0;
-  border-radius: 6px;
   padding: 4px 8px;
   display: flex;
   align-items: center;
   justify-content: center;
   box-sizing: border-box;
-  overflow: hidden;
 }
 
-.official-logo-img {
-  width: 100%;
-  height: 100%;
+.pm-wallet-logo img {
+  max-height: 26px;
+  max-width: 100%;
   object-fit: contain;
 }
 
-.logo-bkash,
-.logo-nagad,
-.logo-rocket,
-.logo-upay {
-  transform: scale(1.75);
+.pm-wallet-btn strong {
+  font-size: 12.5px;
 }
 
-.method-info {
-  flex-grow: 1;
+/* Inputs */
+.pm-fields {
+  display: grid;
+  gap: 14px;
+}
+
+.pm-fields-2col {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.pm-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
   min-width: 0;
 }
 
-.method-title-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-  margin-bottom: 2px;
-}
-
-.method-info h3 {
-  font-size: 14.5px;
-  font-weight: 700;
-  color: #0f172a;
-  margin: 0;
-}
-
-.tag-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  background: #dcfce7;
-  color: #15803d;
-  font-size: 11px;
-  font-weight: 700;
-  padding: 2px 8px;
-  border-radius: 999px;
-}
-
-.method-desc {
+.pm-field label {
   font-size: 12.5px;
-  color: #64748b;
-  margin: 0;
+  font-weight: 650;
 }
 
-/* PCI-DSS Trust Footer */
-.trust-badges-bar {
-  margin-top: 16px;
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
-  border-radius: 10px;
-  padding: 14px 16px;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-}
-
-.secure-badge {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-}
-
-.shield-icon-wrap {
-  width: 34px;
-  height: 34px;
-  border-radius: 8px;
-  background: #ccfbf1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
-.secure-badge strong {
-  font-size: 13px;
-  color: #0f172a;
-  display: block;
-}
-
-.secure-badge p {
-  font-size: 11.5px;
-  color: #64748b;
-  margin: 2px 0 0 0;
-  line-height: 1.4;
-}
-
-.pci-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  background: #ffffff;
-  border: 1px solid #cbd5e1;
-  border-radius: 6px;
-  padding: 5px 10px;
-  font-size: 11px;
-  font-weight: 700;
-  color: #0f766e;
-  flex-shrink: 0;
-}
-
-/* Right Column: Facility Banner + Summary */
-.summary-card {
-  background: #ffffff;
-  border: 1px solid #e2e8f0;
-  border-radius: 14px;
-  overflow: hidden;
-  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
-}
-
-.facility-banner {
-  position: relative;
-  height: 148px;
-  background: #0f172a;
-  overflow: hidden;
-}
-
-.facility-banner-img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  opacity: 0.85;
-}
-
-.facility-banner-overlay {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(180deg, rgba(15, 23, 42, 0.1) 0%, rgba(15, 23, 42, 0.86) 100%);
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  padding: 16px 18px;
-  color: #ffffff;
-}
-
-.facility-title-row {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-bottom: 4px;
-}
-
-.facility-title-row h3 {
-  margin: 0;
-  font-size: 16px;
-  font-weight: 700;
-  line-height: 1.25;
-  color: #ffffff;
-}
-
-.verified-tick {
-  display: inline-flex;
-  align-items: center;
-  flex-shrink: 0;
-}
-
-.facility-banner-addr {
-  margin: 0;
-  font-size: 12px;
-  color: #cbd5e1;
-  display: flex;
-  align-items: center;
-  gap: 5px;
-}
-
-.summary-body {
-  padding: 18px 20px 20px;
-}
-
-.summary-header {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 16px;
-}
-
-.summary-icon-badge {
-  width: 28px;
-  height: 28px;
-  border-radius: 7px;
-  background: #f0fdfa;
-  border: 1px solid #ccfbf1;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.summary-header h3 {
-  margin: 0;
-  font-size: 15.5px;
-  font-weight: 700;
-  color: #0f172a;
-}
-
-.summary-specs-list {
-  display: flex;
-  flex-direction: column;
-  gap: 11px;
-  margin-bottom: 18px;
-}
-
-.spec-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  font-size: 13px;
-  color: #475569;
-  gap: 10px;
-}
-
-.spec-label {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  color: #64748b;
-}
-
-.spec-value {
-  color: #0f172a;
-  font-weight: 600;
-  text-align: right;
-}
-
-.price-divider {
-  height: 1px;
-  background: #e2e8f0;
-  margin: 4px 0;
-}
-
-.total-highlight {
-  align-items: baseline;
-  padding-top: 2px;
-}
-
-.total-label {
-  font-size: 15px;
-  font-weight: 700;
-  color: #0f172a;
-}
-
-.total-amount {
-  font-size: 24px;
-  font-weight: 800;
-  color: #0d9488;
-}
-
-.btn-pay-now {
-  width: 100%;
-  background: #0d9488;
-  color: #ffffff;
-  border: none;
-  border-radius: 9px;
-  padding: 13px 18px;
-  font-size: 14.5px;
-  font-weight: 700;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  transition: all 0.2s ease;
-  box-shadow: 0 3px 8px rgba(13, 148, 136, 0.25);
-}
-
-.btn-pay-now:hover:not(:disabled) {
-  background: #0f766e;
-  box-shadow: 0 5px 12px rgba(13, 148, 136, 0.32);
-}
-
-.btn-pay-now:disabled {
-  opacity: 0.65;
-  cursor: not-allowed;
-}
-
-.redirect-info-box {
-  margin-top: 14px;
-  background: #f0fdfa;
-  border: 1px solid #ccfbf1;
-  border-radius: 8px;
-  padding: 10px 12px;
-  display: flex;
-  align-items: flex-start;
-  gap: 9px;
-  font-size: 11.5px;
-  color: #334155;
-  line-height: 1.4;
-}
-
-.redirect-info-box svg {
-  flex-shrink: 0;
-  margin-top: 1px;
-}
-
-.redirect-info-box strong {
-  display: block;
-  color: #0f172a;
-  font-size: 12px;
-}
-
-.error-banner {
-  background: #fef2f2;
+.pm-field label span {
   color: #dc2626;
-  border: 1px solid #fecaca;
-  padding: 12px 16px;
-  border-radius: 8px;
+}
+
+.pm-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.pm-input {
+  width: 100%;
+  height: 44px;
+  padding: 0 13px;
+  border-radius: 10px;
+  border: 1px solid var(--color-border, #e3ebe8);
+  background: var(--color-surface, #ffffff);
+  color: var(--color-text, #0f1f1b);
+  font-size: 14px;
+  box-sizing: border-box;
+}
+
+.pm-input-wrap .pm-input {
+  padding-right: 92px;
+}
+
+.pm-inline-brand {
+  position: absolute;
+  right: 10px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  font-size: 10.5px;
+  font-weight: 800;
+  background: var(--color-surface-subtle, #f0faf6);
+  color: var(--color-primary, #0e7a66);
+}
+
+.pm-input:focus {
+  outline: none;
+  border-color: var(--color-primary, #0e7a66);
+  box-shadow: 0 0 0 3px rgba(14, 122, 102, 0.15);
+}
+
+.pm-input.has-error {
+  border-color: #dc2626;
+}
+
+.pm-err {
+  font-size: 12px;
+  color: #dc2626;
+  margin: 0;
+}
+
+.pm-hint {
+  font-size: 12px;
+  color: var(--color-text-muted, #5b6b66);
+}
+
+.pm-info-note {
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--color-surface-subtle, #f0faf6);
+  border: 1px solid var(--color-border, #e3ebe8);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.pm-security-strip {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--color-border, #e3ebe8);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+  color: var(--color-text-muted, #5b6b66);
+}
+
+.pm-security-strip svg {
+  color: var(--color-primary, #0e7a66);
+  flex-shrink: 0;
+}
+
+/* Right Summary */
+.pm-summary {
+  position: sticky;
+  top: 96px;
+}
+
+.pm-summary-facility {
+  padding-bottom: 14px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid var(--color-border, #e3ebe8);
+}
+
+.pm-ref-tag {
+  display: inline-block;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 750;
+  background: var(--color-surface-subtle, #f0faf6);
+  color: var(--color-primary, #0e7a66);
+  margin-bottom: 6px;
+}
+
+.pm-summary-facility h3 {
+  margin: 0 0 4px;
+  font-size: 17px;
+  font-weight: 800;
+}
+
+.pm-summary-facility p {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--color-text-muted, #5b6b66);
+}
+
+.pm-kv {
+  margin: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.pm-kv > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
   font-size: 13.5px;
 }
 
-.mt-4 {
-  margin-top: 16px;
+.pm-kv dt {
+  color: var(--color-text-muted, #5b6b66);
 }
 
-/* Dark mode */
-[data-theme='dark'] .payment-view-page {
-  background-color: #0b1120;
-  color: #f1f5f9;
+.pm-kv dd {
+  margin: 0;
+  font-weight: 650;
+  text-align: right;
 }
 
-[data-theme='dark'] .payment-card-panel,
-[data-theme='dark'] .summary-card,
-[data-theme='dark'] .payment-option-row {
-  background-color: #1e293b;
-  border-color: #334155;
+.pm-total-row {
+  margin: 16px 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--color-border, #e3ebe8);
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
 }
 
-[data-theme='dark'] .payment-tabs-bar,
-[data-theme='dark'] .trust-badges-bar {
-  background-color: #0f172a;
-  border-color: #334155;
+.pm-total-row span {
+  font-size: 14.5px;
+  font-weight: 750;
 }
 
-[data-theme='dark'] .page-title-box h1,
-[data-theme='dark'] .method-info h3,
-[data-theme='dark'] .summary-header h3,
-[data-theme='dark'] .spec-value,
-[data-theme='dark'] .total-label,
-[data-theme='dark'] .secure-badge strong,
-[data-theme='dark'] .redirect-info-box strong {
-  color: #f8fafc;
+.pm-total-row strong {
+  font-size: 26px;
+  font-weight: 800;
+  color: var(--color-primary, #0e7a66);
 }
 
-[data-theme='dark'] .payment-option-row.is-selected {
-  background-color: rgba(13, 148, 136, 0.15);
-  border-color: #0d9488;
+.pm-pay-btn {
+  width: 100%;
+  height: 46px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--color-primary, #0e7a66);
+  color: #ffffff;
+  font-size: 14.5px;
+  font-weight: 750;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+  transition: filter 0.15s ease;
 }
 
-[data-theme='dark'] .redirect-info-box {
-  background-color: rgba(13, 148, 136, 0.1);
-  border-color: rgba(13, 148, 136, 0.25);
-  color: #cbd5e1;
+[data-theme='dark'] .pm-pay-btn {
+  color: #063b33;
 }
 
-[data-theme='dark'] .pci-badge {
-  background-color: #1e293b;
-  border-color: #475569;
-  color: #5eead4;
+.pm-pay-btn:hover:not(:disabled) {
+  filter: brightness(1.06);
+}
+
+.pm-pay-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.pm-error-banner {
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: rgba(220, 38, 38, 0.08);
+  border: 1px solid rgba(220, 38, 38, 0.3);
+  color: #dc2626;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.pm-mt {
+  margin-top: 14px;
+}
+
+.pm-mono {
+  font-variant-numeric: tabular-nums;
+}
+
+.pm-upper {
+  text-transform: uppercase;
+}
+
+/* Sandbox OTP Modal */
+.pm-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  background: rgba(6, 25, 22, 0.65);
+  display: grid;
+  place-items: center;
+  padding: 16px;
+}
+
+.pm-modal {
+  width: 100%;
+  max-width: 440px;
+  background: var(--color-surface, #ffffff);
+  border: 1px solid var(--color-border, #e3ebe8);
+  border-radius: 18px;
+  padding: 22px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.28);
+}
+
+.pm-modal-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.pm-modal-head h3 {
+  margin: 6px 0 0;
+  font-size: 18px;
+  font-weight: 800;
+}
+
+.pm-modal-close {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  border: 1px solid var(--color-border, #e3ebe8);
+  background: transparent;
+  color: var(--color-text-muted, #5b6b66);
+  cursor: pointer;
+}
+
+.pm-modal-summary {
+  margin: 0 0 14px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--color-surface-subtle, #f0faf6);
+  border: 1px solid var(--color-border, #e3ebe8);
+  display: grid;
+  gap: 8px;
+}
+
+.pm-modal-summary > div {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+}
+
+.pm-modal-summary dt {
+  color: var(--color-text-muted, #5b6b66);
+}
+
+.pm-modal-summary dd {
+  margin: 0;
+  font-weight: 700;
+}
+
+.pm-amount-em {
+  color: var(--color-primary, #0e7a66);
+  font-size: 15px;
+}
+
+.pm-otp-helper {
+  margin-bottom: 16px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px dashed var(--color-primary, #0e7a66);
+  background: var(--color-surface-subtle, #f0faf6);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.pm-otp-helper small {
+  display: block;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: var(--color-text-muted, #5b6b66);
+}
+
+.pm-otp-helper strong {
+  font-size: 13.5px;
+  color: var(--color-text, #0f1f1b);
+}
+
+.pm-modal-form {
+  display: grid;
+  gap: 14px;
+}
+
+.pm-otp-input {
+  text-align: center;
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: 0.22em;
+}
+
+.pm-modal-subactions {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.pm-sub-btn {
+  flex: 1;
+  height: 36px;
+  border-radius: 9px;
+  border: 1px solid var(--color-border, #e3ebe8);
+  background: transparent;
+  color: var(--color-text-muted, #5b6b66);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.pm-sub-btn--danger {
+  color: #dc2626;
+  border-color: rgba(220, 38, 38, 0.3);
+}
+
+@media (max-width: 960px) {
+  .pm-grid {
+    grid-template-columns: 1fr;
+  }
+  .pm-summary {
+    position: static;
+  }
+}
+
+@media (max-width: 640px) {
+  .pm-channel-grid,
+  .pm-fields-2col {
+    grid-template-columns: 1fr;
+  }
+  .pm-wallet-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 </style>

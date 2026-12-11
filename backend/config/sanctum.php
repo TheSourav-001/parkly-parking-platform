@@ -18,12 +18,28 @@ return [
     |
     */
 
-    'stateful' => explode(',', env('SANCTUM_STATEFUL_DOMAINS', sprintf(
-        '%s%s',
-        'localhost,localhost:3000,127.0.0.1,127.0.0.1:8000,::1',
-        Sanctum::currentApplicationUrlWithPort(),
-        // Sanctum::currentRequestHost(),
-    ))),
+    'stateful' => array_values(array_unique(array_filter(array_map(
+        fn ($domain) => trim(preg_replace('#^https?://#i', '', trim((string) $domain)), '/'),
+        array_merge(
+            explode(',', env('SANCTUM_STATEFUL_DOMAINS', '')),
+            [
+                'localhost',
+                'localhost:3000',
+                'localhost:5173',
+                'localhost:5174',
+                'localhost:8000',
+                '127.0.0.1',
+                '127.0.0.1:5173',
+                '127.0.0.1:5174',
+                '127.0.0.1:8000',
+                '::1',
+                'parkly-parking-platform.vercel.app',
+                'parkly-parking-platform.onrender.com',
+                parse_url(env('APP_URL', ''), PHP_URL_HOST) ?: '',
+                parse_url(env('FRONTEND_URL', ''), PHP_URL_HOST) ?: '',
+            ]
+        )
+    )))),
 
     /*
     |--------------------------------------------------------------------------

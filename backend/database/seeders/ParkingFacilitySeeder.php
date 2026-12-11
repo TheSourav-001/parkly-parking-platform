@@ -200,7 +200,7 @@ class ParkingFacilitySeeder extends Seeder
                 'longitude'    => $f['lng'],
                 'description'  => $f['description'],
                 'is_active'    => true,
-                'created_by'   => null,
+                'created_by'   => \App\Models\User::where('role', 'operator')->value('id'),
                 'updated_by'   => null,
                 'created_at'   => $now,
                 'updated_at'   => $now,

@@ -37,6 +37,8 @@ onMounted(() => {
   // Check for Google OAuth callback failure
   if (route.query.google === 'failed') {
     errors.general = 'Google sign-in was canceled or could not be verified. Please try again.'
+  } else if (route.query.account === 'inactive') {
+    errors.general = 'Your operator account is inactive. Please contact Parkly support.'
   }
 })
 
@@ -84,7 +86,20 @@ async function handleLogin() {
       remember: form.remember,
     })
 
-    router.push('/')
+    const redirectTarget = typeof route.query.redirect === 'string' && route.query.redirect.startsWith('/')
+      ? route.query.redirect
+      : null
+    const role = authStore.userRole || authStore.user?.role
+
+    if (redirectTarget) {
+      router.push(redirectTarget)
+    } else if (role === 'operator') {
+      router.push('/operator')
+    } else if (role === 'admin') {
+      router.push('/admin')
+    } else {
+      router.push('/')
+    }
   } catch (err) {
     if (err.response?.status === 422 || err.response?.status === 401) {
       const responseErrors = err.response?.data?.errors
@@ -98,6 +113,8 @@ async function handleLogin() {
       errors.general = err.response?.data?.message || 'Your account is inactive. Please contact support.'
     } else if (err.response?.status === 429) {
       errors.general = err.response?.data?.message || 'Too many attempts. Please try again later.'
+    } else if (err.response?.data?.message) {
+      errors.general = err.response.data.message
     } else {
       errors.general = 'Unable to connect to the authentication server. Please check your connection.'
     }

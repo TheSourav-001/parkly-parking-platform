@@ -4,8 +4,32 @@ import axios from 'axios'
  * Centralized Axios API instance for Parkly.
  * Configured for Laravel Sanctum SPA authentication.
  */
+const AUTH_TOKEN_KEY = 'parkly_auth_token'
+
+export function getAuthToken() {
+  try {
+    return typeof window !== 'undefined' ? window.localStorage.getItem(AUTH_TOKEN_KEY) : null
+  } catch {
+    return null
+  }
+}
+
+export function setAuthToken(token) {
+  try {
+    if (typeof window === 'undefined') return
+    if (token) {
+      window.localStorage.setItem(AUTH_TOKEN_KEY, token)
+    } else {
+      window.localStorage.removeItem(AUTH_TOKEN_KEY)
+    }
+  } catch {
+    // Ignore storage quota/privacy mode errors
+  }
+}
+
 const api = axios.create({
-  baseURL: import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000',
+  baseURL: import.meta.env.VITE_API_BASE_URL || (import.meta.env.PROD ? '' : 'http://localhost:8000'),
+  timeout: 60000,
   withCredentials: true,
   withXSRFToken: true,
   headers: {
@@ -15,10 +39,25 @@ const api = axios.create({
   },
 })
 
+api.interceptors.request.use((config) => {
+  const token = getAuthToken()
+  if (token && config.headers && !config.headers.Authorization) {
+    config.headers.Authorization = `Bearer ${token}`
+  }
+  return config
+})
+
 // CSRF initialization
 let csrfPromise = null
 
-export async function ensureCsrf() {
+function hasXsrfCookie() {
+  return typeof document !== 'undefined' && /(?:^|;\s*)XSRF-TOKEN=/.test(document.cookie)
+}
+
+export async function ensureCsrf(force = false) {
+  if (force || !hasXsrfCookie()) {
+    csrfPromise = null
+  }
   if (!csrfPromise) {
     csrfPromise = api.get('/sanctum/csrf-cookie').catch((err) => {
       csrfPromise = null
@@ -28,6 +67,21 @@ export async function ensureCsrf() {
 
   return csrfPromise
 }
+
+// Auto-recover from "CSRF token mismatch" (419): refresh cookie and retry once
+api.interceptors.response.use(
+  (response) => response,
+  async (error) => {
+    const config = error.config
+    if (error.response?.status === 419 && config && !config.__csrfRetried) {
+      config.__csrfRetried = true
+      csrfPromise = null
+      await ensureCsrf(true)
+      return api(config)
+    }
+    return Promise.reject(error)
+  },
+)
 
 // Reset CSRF tracker
 export function resetCsrf() {

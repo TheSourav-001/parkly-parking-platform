@@ -247,17 +247,31 @@ class AdminOperationsController extends Controller
         ]);
 
         $old = ['status' => $enquiry->status, 'notes' => $enquiry->notes];
-        $enquiry->status = $validated['status'];
-        if (array_key_exists('notes', $validated)) {
-            $enquiry->notes = $validated['notes'];
-        }
-        $enquiry->save();
 
-        if ($validated['status'] === 'approved') {
+        \Illuminate\Support\Facades\DB::transaction(function () use ($enquiry, $validated) {
+            $enquiry->status = $validated['status'];
+            if (array_key_exists('notes', $validated)) {
+                $enquiry->notes = $validated['notes'];
+            }
+            $enquiry->save();
+
             $matchingUser = User::where('email', $enquiry->email)->first();
-            if ($matchingUser && $matchingUser->role !== 'admin') {
-                $matchingUser->role = 'operator';
-                $matchingUser->save();
+
+            if ($validated['status'] === 'approved') {
+                if (!$matchingUser) {
+                    $matchingUser = User::create([
+                        'name' => $enquiry->contact_name ?? $enquiry->facility_name ?? 'Parkly Operator',
+                        'email' => $enquiry->email,
+                        'phone' => $enquiry->phone ?? null,
+                        'password' => \Illuminate\Support\Facades\Hash::make(\Illuminate\Support\Str::random(24)),
+                        'role' => 'operator',
+                        'is_active' => true,
+                    ]);
+                } elseif ($matchingUser->role !== 'admin') {
+                    $matchingUser->role = 'operator';
+                    $matchingUser->is_active = true;
+                    $matchingUser->save();
+                }
 
                 AdminNotification::create([
                     'recipient_user_id' => $matchingUser->id,
@@ -265,22 +279,30 @@ class AdminOperationsController extends Controller
                     'title' => 'Operator Application Approved',
                     'message' => "Your operator enquiry for {$enquiry->facility_name} has been approved.",
                 ]);
+            } elseif ($validated['status'] === 'rejected' && $matchingUser) {
+                $reason = $validated['notes'] ? " Reason: {$validated['notes']}" : '';
+                AdminNotification::create([
+                    'recipient_user_id' => $matchingUser->id,
+                    'type' => 'operator_rejected',
+                    'title' => 'Operator Application Update',
+                    'message' => "Your operator enquiry for {$enquiry->facility_name} was not approved.{$reason}",
+                ]);
             }
-        }
+        });
 
         AuditLogService::record($request, "enquiry.{$validated['status']}", 'OperatorEnquiry', $enquiry->id, $old, $enquiry->toArray());
 
         return response()->json([
             'success' => true,
             'message' => "Enquiry marked as {$validated['status']}.",
-            'data' => $enquiry,
+            'data' => $enquiry->fresh(),
         ]);
     }
 
     // --- Reviews ---
     public function reviews(Request $request)
     {
-        $query = Review::with(['user:id,name,email', 'parkingFacility:id,name']);
+        $query = Review::with(['user:id,name,email', 'facility:id,name']);
 
         if ($status = $request->query('status')) {
             $query->where('status', $status);

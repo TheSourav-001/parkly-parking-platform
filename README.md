@@ -37,6 +37,9 @@ Parkly supports both **Light Mode** (frosted mint/white glass surfaces over a su
 - **Booking & Payment (`/booking/:facilityId`):** Multi-step reservation flow with vehicle selection, duration, review, SSLCOMMERZ payment, and confirmation.
 - **Ask Parkly AI (`/ask-parkly`):** Multi-language (Bangla, English, Banglish) voice-enabled assistant with **Send My Location** GPS discovery and automatic multi-provider LLM failover.
 
+### Operator dashboard local preview
+Run the frontend in Vite development mode and open `http://localhost:5173/operator` to inspect the dashboard shell without signing in. For a populated visual preview, open `http://localhost:5173/operator?preview=1`; this opt-in development-only mode uses clearly labeled sample data, disables saves, and does not send operator API requests. Without preview mode, operator API requests remain protected and require an active operator session. Production builds keep the authentication and active-operator route checks and never use preview data.
+
 ---
 
 ## 04 · System Architecture
@@ -276,3 +279,9 @@ php backend/artisan test
 | **Sourav Dipto Apu** | [@TheSourav-001](https://github.com/TheSourav-001) |
 | **Oynndrila Singh Purkayestha** | [@oynndrilasinghpurkayestha](https://github.com/oynndrilasinghpurkayestha) |
 | **Md. Saiful Islam** | — |
+
+## Scheduled Tasks (Check-in Reminders)
+Run the Laravel scheduler every minute via cron or manually in development:
+```bash
+php artisan schedule:run
+```

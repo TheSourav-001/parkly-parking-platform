@@ -10,6 +10,7 @@ import { useRoute, useRouter } from 'vue-router'
 import ThemeToggle from '../common/ThemeToggle.vue'
 import AppButton from '../common/AppButton.vue'
 import { useAuthStore } from '../../stores/auth'
+import { useNotificationsStore } from '../../stores/notifications'
 import logoUrl from '../../assets/logo.png'
 
 defineProps({
@@ -24,6 +25,41 @@ const emit = defineEmits(['openSearch', 'navigate'])
 const route = useRoute()
 const router = useRouter()
 const authStore = useAuthStore()
+const notificationsStore = useNotificationsStore()
+const isNotifOpen = ref(false)
+
+const profileDestination = computed(() => {
+  const role = authStore.userRole || authStore.user?.role
+  if (role === 'operator') return '/operator'
+  if (role === 'admin') return '/admin'
+  return '/profile'
+})
+
+const profileLabel = computed(() => {
+  const role = authStore.userRole || authStore.user?.role
+  if (role === 'operator') return 'Operator Dashboard'
+  if (role === 'admin') return 'Admin Dashboard'
+  return 'My Profile'
+})
+
+function toggleNotifDropdown() {
+  isNotifOpen.value = !isNotifOpen.value
+  if (isNotifOpen.value && authStore.isAuthenticated) {
+    notificationsStore.fetchNotifications('all', 1)
+  }
+}
+
+watch(
+  () => authStore.isAuthenticated,
+  (loggedIn) => {
+    if (loggedIn) {
+      notificationsStore.fetchNotifications('all', 1)
+    } else {
+      isNotifOpen.value = false
+    }
+  },
+  { immediate: true }
+)
 
 const isMobileMenuOpen = ref(false)
 const isScrolled = ref(false)
@@ -162,6 +198,59 @@ onUnmounted(() => {
         <!-- Theme Toggle -->
         <ThemeToggle />
 
+        <!-- Notification Bell Dropdown (Authenticated Users) -->
+        <div v-if="authStore.isAuthenticated" class="notif-dropdown-wrap">
+          <button
+            type="button"
+            class="circle-action-btn notif-bell-btn"
+            aria-label="Notifications"
+            title="Notifications"
+            @click="toggleNotifDropdown"
+          >
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+              <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+            </svg>
+            <span v-if="notificationsStore.unreadCount > 0" class="notif-badge">
+              {{ notificationsStore.unreadCount > 9 ? '9+' : notificationsStore.unreadCount }}
+            </span>
+          </button>
+
+          <div v-if="isNotifOpen" class="notif-popover">
+            <div class="notif-popover-head">
+              <strong>Notifications</strong>
+              <button
+                v-if="notificationsStore.unreadCount > 0"
+                type="button"
+                class="notif-mark-btn"
+                @click="notificationsStore.markAllAsRead()"
+              >
+                Mark all read
+              </button>
+            </div>
+
+            <div v-if="!notificationsStore.items.length" class="notif-popover-empty">
+              No notifications yet.
+            </div>
+            <ul v-else class="notif-popover-list">
+              <li
+                v-for="item in notificationsStore.items.slice(0, 5)"
+                :key="item.id"
+                class="notif-popover-item"
+                :class="{ 'is-unread': !item.read_at }"
+                @click="notificationsStore.markAsRead(item.id); isNotifOpen = false; item.data?.action_url && router.push(item.data.action_url)"
+              >
+                <strong>{{ item.data?.title || 'Parkly Update' }}</strong>
+                <p>{{ item.data?.message || '' }}</p>
+              </li>
+            </ul>
+
+            <router-link to="/notifications" class="notif-popover-all" @click="isNotifOpen = false">
+              View all notifications →
+            </router-link>
+          </div>
+        </div>
+
         <!-- Unauthenticated Guest CTAs -->
         <template v-if="!authStore.isAuthenticated">
           <router-link to="/login" class="nav-signin-link">Sign In</router-link>
@@ -178,13 +267,13 @@ onUnmounted(() => {
           </router-link>
         </template>
 
-        <!-- Authenticated User Profile Icon -->
+        <!-- Authenticated User Profile / Role Workspace Icon -->
         <template v-else>
           <router-link
-            to="/profile"
+            :to="profileDestination"
             class="circle-action-btn profile-icon-btn"
-            :title="`${authStore.userName} — My Profile`"
-            :aria-label="`Open ${authStore.userName} profile`"
+            :title="`${authStore.userName} — ${profileLabel}`"
+            :aria-label="`Open ${authStore.userName} ${profileLabel}`"
           >
             <img v-if="savedAvatar" :src="savedAvatar" :alt="authStore.userName" class="nav-avatar-img" />
             <svg
@@ -294,8 +383,8 @@ onUnmounted(() => {
                   </div>
                 </div>
               </div>
-              <router-link to="/profile" @click="closeMobileMenu">
-                <AppButton variant="secondary" size="md" pill block>My Profile</AppButton>
+              <router-link :to="profileDestination" @click="closeMobileMenu">
+                <AppButton variant="secondary" size="md" pill block>{{ profileLabel }}</AppButton>
               </router-link>
             </template>
           </div>
@@ -772,5 +861,106 @@ onUnmounted(() => {
   .mobile-menu-btn {
     display: inline-flex;
   }
+}
+.notif-dropdown-wrap {
+  position: relative;
+}
+
+.notif-bell-btn {
+  position: relative;
+}
+
+.notif-badge {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: #ef4444;
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.notif-popover {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  width: 310px;
+  background: var(--color-surface, #ffffff);
+  border: 1px solid var(--color-border, #e2e8f0);
+  border-radius: 16px;
+  box-shadow: 0 16px 36px rgba(15, 23, 42, 0.16);
+  padding: 12px;
+  z-index: 1200;
+}
+
+.notif-popover-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--color-border, #e2e8f0);
+  font-size: 13px;
+}
+
+.notif-mark-btn {
+  border: none;
+  background: transparent;
+  color: #0e7a66;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.notif-popover-empty {
+  padding: 18px 8px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--color-text-muted, #64748b);
+}
+
+.notif-popover-list {
+  list-style: none;
+  padding: 0;
+  margin: 8px 0;
+  display: grid;
+  gap: 6px;
+  max-height: 240px;
+  overflow-y: auto;
+}
+
+.notif-popover-item {
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--color-surface-subtle, #f8fafc);
+  cursor: pointer;
+  font-size: 12px;
+}
+
+.notif-popover-item.is-unread {
+  border-left: 3px solid #11a583;
+}
+
+.notif-popover-item p {
+  margin: 2px 0 0;
+  font-size: 11px;
+  color: var(--color-text-muted, #64748b);
+}
+
+.notif-popover-all {
+  display: block;
+  text-align: center;
+  padding-top: 8px;
+  border-top: 1px solid var(--color-border, #e2e8f0);
+  font-size: 12px;
+  font-weight: 600;
+  color: #0e7a66;
+  text-decoration: none;
 }
 </style>

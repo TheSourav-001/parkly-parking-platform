@@ -48,13 +48,17 @@ class AuthController extends Controller
             'is_active' => $isActive,
         ]);
 
-        // Only log in active users automatically. Inactive/pending operators must wait for approval.
+        $token = null;
         if ($isActive) {
             Auth::guard('web')->login($user);
 
             // Regenerate session ID to prevent session fixation when session is present
             if ($request->hasSession()) {
                 $request->session()->regenerate();
+            }
+
+            if (Schema::hasTable('personal_access_tokens')) {
+                $token = $user->createToken('parkly-web')->plainTextToken;
             }
         }
 
@@ -65,9 +69,10 @@ class AuthController extends Controller
         return response()->json([
             'status' => 'success',
             'message' => $message,
-            'data' => [
+            'data' => array_filter([
                 'user' => $this->sanitizeUser($user),
-            ],
+                'token' => $token,
+            ], fn ($v) => $v !== null),
         ], 201);
     }
 
@@ -114,12 +119,18 @@ class AuthController extends Controller
         /** @var User $authenticatedUser */
         $authenticatedUser = Auth::guard('web')->user();
 
+        $token = null;
+        if ($authenticatedUser && Schema::hasTable('personal_access_tokens')) {
+            $token = $authenticatedUser->createToken('parkly-web')->plainTextToken;
+        }
+
         return response()->json([
             'status' => 'success',
             'message' => 'Authenticated successfully.',
-            'data' => [
+            'data' => array_filter([
                 'user' => $this->sanitizeUser($authenticatedUser),
-            ],
+                'token' => $token,
+            ], fn ($v) => $v !== null),
         ], 200);
     }
 
@@ -201,6 +212,18 @@ class AuthController extends Controller
      */
     public function logout(Request $request): JsonResponse
     {
+        $currentUser = $request->user();
+        if ($currentUser && method_exists($currentUser, 'currentAccessToken')) {
+            try {
+                $accessToken = $currentUser->currentAccessToken();
+                if ($accessToken && method_exists($accessToken, 'delete')) {
+                    $accessToken->delete();
+                }
+            } catch (\Throwable) {
+                // Ignore transient token cleanup error
+            }
+        }
+
         Auth::guard('web')->logout();
 
         // Forget user on Sanctum request guard if resolved in the current request lifecycle

@@ -6,12 +6,17 @@ use App\Http\Controllers\Api\Admin\AdminOperationsController;
 use App\Http\Controllers\Api\Admin\AdminOverviewController;
 use App\Http\Controllers\Api\Admin\AdminProfileController;
 use App\Http\Controllers\Api\BookingController;
-use App\Http\Controllers\Api\PaymentController;
 use App\Http\Controllers\Api\LocationController;
 use App\Http\Controllers\Api\LocationHierarchyController;
+use App\Http\Controllers\Api\OperatorAvailabilityController;
+use App\Http\Controllers\Api\OperatorDashboardController;
+use App\Http\Controllers\Api\OperatorFacilityController;
+use App\Http\Controllers\Api\OperatorRateController;
+use App\Http\Controllers\Api\NotificationController;
 use App\Http\Controllers\Api\ParkingFacilityController;
-use App\Http\Controllers\Api\ReviewController;
+use App\Http\Controllers\Api\PaymentController;
 use App\Http\Controllers\Api\PricingRangeController;
+use App\Http\Controllers\Api\ReviewController;
 use App\Http\Controllers\Api\StatsAndPricingController;
 use App\Http\Controllers\Api\SupportController;
 use App\Http\Controllers\Api\VehicleTypeController;
@@ -58,6 +63,24 @@ Route::get('/facilities/search', [ParkingFacilityController::class, 'index']);
 
 // Parking Facilities API v1
 Route::prefix('v1')->group(function () {
+    Route::prefix('operator')
+        ->middleware(['auth:sanctum', 'active.operator'])
+        ->group(function () {
+            Route::get('/dashboard/overview', [OperatorDashboardController::class, 'overview']);
+            Route::get('/dashboard/settlements', [OperatorDashboardController::class, 'settlements']);
+            Route::get('/bookings', [OperatorDashboardController::class, 'bookings']);
+            Route::post('/facilities', [OperatorFacilityController::class, 'store']);
+            Route::get('/facilities', [OperatorFacilityController::class, 'index']);
+            Route::get('/facilities/{facility}', [OperatorFacilityController::class, 'show']);
+            Route::put('/facilities/{facility}', [OperatorFacilityController::class, 'update']);
+            Route::patch('/facilities/{facility}', [OperatorFacilityController::class, 'update']);
+            Route::get('/facilities/{facility}/rates', [OperatorRateController::class, 'index']);
+            Route::put('/facilities/{facility}/rates', [OperatorRateController::class, 'save']);
+            Route::get('/facilities/{facility}/availability', [OperatorAvailabilityController::class, 'index']);
+            Route::get('/facilities/{facility}/availability/history', [OperatorAvailabilityController::class, 'history']);
+            Route::put('/facilities/{facility}/availability/{vehicleType}', [OperatorAvailabilityController::class, 'update']);
+        });
+
     Route::get('/facilities', [ParkingFacilityController::class, 'index']);
     Route::get('/facilities/{id}', [ParkingFacilityController::class, 'show']);
     Route::get('/parking-facilities/{id}', [ParkingFacilityController::class, 'show']);
@@ -69,6 +92,14 @@ Route::prefix('v1')->group(function () {
         Route::put('/reviews/{review}', [ReviewController::class, 'update']);
         Route::delete('/reviews/{review}', [ReviewController::class, 'destroy']);
         Route::post('/reviews/{review}/report', [ReviewController::class, 'report']);
+
+        // Multi-Channel Notifications API
+        Route::get('/notifications', [NotificationController::class, 'index']);
+        Route::post('/notifications/read-all', [NotificationController::class, 'markAllAsRead']);
+        Route::post('/notifications/{id}/read', [NotificationController::class, 'markAsRead']);
+        Route::delete('/notifications/{id}', [NotificationController::class, 'destroy']);
+        Route::get('/notifications/preferences', [NotificationController::class, 'getPreferences']);
+        Route::put('/notifications/preferences', [NotificationController::class, 'updatePreferences']);
     });
 
     // Booking Calculation (Public/Guest accessible for live quote)
@@ -81,10 +112,13 @@ Route::prefix('v1')->group(function () {
 
     Route::post('/payments/initiate', [PaymentController::class, 'initiate']);
     Route::post('/payments/verify', [PaymentController::class, 'verify']);
+    Route::match(['get', 'post'], '/payments/sslcommerz/{outcome}', [PaymentController::class, 'sslcommerzCallback'])
+        ->whereIn('outcome', ['success', 'fail', 'cancel']);
 
     // Authenticated Driver Account operations
     Route::middleware('auth:sanctum')->group(function () {
         Route::get('/bookings', [BookingController::class, 'index']);
+        Route::apiResource('/driver/vehicles', \App\Http\Controllers\Api\UserVehicleController::class)->only(['index', 'store', 'update', 'destroy']);
     });
 
     // Support, Operator Enquiries & Newsletter (throttled & validated)

@@ -31,6 +31,13 @@
               <path v-for="(d, i) in item.paths" :key="i" :d="d" />
             </svg>
             <span v-if="!collapsed" class="nav-label">{{ item.label }}</span>
+            <span
+              v-if="item.to === '/admin' && adminStore.unreadNotificationsCount > 0"
+              class="sidebar-notif-dot"
+              :title="`${adminStore.unreadNotificationsCount} unread notifications`"
+            >
+              {{ collapsed ? '' : (adminStore.unreadNotificationsCount > 99 ? '99+' : adminStore.unreadNotificationsCount) }}
+            </span>
           </router-link>
         </div>
       </nav>
@@ -188,6 +195,7 @@ const navGroups = [
     label: 'ACCOUNT',
     items: [
       { to: '/admin/profile', label: 'My Profile', paths: ['M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2', 'M12 7a4 4 0 1 0 0-8 4 4 0 0 0 0 8z'] },
+      { to: '/', label: 'Site Preview', paths: ['M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z', 'M9 22V12h6v10'] },
     ],
   },
 ];
@@ -348,5 +356,34 @@ onMounted(() => {
   .admin-sidebar { position: fixed; top: 0; left: 0; bottom: 0; transform: translateX(-100%); }
   .admin-sidebar.open { transform: translateX(0); }
   .mobile-backdrop { display: block; position: fixed; inset: 0; background: rgba(0, 0, 0, 0.45); z-index: 35; }
+}
+.nav-item { position: relative; }
+.sidebar-notif-dot {
+  margin-left: auto;
+  display: inline-grid;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  place-items: center;
+  border-radius: 999px;
+  color: #fff;
+  background: #dc2626;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1;
+}
+.sidebar-collapsed .sidebar-notif-dot {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  min-width: 8px;
+  width: 8px;
+  height: 8px;
+  padding: 0;
+}
+.sidebar-footer-link {
+  margin-top: auto;
+  padding-top: 10px;
+  border-top: 1px solid var(--admin-border, rgba(15, 23, 42, 0.1));
 }
 </style>

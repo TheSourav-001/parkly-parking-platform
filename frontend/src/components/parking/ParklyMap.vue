@@ -409,7 +409,14 @@ function checkAvailability(facility) {
 
 watch(
   () => props.facilities,
-  () => renderMarkers(),
+  () => {
+    renderMarkers()
+    nextTick(() => {
+      setTimeout(() => {
+        if (map) map.invalidateSize({ animate: false })
+      }, 150)
+    })
+  },
   { deep: true }
 )
 
@@ -740,6 +747,8 @@ onUnmounted(() => {
 }
 
 .map-canvas {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   z-index: 1;

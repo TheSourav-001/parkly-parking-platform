@@ -44,8 +44,69 @@ const avatarInput = ref(null)
 
 // Authentic Dashboard Statistics (Derived strictly from real state or 0)
 const user = computed(() => authStore.user)
-const userBookings = ref([]) // In this version, bookings stream if API available; default []
-const savedGarages = ref([]) // Saved facilities if API available; default []
+const userBookings = ref([])
+const savedGarages = ref([])
+const savedVehicles = ref([])
+const vehiclesLoading = ref(false)
+const vehiclesError = ref('')
+const bookingsLoading = ref(false)
+const bookingsError = ref('')
+const newVehiclePlate = ref('')
+const newVehicleTypeId = ref(1)
+const vehicleSaving = ref(false)
+const vehicleFormError = ref('')
+
+async function loadDriverData() {
+  if (!authStore.isAuthenticated) return
+  bookingsLoading.value = true
+  bookingsError.value = ''
+  try {
+    const res = await api.get('/api/v1/bookings')
+    userBookings.value = res.data?.data || []
+  } catch (err) {
+    bookingsError.value = err.response?.data?.message || 'Unable to load bookings.'
+  } finally {
+    bookingsLoading.value = false
+  }
+
+  vehiclesLoading.value = true
+  vehiclesError.value = ''
+  try {
+    const vRes = await api.get('/api/v1/driver/vehicles')
+    savedVehicles.value = vRes.data?.data || []
+  } catch (err) {
+    vehiclesError.value = err.response?.data?.message || 'Unable to load saved vehicles.'
+  } finally {
+    vehiclesLoading.value = false
+  }
+}
+
+async function addSavedVehicle() {
+  if (!newVehiclePlate.value.trim() || vehicleSaving.value) return
+  vehicleSaving.value = true
+  vehicleFormError.value = ''
+  try {
+    const res = await api.post('/api/v1/driver/vehicles', {
+      vehicle_type_id: Number(newVehicleTypeId.value) || 1,
+      plate_number: newVehiclePlate.value.trim(),
+    })
+    if (res.data?.data) savedVehicles.value.unshift(res.data.data)
+    newVehiclePlate.value = ''
+  } catch (err) {
+    vehicleFormError.value = err.response?.data?.message || 'Could not save vehicle.'
+  } finally {
+    vehicleSaving.value = false
+  }
+}
+
+async function removeSavedVehicle(id) {
+  try {
+    await api.delete(`/api/v1/driver/vehicles/${id}`)
+    savedVehicles.value = savedVehicles.value.filter(v => v.id !== id)
+  } catch {
+    // ignore
+  }
+}
 
 const stats = computed(() => [
   {
@@ -375,6 +436,7 @@ onMounted(async () => {
   }
 
   loadSavedAvatar()
+  loadDriverData()
   await loadUserBookings()
 
   // Check email verification redirect parameters
@@ -777,6 +839,21 @@ async function handleSendEmailVerification() {
     </div>
 
     <div v-else-if="user" class="dashboard-container">
+      <!-- Role Workspace Switcher Banner for Operator / Admin -->
+      <div v-if="user.role === 'operator' || user.role === 'admin'" class="workspace-switch-banner">
+        <div class="workspace-switch-copy">
+          <span class="workspace-switch-eyebrow">{{ user.role === 'operator' ? 'OPERATOR CONSOLE' : 'ADMIN CONSOLE' }}</span>
+          <strong>{{ user.role === 'operator' ? 'Manage your parking facilities, live occupancy, pricing & bookings' : 'Manage platform users, facility approvals & system operations' }}</strong>
+          <p>You are currently viewing your personal Driver Profile &amp; Gate Passes. Switch back to your primary console anytime.</p>
+        </div>
+        <router-link :to="user.role === 'operator' ? '/operator' : '/admin'" class="workspace-switch-btn">
+          <span>{{ user.role === 'operator' ? 'Open Operator Dashboard' : 'Open Admin Dashboard' }}</span>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <path d="M5 12h14M13 5l7 7-7 7" />
+          </svg>
+        </router-link>
+      </div>
+
       <!-- ================= 1. CLEAN IDENTITY HEADER ================= -->
       <section class="identity-card">
         <div class="identity-content">
@@ -829,6 +906,14 @@ async function handleSendEmailVerification() {
 
           <!-- Quick Action Buttons -->
           <div class="identity-actions">
+            <router-link
+              v-if="user.role === 'operator' || user.role === 'admin'"
+              :to="user.role === 'operator' ? '/operator' : '/admin'"
+              class="identity-console-link"
+            >
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="14" y="14" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /></svg>
+              <span>{{ user.role === 'operator' ? 'Operator Dashboard' : 'Admin Dashboard' }}</span>
+            </router-link>
             <AppButton
               variant="secondary"
               size="sm"
@@ -1156,6 +1241,65 @@ async function handleSendEmailVerification() {
               </div>
               <div v-else class="empty-state compact">
                 <p class="text-sm text-gray-500">You haven't bookmarked any garages yet. Save your frequent destinations for 1-click booking.</p>
+              </div>
+            </article>
+
+            <!-- D. Saved Vehicles (Driver Garage) -->
+            <article id="saved-vehicles-card" class="panel-card">
+              <div class="panel-head">
+                <h3 class="panel-title">Saved Vehicles</h3>
+                <span class="saved-count">{{ savedVehicles.length }}</span>
+              </div>
+
+              <form class="saved-vehicle-form" @submit.prevent="addSavedVehicle" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
+                <input
+                  v-model="newVehiclePlate"
+                  type="text"
+                  placeholder="Plate (e.g. DHA-11-2233)"
+                  aria-label="Vehicle plate number"
+                  required
+                  style="flex:1;min-width:140px;padding:8px 10px;border:1px solid var(--color-border);border-radius:8px;background:transparent;color:inherit;"
+                />
+                <select
+                  v-model="newVehicleTypeId"
+                  aria-label="Vehicle type"
+                  style="padding:8px 10px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-surface);color:inherit;"
+                >
+                  <option :value="1">Car / Sedan</option>
+                  <option :value="2">SUV / 4x4</option>
+                  <option :value="3">Motorbike</option>
+                </select>
+                <button type="submit" class="btn btn-primary btn-sm" :disabled="vehicleSaving">
+                  {{ vehicleSaving ? 'Saving...' : '+ Add' }}
+                </button>
+              </form>
+              <p v-if="vehicleFormError" style="color:#dc2626;font-size:12px;margin:0 0 10px;">{{ vehicleFormError }}</p>
+
+              <div v-if="vehiclesLoading" class="empty-state compact"><p>Loading saved vehicles…</p></div>
+              <div v-else-if="vehiclesError" class="empty-state compact"><p style="color:#dc2626;">{{ vehiclesError }}</p></div>
+              <div v-else-if="savedVehicles.length" class="saved-list" style="display:grid;gap:8px;">
+                <div
+                  v-for="v in savedVehicles"
+                  :key="v.id"
+                  class="saved-item"
+                  style="display:flex;align-items:center;justify-content:space-between;padding:8px 12px;border:1px solid var(--color-border);border-radius:10px;"
+                >
+                  <div>
+                    <strong>{{ v.plate_number }}</strong>
+                    <span style="margin-left:8px;font-size:12px;color:var(--color-text-muted);">{{ v.vehicle_type?.name || 'Vehicle' }}</span>
+                  </div>
+                  <button
+                    type="button"
+                    aria-label="Remove vehicle"
+                    style="border:0;background:transparent;color:#dc2626;font-size:12px;font-weight:700;cursor:pointer;"
+                    @click="removeSavedVehicle(v.id)"
+                  >
+                    Remove
+                  </button>
+                </div>
+              </div>
+              <div v-else class="empty-state compact">
+                <p class="text-sm text-gray-500">No saved vehicles yet. Add your plate number for faster booking.</p>
               </div>
             </article>
           </div>
@@ -4018,5 +4162,81 @@ async function handleSendEmailVerification() {
 .identity-actions button:last-child:hover {
   background: rgba(239, 68, 68, 0.2) !important;
   border-color: #ef4444 !important;
+}
+
+.identity-console-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 38px;
+  padding: 0 16px;
+  border-radius: 999px;
+  color: #fff;
+  background: var(--color-primary, #0d9488);
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.identity-console-link:hover { filter: brightness(1.06); }
+.identity-console-link:focus-visible { outline: 3px solid rgba(13, 148, 136, .45); outline-offset: 2px; }
+
+.workspace-switch-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-bottom: 18px;
+  padding: 18px 22px;
+  border: 1px solid color-mix(in srgb, var(--color-primary, #0d9488) 32%, var(--color-border, #e2e8f0));
+  border-radius: 18px;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--color-primary, #0d9488) 10%, var(--color-surface, #fff)), var(--color-surface, #fff));
+  box-shadow: var(--shadow-sm);
+}
+
+.workspace-switch-copy {
+  display: grid;
+  gap: 4px;
+  max-width: 640px;
+}
+
+.workspace-switch-eyebrow {
+  color: var(--color-primary, #0d9488);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+}
+
+.workspace-switch-copy strong {
+  color: var(--color-text);
+  font-size: 15px;
+}
+
+.workspace-switch-copy p {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.workspace-switch-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 18px;
+  border-radius: 999px;
+  color: #fff;
+  background: var(--color-primary, #0d9488);
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: transform 0.15s ease, opacity 0.15s ease;
+}
+
+.workspace-switch-btn:hover {
+  opacity: 0.93;
+  transform: translateY(-1px);
 }
 </style>
