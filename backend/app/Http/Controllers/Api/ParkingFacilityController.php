@@ -28,6 +28,16 @@ class ParkingFacilityController extends Controller
         $vehicleType = $request->query('vehicle_type');
         $search = $request->query('q');
 
+        if ($lat === null && $lng === null && !$vehicleType && !$search) {
+            $cached = \Illuminate\Support\Facades\Cache::remember('parkly_facilities_default_v1', 30, function () {
+                return ParkingFacility::query()
+                    ->where('is_active', true)
+                    ->with(['location', 'vehicleRates.vehicleType', 'availabilities.vehicleType'])
+                    ->get();
+            });
+            return response()->json(['data' => $cached]);
+        }
+
         $query = ParkingFacility::query()
             ->where('is_active', true)
             ->with(['location', 'vehicleRates.vehicleType', 'availabilities.vehicleType']);
