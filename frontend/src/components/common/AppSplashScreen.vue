@@ -15,7 +15,7 @@ import carUrl from '../../assets/car-green.png'
 
 const SESSION_KEY = 'parkly_splash_seen'
 const MIN_DISPLAY_TIME_MS = 1600
-const DURATION_MS = 650
+const DURATION_MS = 2200
 const CAR_WIDTH = 140
 
 const props = defineProps({
@@ -141,7 +141,7 @@ function animationLoop(timestamp) {
 
   if (props.ready !== null) {
     if (!props.ready) {
-      const approachDuration = 350
+      const approachDuration = 900
       const t = Math.min(1, elapsed / approachDuration)
       progress.value = easeOutQuad(t) * 0.8
       updatePositions(progress.value)
