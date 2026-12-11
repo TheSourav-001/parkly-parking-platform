@@ -13,6 +13,8 @@ const steps = [
   { step: 3, label: 'Payment' },
   { step: 4, label: 'Confirmation' },
 ]
+
+const activeStepLabel = (currentStep) => steps.find((step) => step.step === currentStep)?.label || ''
 </script>
 
 <template>
@@ -27,6 +29,7 @@ const steps = [
           completed: currentStep > s.step,
           upcoming: currentStep < s.step,
         }"
+        :aria-current="currentStep === s.step ? 'step' : undefined"
       >
         <div class="step-circle">
           <svg v-if="currentStep > s.step" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
@@ -40,6 +43,9 @@ const steps = [
         </div>
         <div v-if="idx < steps.length - 1" class="step-connector" aria-hidden="true"></div>
       </div>
+      <p class="stepper-current" aria-live="polite">
+        Step {{ currentStep }} of {{ steps.length }}: {{ activeStepLabel(currentStep) }}
+      </p>
     </div>
   </nav>
 </template>
@@ -60,6 +66,10 @@ const steps = [
   border-radius: 14px;
   background: var(--color-surface, #ffffff);
   box-shadow: var(--sh-sm, 0 1px 2px rgba(10, 40, 34, 0.04));
+}
+
+.stepper-current {
+  display: none;
 }
 
 .step-node {
@@ -157,6 +167,14 @@ const steps = [
   }
   .step-meta {
     display: none;
+  }
+  .stepper-current {
+    display: block;
+    margin: 8px 0 0;
+    color: var(--color-text-muted, #5b6b66);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    text-align: center;
   }
 }
 </style>
