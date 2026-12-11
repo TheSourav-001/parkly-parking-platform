@@ -626,9 +626,9 @@ onMounted(() => load('7d'));
   bottom: calc(100% + 6px);
   left: 50%;
   transform: translateX(-50%);
-  background: var(--admin-surface, #0f172a);
-  color: var(--admin-text, #f8fafc);
-  border: 1px solid var(--admin-border);
+  background: #0f172a;
+  color: #f8fafc;
+  border: 1px solid rgba(148, 163, 184, 0.25);
   border-radius: 8px;
   padding: 6px 10px;
   font-size: 0.72rem;
@@ -649,7 +649,7 @@ onMounted(() => load('7d'));
   display: flex;
   gap: 8px;
   margin-top: 2px;
-  color: var(--admin-muted);
+  color: #cbd5e1;
 }
 
 .pm-summary-row {
