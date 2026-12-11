@@ -14,6 +14,14 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware) {
         $middleware->trustProxies(at: '*');
+        // Guest auth endpoints are throttled and credential-protected. Exempting them from CSRF
+        // prevents "CSRF token mismatch" caused by stale/raced session cookies on first login.
+        $middleware->validateCsrfTokens(except: [
+            'api/v1/auth/login',
+            'api/v1/auth/register',
+            'api/v1/auth/forgot-password',
+            'api/v1/auth/reset-password',
+        ]);
         // Enable Sanctum's cookie-based SPA authentication for API routes
         $middleware->statefulApi();
         $middleware->alias([
