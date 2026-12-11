@@ -50,7 +50,14 @@ api.interceptors.request.use((config) => {
 // CSRF initialization
 let csrfPromise = null
 
-export async function ensureCsrf() {
+function hasXsrfCookie() {
+  return typeof document !== 'undefined' && /(?:^|;\s*)XSRF-TOKEN=/.test(document.cookie)
+}
+
+export async function ensureCsrf(force = false) {
+  if (force || !hasXsrfCookie()) {
+    csrfPromise = null
+  }
   if (!csrfPromise) {
     csrfPromise = api.get('/sanctum/csrf-cookie').catch((err) => {
       csrfPromise = null
@@ -60,6 +67,21 @@ export async function ensureCsrf() {
 
   return csrfPromise
 }
+
+// Auto-recover from "CSRF token mismatch" (419): refresh cookie and retry once
+api.interceptors.response.use(
+  (response) => response,
+  async (error) => {
+    const config = error.config
+    if (error.response?.status === 419 && config && !config.__csrfRetried) {
+      config.__csrfRetried = true
+      csrfPromise = null
+      await ensureCsrf(true)
+      return api(config)
+    }
+    return Promise.reject(error)
+  },
+)
 
 // Reset CSRF tracker
 export function resetCsrf() {
