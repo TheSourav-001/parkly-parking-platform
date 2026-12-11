@@ -96,33 +96,88 @@
         </div>
       </div>
 
-      <!-- Trend & Donut Row -->
+      <!-- Booking Activity & Facility Readiness Row -->
       <div class="analytics-row">
-        <div class="panel">
-          <div class="panel-head">
+        <div class="panel analytics-card">
+          <div class="panel-head activity-head">
             <div>
-              <h3>Booking &amp; Revenue Trend</h3>
-              <p class="panel-sub">Last {{ period === '7d' ? '7 days' : '30 days' }} activity</p>
+              <div class="activity-title-row">
+                <h3>Booking Activity</h3>
+                <span class="activity-total">{{ periodBookingsTotal }} {{ periodBookingsTotal === 1 ? 'booking' : 'bookings' }}</span>
+              </div>
+              <p class="panel-sub">Last {{ period === '7d' ? '7 days' : '30 days' }} by status</p>
+            </div>
+            <div class="status-legend" aria-label="Booking status legend">
+              <span class="legend-chip"><i class="lg-dot lg-confirmed"></i>Confirmed</span>
+              <span class="legend-chip"><i class="lg-dot lg-checked-in"></i>Checked in</span>
+              <span class="legend-chip"><i class="lg-dot lg-pending"></i>Pending</span>
+              <span class="legend-chip"><i class="lg-dot lg-cancelled"></i>Cancelled</span>
             </div>
           </div>
-          <div class="bar-chart">
-            <div v-for="item in trends" :key="item.date" class="bar-col" :title="`${item.label}: ${item.bookings} bookings · ৳${item.revenue}`">
-              <div class="bar-track">
-                <div class="bar-fill" :style="{ height: barHeight(item.bookings) }"></div>
-              </div>
-              <span class="bar-label">{{ item.label }}</span>
+
+          <div class="stacked-plot">
+            <div class="y-axis" aria-hidden="true">
+              <span v-for="tick in yTicks" :key="tick" class="y-tick">{{ tick }}</span>
             </div>
+            <div class="plot-area">
+              <div class="grid-lines" aria-hidden="true">
+                <div v-for="tick in yTicks" :key="tick" class="grid-line"></div>
+              </div>
+              <div class="columns-row">
+                <div
+                  v-for="(item, idx) in trends"
+                  :key="item.date"
+                  class="col-slot"
+                  :tabindex="item.bookings > 0 ? 0 : -1"
+                  :aria-label="`${item.label}: ${item.bookings} bookings`"
+                >
+                  <div v-if="item.bookings > 0" class="col-tooltip">
+                    <strong>{{ item.label }} · {{ item.bookings }} {{ item.bookings === 1 ? 'booking' : 'bookings' }}</strong>
+                    <div class="tt-rows">
+                      <span v-if="item.confirmed">Confirmed: {{ item.confirmed }}</span>
+                      <span v-if="item.checked_in">Checked in: {{ item.checked_in }}</span>
+                      <span v-if="item.pending">Pending: {{ item.pending }}</span>
+                      <span v-if="item.cancelled">Cancelled: {{ item.cancelled }}</span>
+                    </div>
+                  </div>
+                  <div class="col-stack" :style="{ height: colHeight(item.bookings) }">
+                    <div
+                      v-for="seg in colSegments(item)"
+                      :key="seg.key"
+                      class="col-seg"
+                      :class="{ 'is-top': seg.isTop }"
+                      :style="{ height: seg.pct + '%', backgroundColor: seg.color }"
+                    ></div>
+                  </div>
+                  <span v-if="period === '7d' || idx % 5 === 0 || idx === trends.length - 1" class="col-date">{{ item.label }}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="pm-summary-row">
+            <span class="pm-summary-label">Payment Methods:</span>
+            <span v-if="paymentSegments.length === 0" class="pm-summary-empty">No successful payments in this period</span>
+            <span v-else class="pm-summary-list">
+              <span v-for="(seg, idx) in paymentSegments" :key="seg.method" class="pm-summary-item">
+                <span class="pm-dot" :style="{ backgroundColor: seg.color }"></span>
+                <span>{{ seg.label }} · {{ seg.count }} successful {{ seg.count === 1 ? 'payment' : 'payments' }} · {{ seg.percent }}%</span><span v-if="idx < paymentSegments.length - 1" class="pm-sep">·</span>
+              </span>
+            </span>
           </div>
         </div>
 
-        <div class="panel">
+        <div class="panel analytics-card">
           <div class="panel-head">
             <div>
               <h3>Facility Readiness</h3>
               <p class="panel-sub">Active vs pending facilities</p>
             </div>
           </div>
-          <div class="donut-wrap">
+          <div v-if="!kpis.facilities.total" class="empty-state">
+            No facilities yet.
+          </div>
+          <div v-else class="readiness-wrap">
             <svg viewBox="0 0 36 36" class="donut-svg">
               <circle class="donut-ring" cx="18" cy="18" r="15.9" fill="transparent" stroke-width="3.2" />
               <circle
@@ -130,15 +185,15 @@
                 cx="18" cy="18" r="15.9"
                 fill="transparent"
                 stroke-width="3.2"
-                :stroke-dasharray="`${verifiedPercent} ${100 - verifiedPercent}`"
+                :stroke-dasharray="`${activePercent} ${100 - activePercent}`"
                 stroke-dashoffset="25"
               />
-              <text x="18" y="19.5" text-anchor="middle" class="donut-text">{{ verifiedPercent }}%</text>
+              <text x="18" y="17.2" text-anchor="middle" class="donut-text">{{ kpis.facilities.active }} / {{ kpis.facilities.total }}</text>
+              <text x="18" y="22.2" text-anchor="middle" class="donut-sub">Active facilities</text>
             </svg>
-            <div class="donut-stats">
-              <div class="stat-row"><span>Active</span><strong>{{ kpis.facilities.active }}</strong></div>
-              <div class="stat-row"><span>Pending</span><strong>{{ kpis.facilities.pending_verification }}</strong></div>
-              <div class="stat-row"><span>Completed Bookings</span><strong>{{ kpis.bookings.completed }}</strong></div>
+            <div class="readiness-counts">
+              <div class="stat-row"><span><i class="dot dot-active"></i> Active</span><strong>{{ kpis.facilities.active }}</strong></div>
+              <div class="stat-row"><span><i class="dot dot-pending"></i> Pending</span><strong>{{ kpis.facilities.pending_verification }}</strong></div>
             </div>
           </div>
         </div>
@@ -254,8 +309,92 @@ const period = ref('7d');
 const kpis = computed(() => adminStore.overview?.kpis);
 const trends = computed(() => adminStore.overview?.trends || []);
 const zoneDemand = computed(() => adminStore.overview?.zone_demand || []);
+const paymentMethods = computed(() => adminStore.overview?.payment_methods || []);
 const recentBookings = computed(() => adminStore.overview?.recent_bookings || []);
 const recentPayments = computed(() => adminStore.overview?.recent_payments || []);
+
+const METHOD_COLORS = {
+  bkash: '#0e7a66',
+  nagad: '#0284c7',
+  card: '#6366f1',
+  rocket: '#14b8a6',
+  upay: '#0f766e',
+  other: '#64748b',
+};
+
+const formatMethodLabel = (method) => {
+  const m = String(method || 'Other').trim();
+  if (m.toLowerCase() === 'bkash') return 'bKash';
+  return m.charAt(0).toUpperCase() + m.slice(1);
+};
+
+const paymentSegments = computed(() => {
+  const total = paymentMethods.value.reduce((sum, item) => sum + Number(item.count || 0), 0);
+  if (!total) return [];
+  return paymentMethods.value.map((item) => {
+    const key = String(item.method || 'other').toLowerCase();
+    const count = Number(item.count || 0);
+    return {
+      method: item.method,
+      label: formatMethodLabel(item.method),
+      count,
+      percent: Math.round((count / total) * 100),
+      color: METHOD_COLORS[key] || METHOD_COLORS.other,
+    };
+  });
+});
+
+const activePercent = computed(() => {
+  if (!kpis.value || !kpis.value.facilities.total) return 0;
+  return Math.round((kpis.value.facilities.active / kpis.value.facilities.total) * 100);
+});
+
+const periodBookingsTotal = computed(() =>
+  trends.value.reduce((sum, item) => sum + Number(item.bookings || 0), 0)
+);
+
+const maxDailyBookings = computed(() => {
+  const maxVal = Math.max(0, ...trends.value.map((t) => Number(t.bookings || 0)));
+  return Math.max(1, maxVal);
+});
+
+const yTicks = computed(() => {
+  const max = maxDailyBookings.value;
+  if (max <= 4) {
+    return Array.from({ length: max + 1 }, (_, i) => max - i);
+  }
+  const step = Math.ceil(max / 4);
+  const top = step * 4;
+  return [top, step * 3, step * 2, step, 0];
+});
+
+const yMax = computed(() => yTicks.value[0] || 1);
+
+const colHeight = (count) => {
+  const n = Number(count || 0);
+  if (n <= 0) return '0%';
+  return `${Math.min(100, (n / yMax.value) * 100)}%`;
+};
+
+const colSegments = (item) => {
+  const total = Number(item.bookings || 0);
+  if (!total) return [];
+  const defs = [
+    { key: 'cancelled', count: Number(item.cancelled || 0), color: '#e11d48' },
+    { key: 'pending', count: Number(item.pending || 0), color: '#f59e0b' },
+    { key: 'checked_in', count: Number(item.checked_in || 0), color: '#6366f1' },
+    { key: 'confirmed', count: Number(item.confirmed || 0), color: '#11a583' },
+  ].filter((d) => d.count > 0);
+  if (defs.length === 0 && total > 0) {
+    return [{ key: 'confirmed', pct: 100, color: '#11a583', isTop: true }];
+  }
+  return defs.map((d, idx) => ({
+    key: d.key,
+    pct: (d.count / total) * 100,
+    color: d.color,
+    isTop: idx === 0,
+  }));
+};
 
 const attentionCount = computed(() => {
   if (!kpis.value) return 0;
@@ -338,19 +477,271 @@ onMounted(() => load('7d'));
 .panel-sub { margin: 2px 0 0; font-size: 0.8rem; color: var(--admin-muted); }
 .view-link { font-size: 0.8rem; font-weight: 600; color: #11a583; text-decoration: none; }
 
-.bar-chart { display: flex; align-items: flex-end; gap: 8px; height: 170px; overflow-x: auto; padding-top: 10px; }
-.bar-col { flex: 1; min-width: 28px; display: flex; flex-direction: column; align-items: center; height: 100%; justify-content: flex-end; gap: 6px; }
-.bar-track { width: 100%; max-width: 30px; height: 130px; border: 1px solid var(--admin-border); border-radius: 6px; display: flex; align-items: flex-end; overflow: hidden; }
-.bar-fill { width: 100%; background: linear-gradient(180deg, #11a583, #0a4d42); border-radius: 4px; transition: height 0.25s; }
-.bar-label { font-size: 0.68rem; color: var(--admin-muted); white-space: nowrap; }
+.analytics-row {
+  display: grid;
+  grid-template-columns: 1.55fr 1fr;
+  gap: 16px;
+  align-items: start;
+}
 
-.donut-wrap { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }
-.donut-svg { width: 120px; height: 120px; flex-shrink: 0; }
+.analytics-card {
+  animation: cardFadeIn 260ms ease-out both;
+}
+
+.activity-head {
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.activity-title-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.activity-total {
+  font-size: 0.78rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(17, 165, 131, 0.12);
+  color: #11a583;
+}
+
+.status-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-size: 0.75rem;
+  color: var(--admin-muted);
+}
+
+.legend-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.lg-dot { width: 8px; height: 8px; border-radius: 2px; display: inline-block; }
+.lg-confirmed { background: #11a583; }
+.lg-checked-in { background: #6366f1; }
+.lg-pending { background: #f59e0b; }
+.lg-cancelled { background: #e11d48; }
+
+.stacked-plot {
+  display: flex;
+  gap: 10px;
+  height: 225px;
+  padding-top: 12px;
+}
+
+.y-axis {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding-bottom: 24px;
+  font-size: 0.7rem;
+  color: var(--admin-muted);
+  text-align: right;
+  min-width: 18px;
+}
+
+.plot-area {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.grid-lines {
+  position: absolute;
+  inset: 0 0 24px 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  pointer-events: none;
+}
+
+.grid-line {
+  border-top: 1px dashed var(--admin-border);
+  width: 100%;
+}
+
+.grid-line:last-child {
+  border-top: 1px solid var(--admin-border);
+}
+
+.columns-row {
+  position: relative;
+  z-index: 1;
+  flex: 1;
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  padding-bottom: 24px;
+}
+
+.col-slot {
+  position: relative;
+  flex: 1;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  outline: none;
+}
+
+.col-stack {
+  width: 100%;
+  max-width: 28px;
+  display: flex;
+  flex-direction: column;
+  transition: height 0.3s ease;
+}
+
+.col-seg {
+  width: 100%;
+}
+
+.col-seg.is-top {
+  border-radius: 4px 4px 0 0;
+}
+
+.col-date {
+  position: absolute;
+  bottom: -22px;
+  font-size: 0.68rem;
+  color: var(--admin-muted);
+  white-space: nowrap;
+}
+
+.col-tooltip {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--admin-surface, #0f172a);
+  color: var(--admin-text, #f8fafc);
+  border: 1px solid var(--admin-border);
+  border-radius: 8px;
+  padding: 6px 10px;
+  font-size: 0.72rem;
+  white-space: nowrap;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.16);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.15s;
+  z-index: 10;
+}
+
+.col-slot:hover .col-tooltip,
+.col-slot:focus-visible .col-tooltip {
+  opacity: 1;
+}
+
+.tt-rows {
+  display: flex;
+  gap: 8px;
+  margin-top: 2px;
+  color: var(--admin-muted);
+}
+
+.pm-summary-row {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--admin-border);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.82rem;
+}
+
+.pm-summary-label {
+  font-weight: 600;
+  color: var(--admin-muted);
+}
+
+.pm-summary-empty {
+  color: var(--admin-muted);
+}
+
+.pm-summary-list {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.pm-summary-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 500;
+}
+
+.pm-sep {
+  color: var(--admin-muted);
+  margin-left: 2px;
+}
+
+.pm-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.readiness-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+}
+
+.donut-svg { width: 148px; height: 148px; flex-shrink: 0; }
 .donut-ring { stroke: var(--admin-border); }
-.donut-seg { stroke: #11a583; stroke-linecap: round; }
-.donut-text { font-size: 0.45rem; font-weight: 700; fill: currentColor; }
-.donut-stats { flex: 1; display: flex; flex-direction: column; gap: 10px; min-width: 140px; }
-.stat-row { display: flex; justify-content: space-between; font-size: 0.84rem; padding-bottom: 6px; border-bottom: 1px solid var(--admin-border); }
+.donut-seg { stroke: #11a583; stroke-linecap: round; transition: stroke-dasharray 0.35s ease; }
+.donut-text { font-size: 0.34rem; font-weight: 800; fill: currentColor; }
+.donut-sub { font-size: 0.16rem; font-weight: 600; fill: var(--admin-muted, #94a3b8); }
+
+.readiness-counts {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  gap: 24px;
+}
+
+.stat-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.84rem;
+}
+
+.dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 4px; }
+.dot-active { background: #11a583; }
+.dot-pending { background: #818cf8; }
+
+@keyframes cardFadeIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (max-width: 900px) {
+  .analytics-row { grid-template-columns: 1fr; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .analytics-card,
+  .pm-seg,
+  .donut-seg {
+    animation: none !important;
+    transition: none !important;
+  }
+}
 
 .zone-list { display: flex; flex-direction: column; gap: 12px; }
 .zone-item { display: flex; flex-direction: column; gap: 5px; }
