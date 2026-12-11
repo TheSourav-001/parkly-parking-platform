@@ -134,3 +134,4 @@ class SandboxPaymentFlowTest extends TestCase
         ])->assertOk()->assertJsonPath('data.booking.booking_status', 'confirmed');
     }
 }
+
