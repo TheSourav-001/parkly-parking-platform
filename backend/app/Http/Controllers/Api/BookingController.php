@@ -218,8 +218,8 @@ class BookingController extends Controller
             'invoice',
         ])->findOrFail($id);
 
-        // Security: ensure booking belongs to user if authenticated
-        if ($booking->user_id && $user && $booking->user_id !== $user->id) {
+        // Security: ensure user-owned booking cannot be accessed unauthenticated or by other drivers
+        if ($booking->user_id && (!$user || ($booking->user_id !== $user->id && $user->role !== 'admin'))) {
             return response()->json([
                 'status'  => 'error',
                 'message' => 'Unauthorized access to this booking.',
