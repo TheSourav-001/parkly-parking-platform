@@ -18,11 +18,19 @@ return [
     'allowed_methods' => ['*'],
 
     'allowed_origins' => array_values(array_unique(array_filter(array_merge(
-        explode(',', env('CORS_ALLOWED_ORIGINS', 'http://localhost:5173,http://localhost:5174,http://127.0.0.1:5173,http://127.0.0.1:5174')),
-        ['https://parkly-parking-platform.vercel.app']
+        array_map('trim', explode(',', env('CORS_ALLOWED_ORIGINS', ''))),
+        [
+            'http://localhost:5173',
+            'http://localhost:5174',
+            'http://127.0.0.1:5173',
+            'http://127.0.0.1:5174',
+            'https://parkly-parking-platform.vercel.app',
+        ]
     )))),
 
-    'allowed_origins_patterns' => [],
+    'allowed_origins_patterns' => [
+        '#^https://parkly-parking-platform(-[a-z0-9-]+)?\.vercel\.app$#i',
+    ],
 
     'allowed_headers' => ['*'],
 

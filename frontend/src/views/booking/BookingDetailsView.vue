@@ -15,8 +15,9 @@ const facility = ref(null)
 const loading = ref(true)
 const isSubmitting = ref(false)
 const errorMsg = ref('')
+const savedVehicles = ref([])
+const selectedSavedVehicleId = ref('')
 
-// Initialize today's local date (YYYY-MM-DD) based on browser's local time zone
 function getTodayLocalDate() {
   const now = new Date()
   const year = now.getFullYear()
@@ -31,52 +32,42 @@ function getNextHourTime() {
   return `${String(nextHour).padStart(2, '0')}:00`
 }
 
-// ── Form State ──────────────────────────────────────────────────────────
 const selectedVehicleTypeId = ref(null)
 const plateNumber = ref('')
 const vehicleModel = ref('')
-const vehicleColor = ref('')
 const parkingDate = ref(getTodayLocalDate())
 const parkingTime = ref(getNextHourTime())
-const durationHours = ref(3) // default 3 hours
-const bayPreference = ref('standard')
-const specialNotes = ref('')
+const durationHours = ref(2)
+
+const fieldErrors = reactive({
+  plateNumber: '',
+  name: '',
+  phone: '',
+  email: '',
+})
 
 const durationOptions = [
-  { hours: 1, label: '1 Hour (Short stay)' },
-  { hours: 2, label: '2 Hours (Standard meeting)' },
-  { hours: 3, label: '3 Hours (Recommended)' },
-  { hours: 4, label: '4 Hours (Half day)' },
+  { hours: 1, label: '1 Hour' },
+  { hours: 2, label: '2 Hours' },
+  { hours: 3, label: '3 Hours' },
+  { hours: 4, label: '4 Hours' },
   { hours: 6, label: '6 Hours' },
-  { hours: 8, label: '8 Hours (Full work day)' },
-  { hours: 12, label: '12 Hours (Extended stay)' },
-  { hours: 24, label: '24 Hours (Full day & night)' },
+  { hours: 8, label: '8 Hours (Work day)' },
+  { hours: 12, label: '12 Hours' },
+  { hours: 24, label: '24 Hours (Full day)' },
 ]
 
-// ── Professional Customer & Driver Information ──────────────────────────
 const customerInfo = reactive({
   name: '',
   email: '',
   phone: '',
-  drivingLicense: '',
-  emergencyContact: '',
-  nidLast4: '',
 })
 
 function syncUserInfo() {
   if (authStore.user) {
-    if (authStore.user.name) customerInfo.name = authStore.user.name
-    if (authStore.user.phone) customerInfo.phone = authStore.user.phone
-    if (authStore.user.email) customerInfo.email = authStore.user.email
-  } else {
-    customerInfo.name = 'Adnan Rahman'
-    customerInfo.email = 'driver@parkly.com.bd'
-    customerInfo.phone = '+880 1712-345678'
-    plateNumber.value = 'DHA-11-2024'
-    vehicleModel.value = 'Toyota Allion 2021'
-    vehicleColor.value = 'Pearl White'
-    customerInfo.drivingLicense = 'DK-84920194'
-    customerInfo.emergencyContact = '+880 1819-998877'
+    if (!customerInfo.name && authStore.user.name) customerInfo.name = authStore.user.name
+    if (!customerInfo.phone && authStore.user.phone) customerInfo.phone = authStore.user.phone
+    if (!customerInfo.email && authStore.user.email) customerInfo.email = authStore.user.email
   }
 }
 
@@ -103,7 +94,6 @@ function isHourlyRate(r) {
   return u === 'hour' || u === 'hourly'
 }
 
-// Compute rates from the loaded facility (prefer hourly rate per vehicle type, keep all vehicles)
 const displayRates = computed(() => {
   if (vehicleRates.value.length > 0) {
     const byVehicle = new Map()
@@ -124,8 +114,8 @@ const displayRates = computed(() => {
   }
   return [
     { id: 1, vehicle_type_id: 1, vehicle_type: { name: 'Car / Sedan', slug: 'car' }, rate_amount: 50, rate_unit: 'hour' },
-    { id: 2, vehicle_type_id: 2, vehicle_type: { name: 'SUV / 4x4', slug: 'suv' }, rate_amount: 70, rate_unit: 'hour' },
-    { id: 3, vehicle_type_id: 3, vehicle_type: { name: 'Motorbike', slug: 'bike' }, rate_amount: 20, rate_unit: 'hour' },
+    { id: 2, vehicle_type_id: 2, vehicle_type: { name: 'SUV / Crossover', slug: 'suv' }, rate_amount: 70, rate_unit: 'hour' },
+    { id: 3, vehicle_type_id: 3, vehicle_type: { name: 'Motorcycle', slug: 'bike' }, rate_amount: 20, rate_unit: 'hour' },
   ]
 })
 
@@ -135,26 +125,51 @@ const selectedRate = computed(() => {
   ) || displayRates.value[0]
 })
 
-// Dynamic Expected Exit calculation
 const expectedExitTime = computed(() => {
-  if (!parkingTime.value) return '01:00 PM'
+  if (!parkingTime.value) return '—'
   const [hrs, mins] = parkingTime.value.split(':').map(Number)
   const exitDate = new Date()
-  exitDate.setHours(hrs + Number(durationHours.value), mins)
-  return exitDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: true })
+  exitDate.setHours(hrs + Number(durationHours.value), mins, 0, 0)
+  return exitDate.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true })
 })
 
-// Dynamic Pricing
 const parkingCharge = computed(() => {
   const rate = Number(selectedRate.value?.rate_amount || 50)
   return rate * Number(durationHours.value)
 })
 
+function applySavedVehicle(vehicleId) {
+  selectedSavedVehicleId.value = String(vehicleId || '')
+  if (!vehicleId) return
+  const found = savedVehicles.value.find((v) => String(v.id) === String(vehicleId))
+  if (!found) return
+  plateNumber.value = found.plate_number || ''
+  fieldErrors.plateNumber = ''
+  if (found.nickname) vehicleModel.value = found.nickname
+  const matchingRate = displayRates.value.find(
+    (r) => Number(r.vehicle_type_id) === Number(found.vehicle_type_id)
+  )
+  if (matchingRate) {
+    selectedVehicleTypeId.value = matchingRate.vehicle_type_id
+  }
+}
+
+async function loadSavedVehicles() {
+  if (!authStore.isAuthenticated) return
+  try {
+    const res = await api.get('/api/v1/driver/vehicles')
+    savedVehicles.value = res.data?.data || []
+    if (savedVehicles.value.length > 0 && !plateNumber.value) {
+      applySavedVehicle(savedVehicles.value[0].id)
+    }
+  } catch {
+    // Non-blocking if user has no saved vehicles
+  }
+}
+
 async function loadFacility() {
   loading.value = true
   try {
-    // A stale local ID may not exist in a reseeded database. Keep the matching
-    // local facility as a fallback so its stable name is still sent on booking.
     const localFacility = dhakaFacilities.find(
       (item) => String(item.id) === String(route.params.facilityId)
     )
@@ -162,23 +177,20 @@ async function loadFacility() {
       facility.value = localFacility
     }
 
-    // 1. If facility object was passed in query, use it first
     if (route.query.facility) {
       try {
         facility.value = JSON.parse(route.query.facility)
-      } catch (e) {
-        console.warn('Could not parse facility query param:', e)
+      } catch {
+        // Ignore invalid query JSON
       }
     }
 
-    // 2. Query Laravel API for latest facility details
     const res = await api.get(`/api/v1/facilities/${route.params.facilityId}`)
     const apiData = res.data?.data || res.data
     if (apiData && apiData.name) {
       facility.value = apiData
     }
-  } catch (err) {
-    // If static frontend ID (e.g. 1..36) doesn't match DB auto-increment ID (37..84), resolve by name or fallback
+  } catch {
     try {
       const q = facility.value?.name ? `?q=${encodeURIComponent(facility.value.name)}` : ''
       let listRes = await api.get(`/api/v1/facilities${q}`)
@@ -191,42 +203,69 @@ async function loadFacility() {
         facility.value = list[0]
       }
     } catch {
-      console.warn('Facility API load error, maintaining current facility state:', err)
+      // Keep local facility fallback
     }
   } finally {
     if (displayRates.value.length > 0 && !selectedVehicleTypeId.value) {
       selectedVehicleTypeId.value = displayRates.value[0].vehicle_type_id
     }
     loading.value = false
+    loadSavedVehicles()
   }
 }
 
-async function handleContinue() {
-  isSubmitting.value = true
-  errorMsg.value = ''
+function validateBookingForm() {
+  fieldErrors.plateNumber = ''
+  fieldErrors.name = ''
+  fieldErrors.phone = ''
+  fieldErrors.email = ''
+  let ok = true
 
+  if (!plateNumber.value.trim() || plateNumber.value.trim().length < 4) {
+    fieldErrors.plateNumber = 'Enter your vehicle license plate number (e.g. DHA-METRO-GA-11-2024).'
+    ok = false
+  }
+  if (!customerInfo.name.trim() || customerInfo.name.trim().length < 2) {
+    fieldErrors.name = 'Enter the driver name.'
+    ok = false
+  }
+  const cleanPhone = customerInfo.phone.replace(/[\s\-()]/g, '')
+  if (!cleanPhone || !/^(\+?880|0)?1[3-9]\d{8}$/.test(cleanPhone)) {
+    fieldErrors.phone = 'Enter a valid 11-digit Bangladeshi mobile number (e.g. 01712345678).'
+    ok = false
+  }
+  if (customerInfo.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customerInfo.email.trim())) {
+    fieldErrors.email = 'Enter a valid email address.'
+    ok = false
+  }
+  return ok
+}
+
+async function handleContinue() {
+  errorMsg.value = ''
+  if (!validateBookingForm()) return
+
+  isSubmitting.value = true
   try {
     const payload = {
       parking_facility_id: facility.value?.id || Number(route.params.facilityId) || 1,
-      // The database ID can differ from the local fallback dataset after reseeding.
-      // Send stable identifiers so the API can resolve the correct database records.
       parking_facility_name: facility.value?.name || '',
       vehicle_type_id: selectedRate.value?.vehicle_type_id || 1,
       vehicle_type_slug: selectedRate.value?.vehicle_type?.slug || '',
-      vehicle_plate_number: plateNumber.value.trim() || 'DHA-11-2024',
-      customer_name: customerInfo.name.trim() || 'Adnan Rahman',
-      customer_phone: customerInfo.phone.trim() || '+880 1712-345678',
-      customer_email: customerInfo.email.trim() || 'driver@parkly.com.bd',
+      vehicle_plate_number: plateNumber.value.trim().toUpperCase(),
+      customer_name: customerInfo.name.trim(),
+      customer_phone: customerInfo.phone.trim(),
+      customer_email: customerInfo.email.trim() || undefined,
       planned_start_at: `${parkingDate.value} ${parkingTime.value}:00`,
       duration_minutes: Number(durationHours.value) * 60,
     }
 
     const bookingRes = await bookingService.createBooking(payload)
-    const newBooking = bookingRes.data?.data || bookingRes.data
-    router.push(`/booking/${newBooking.id}/review`)
+    const newBooking = bookingRes.data?.data || bookingRes.data || bookingRes
+    const refQuery = newBooking.booking_reference ? `?ref=${encodeURIComponent(newBooking.booking_reference)}` : ''
+    router.push(`/booking/${newBooking.id}/review${refQuery}`)
   } catch (err) {
-    console.error('Failed to create booking:', err)
-    errorMsg.value = err.response?.data?.message || 'Failed to initialize booking with server.'
+    errorMsg.value = err.response?.data?.message || 'Unable to reserve slot right now. Please check your details and try again.'
   } finally {
     isSubmitting.value = false
   }
@@ -236,433 +275,245 @@ onMounted(loadFacility)
 </script>
 
 <template>
-  <main class="booking-view-page">
-    <div class="booking-view-container">
-      <!-- 4-Stage Stepper Header -->
+  <main class="bk-page">
+    <div class="bk-wrap">
       <CheckoutProgress :current-step="1" />
 
-      <!-- Page Headings -->
-      <div class="page-title-box">
-        <div class="title-meta-badge">STAGE 01 &bull; VEHICLE &amp; DRIVER REGISTRATION</div>
-        <h1>Reserve Parking Bay</h1>
-        <p>Complete your vehicle verification, reservation schedule, and driver contact profile for <strong>{{ facility?.name }}</strong>.</p>
+      <header class="bk-head">
+        <div>
+          <span class="bk-eyebrow">STEP 01 · RESERVATION DETAILS</span>
+          <h1>Reserve Your Parking Space</h1>
+          <p>Select your vehicle category, arrival schedule, and driver contact details.</p>
+        </div>
+      </header>
+
+      <div v-if="loading" class="bk-loading">
+        <div class="bk-spinner"></div>
+        <p>Loading facility rates and availability…</p>
       </div>
 
-      <div v-if="loading" class="checkout-loading">
-        <div class="spinner"></div>
-        <p>Loading real-time bay availability and pricing...</p>
-      </div>
-
-      <div v-else class="two-column-layout">
-        <!-- LEFT COLUMN: Comprehensive Forms -->
-        <section class="booking-form-col">
-          <!-- A. Selected Parking Facility Card -->
-          <div class="card-panel facility-active-card">
-            <div class="facility-card-top-header">
-              <span class="panel-section-label">Selected Parking Facility</span>
-              <span class="facility-live-indicator">
-                <span class="ping-dot"></span> Automated Boom Barrier Linked
-              </span>
-            </div>
-            <div class="facility-summary-row">
-              <div class="facility-thumb">
-                <img src="/images/vehicles/car-960.webp" alt="Facility Photo" class="thumb-img" />
+      <div v-else class="bk-grid">
+        <!-- LEFT COLUMN -->
+        <section class="bk-main">
+          <!-- Facility Strip -->
+          <div class="bk-card bk-facility-strip">
+            <div class="bk-facility-avatar">P</div>
+            <div class="bk-facility-meta">
+              <div class="bk-facility-title-row">
+                <h2>{{ facility?.name || 'Selected Parking Facility' }}</h2>
+                <span class="bk-pill bk-pill--teal">Registered Facility</span>
               </div>
-              <div class="facility-info">
-                <h3>{{ facility?.name || 'Selected Parking Facility' }}</h3>
-                <p class="fac-address">{{ facility?.address_text || facility?.location?.name || 'Dhaka, Bangladesh' }}</p>
-                <div class="facility-meta-chips">
-                  <span class="badge-chip green">
-                    <span class="dot"></span>
-                    {{ facility?.is_active ? 'Monitored & Insured' : 'Active' }}
-                  </span>
-                  <span class="badge-chip outline">Zone ID #{{ facility?.id || route.params.facilityId }}</span>
-                  <span class="badge-chip outline">CCTV 24/7 Security</span>
-                  <span class="badge-chip outline">Covered Parking Bay</span>
-                </div>
-              </div>
+              <p>{{ facility?.address_text || facility?.location?.name || 'Dhaka, Bangladesh' }}</p>
             </div>
           </div>
 
-          <!-- B. Select Vehicle Type & Comprehensive Details -->
-          <div class="card-panel mt-4">
-            <span class="panel-section-label">1. Vehicle Classification &amp; Identification</span>
-            <div class="vehicle-types-grid">
+          <!-- 1. Vehicle Selection -->
+          <div class="bk-card">
+            <div class="bk-card-head">
+              <h3>1. Vehicle Type &amp; License Plate</h3>
+              <p>Rates are set by this facility per supported vehicle category.</p>
+            </div>
+
+            <!-- Saved Vehicle Quick Selector -->
+            <div v-if="savedVehicles.length > 0" class="bk-saved-bar">
+              <label for="savedVehicleSelect">Saved Vehicle</label>
+              <select
+                id="savedVehicleSelect"
+                :value="selectedSavedVehicleId"
+                class="bk-input"
+                @change="applySavedVehicle($event.target.value)"
+              >
+                <option value="">Enter another vehicle manually</option>
+                <option v-for="sv in savedVehicles" :key="sv.id" :value="String(sv.id)">
+                  {{ sv.plate_number }} — {{ sv.vehicle_type?.name || 'Vehicle' }}
+                </option>
+              </select>
+            </div>
+
+            <div class="bk-rate-grid">
               <button
                 v-for="rate in displayRates"
                 :key="rate.vehicle_type_id"
                 type="button"
-                class="vehicle-card-btn"
-                :class="{ 'is-selected': selectedVehicleTypeId === rate.vehicle_type_id }"
+                class="bk-rate-card"
+                :class="{ 'is-active': selectedVehicleTypeId === rate.vehicle_type_id }"
                 @click="selectedVehicleTypeId = rate.vehicle_type_id"
               >
-                <div class="vehicle-card-check" v-if="selectedVehicleTypeId === rate.vehicle_type_id">
-                  <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
-                    <polyline points="20 6 9 17 4 12"></polyline>
-                  </svg>
+                <div class="bk-rate-top">
+                  <strong>{{ rate.vehicle_type?.name }}</strong>
+                  <span v-if="selectedVehicleTypeId === rate.vehicle_type_id" class="bk-check">✓</span>
                 </div>
-                <div class="vehicle-icon-box">
-                  <!-- SUV / 4x4 -->
-                  <svg v-if="rate.vehicle_type?.slug === 'suv' || rate.vehicle_type?.name?.toLowerCase().includes('suv')" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M5 17h14v-5l-2-5H7L5 12v5z"/>
-                    <path d="M3 12h18"/>
-                    <circle cx="7.5" cy="17" r="2"/>
-                    <circle cx="16.5" cy="17" r="2"/>
-                  </svg>
-                  <!-- Motorbike -->
-                  <svg v-else-if="rate.vehicle_type?.slug === 'bike' || rate.vehicle_type?.name?.toLowerCase().includes('bike')" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                    <circle cx="5.5" cy="17.5" r="3"/>
-                    <circle cx="18.5" cy="17.5" r="3"/>
-                    <path d="M15 6h3l2 5h-4l-4 6H5.5"/>
-                    <path d="M8 17.5L11 11h4"/>
-                  </svg>
-                  <!-- EV -->
-                  <svg v-else-if="rate.vehicle_type?.slug === 'ev' || rate.vehicle_type?.name?.toLowerCase().includes('ev')" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                    <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>
-                  </svg>
-                  <!-- Car / Sedan -->
-                  <svg v-else width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2"/>
-                    <circle cx="7" cy="17" r="2"/>
-                    <circle cx="17" cy="17" r="2"/>
-                  </svg>
-                </div>
-                <strong class="vehicle-title">{{ rate.vehicle_type?.name }}</strong>
-                <span class="vehicle-rate-teal font-mono">৳{{ Number(rate.rate_amount) }}/{{ rate.rate_unit || 'hr' }}</span>
+                <span class="bk-rate-price">৳{{ Number(rate.rate_amount) }}<small>/{{ rate.rate_unit || 'hr' }}</small></span>
               </button>
             </div>
 
-            <!-- Vehicle Identification Triple Grid -->
-            <div class="vehicle-info-triple-grid mt-4">
-              <div class="input-field-group">
-                <label for="plateNumber">
-                  License Plate Number <span class="req-star">*</span>
-                </label>
-                <div class="input-with-icon">
-                  <span class="icon-prefix" aria-hidden="true">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                      <rect x="2" y="7" width="20" height="10" rx="2"/>
-                      <path d="M6 12h12"/>
-                    </svg>
-                  </span>
-                  <input
-                    id="plateNumber"
-                    type="text"
-                    v-model="plateNumber"
-                    placeholder="e.g. DHA-11-2024"
-                    class="styled-text-input uppercase font-mono"
-                    required
-                  />
-                </div>
-                <span class="field-hint">Automated Number Plate Recognition (ANPR).</span>
+            <div class="bk-fields-2col">
+              <div class="bk-field">
+                <label for="plateNumber">License Plate Number <span>*</span></label>
+                <input
+                  id="plateNumber"
+                  v-model="plateNumber"
+                  type="text"
+                  placeholder="e.g. DHA-11-2024"
+                  class="bk-input bk-mono bk-upper"
+                  :class="{ 'has-error': fieldErrors.plateNumber }"
+                  @input="fieldErrors.plateNumber = ''"
+                />
+                <small v-if="fieldErrors.plateNumber" class="bk-err">{{ fieldErrors.plateNumber }}</small>
               </div>
 
-              <div class="input-field-group">
-                <label for="vehicleModel">
-                  Make &amp; Model <span class="req-star">*</span>
-                </label>
-                <div class="input-with-icon">
-                  <span class="icon-prefix" aria-hidden="true">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                      <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/>
-                      <line x1="7" y1="7" x2="7.01" y2="7"/>
-                    </svg>
-                  </span>
-                  <input
-                    id="vehicleModel"
-                    type="text"
-                    v-model="vehicleModel"
-                    placeholder="e.g. Toyota Allion / Premio"
-                    class="styled-text-input"
-                    required
-                  />
-                </div>
-                <span class="field-hint">Helps gate marshals verify incoming car.</span>
-              </div>
-
-              <div class="input-field-group">
-                <label for="vehicleColor">
-                  Vehicle Exterior Color
-                </label>
-                <div class="input-with-icon">
-                  <span class="icon-prefix" aria-hidden="true">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                      <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/>
-                    </svg>
-                  </span>
-                  <input
-                    id="vehicleColor"
-                    type="text"
-                    v-model="vehicleColor"
-                    placeholder="e.g. Pearl White / Silver"
-                    class="styled-text-input"
-                  />
-                </div>
-                <span class="field-hint">Visual confirmation on arrival.</span>
+              <div class="bk-field">
+                <label for="vehicleModel">Vehicle Model (Optional)</label>
+                <input
+                  id="vehicleModel"
+                  v-model="vehicleModel"
+                  type="text"
+                  placeholder="e.g. Toyota Premio / Yamaha FZ"
+                  class="bk-input"
+                />
               </div>
             </div>
           </div>
 
-          <!-- C. Parking Schedule & Bay Preference -->
-          <div class="card-panel mt-4">
-            <span class="panel-section-label">2. Reservation Schedule &amp; Bay Preference</span>
-            <div class="schedule-grid">
-              <div class="input-field-group">
-                <label for="parkingDate">Parking Date <span class="req-star">*</span></label>
-                <div class="input-with-icon">
-                  <span class="icon-prefix" aria-hidden="true">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                      <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/>
-                      <line x1="16" y1="2" x2="16" y2="6"/>
-                      <line x1="8" y1="2" x2="8" y2="6"/>
-                      <line x1="3" y1="10" x2="21" y2="10"/>
-                    </svg>
-                  </span>
-                  <input
-                    id="parkingDate"
-                    type="date"
-                    v-model="parkingDate"
-                    class="styled-text-input"
-                  />
-                </div>
+          <!-- 2. Schedule -->
+          <div class="bk-card">
+            <div class="bk-card-head">
+              <h3>2. Arrival Date &amp; Duration</h3>
+              <p>Your slot is held upon reservation. Expected exit updates automatically.</p>
+            </div>
+
+            <div class="bk-fields-3col">
+              <div class="bk-field">
+                <label for="parkingDate">Parking Date <span>*</span></label>
+                <input id="parkingDate" v-model="parkingDate" type="date" class="bk-input" />
               </div>
 
-              <div class="input-field-group">
-                <label for="parkingTime">Entry Window Start <span class="req-star">*</span></label>
-                <div class="input-with-icon">
-                  <span class="icon-prefix" aria-hidden="true">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                      <circle cx="12" cy="12" r="10"/>
-                      <polyline points="12 6 12 12 16 14"/>
-                    </svg>
-                  </span>
-                  <input
-                    id="parkingTime"
-                    type="time"
-                    v-model="parkingTime"
-                    class="styled-text-input"
-                  />
-                </div>
+              <div class="bk-field">
+                <label for="parkingTime">Entry Time <span>*</span></label>
+                <input id="parkingTime" v-model="parkingTime" type="time" class="bk-input" />
               </div>
 
-              <div class="input-field-group">
-                <label for="duration">Stay Duration <span class="req-star">*</span></label>
-                <select id="duration" v-model="durationHours" class="styled-text-input custom-select">
+              <div class="bk-field">
+                <label for="duration">Duration <span>*</span></label>
+                <select id="duration" v-model="durationHours" class="bk-input">
                   <option v-for="opt in durationOptions" :key="opt.hours" :value="opt.hours">
                     {{ opt.label }}
                   </option>
                 </select>
               </div>
-
-              <div class="input-field-group">
-                <label>Expected Barrier Exit</label>
-                <div class="styled-text-input readonly-box font-mono">
-                  {{ expectedExitTime }}
-                </div>
-              </div>
             </div>
 
-            <!-- Bay Preference Dropdown -->
-            <div class="bay-preference-row mt-4">
-              <div class="input-field-group">
-                <label for="bayPref">Bay Allocation Preference</label>
-                <select id="bayPref" v-model="bayPreference" class="styled-text-input custom-select">
-                  <option value="standard">Standard Covered Bay (Near Entry/Exit)</option>
-                  <option value="ground">Ground Level Easy Access (No Ramp)</option>
-                  <option value="wide">Wide Bay (Extra Door Clearance for SUVs/Kids)</option>
-                  <option value="ev">Near EV Charging Port (Subject to connector availability)</option>
-                </select>
+            <div class="bk-exit-strip">
+              <span>Expected Exit Time</span>
+              <strong>{{ expectedExitTime }} ({{ durationHours }} {{ durationHours === 1 ? 'Hour' : 'Hours' }})</strong>
+            </div>
+          </div>
+
+          <!-- 3. Driver Contact -->
+          <div class="bk-card">
+            <div class="bk-card-head">
+              <h3>3. Driver Contact Information</h3>
+              <p>Used for booking confirmation, invoice, and gate entry verification.</p>
+            </div>
+
+            <div class="bk-fields-3col">
+              <div class="bk-field">
+                <label for="fullName">Driver Name <span>*</span></label>
+                <input
+                  id="fullName"
+                  v-model="customerInfo.name"
+                  type="text"
+                  placeholder="Your full name"
+                  class="bk-input"
+                  :class="{ 'has-error': fieldErrors.name }"
+                  @input="fieldErrors.name = ''"
+                />
+                <small v-if="fieldErrors.name" class="bk-err">{{ fieldErrors.name }}</small>
+              </div>
+
+              <div class="bk-field">
+                <label for="phoneNo">Mobile Number <span>*</span></label>
+                <input
+                  id="phoneNo"
+                  v-model="customerInfo.phone"
+                  type="tel"
+                  placeholder="01712345678"
+                  class="bk-input bk-mono"
+                  :class="{ 'has-error': fieldErrors.phone }"
+                  @input="fieldErrors.phone = ''"
+                />
+                <small v-if="fieldErrors.phone" class="bk-err">{{ fieldErrors.phone }}</small>
+              </div>
+
+              <div class="bk-field">
+                <label for="emailAddr">Email (Optional)</label>
+                <input
+                  id="emailAddr"
+                  v-model="customerInfo.email"
+                  type="email"
+                  placeholder="you@example.com"
+                  class="bk-input"
+                  :class="{ 'has-error': fieldErrors.email }"
+                  @input="fieldErrors.email = ''"
+                />
+                <small v-if="fieldErrors.email" class="bk-err">{{ fieldErrors.email }}</small>
               </div>
             </div>
           </div>
 
-          <!-- D. Driver Contact & Security Identity -->
-          <div class="card-panel mt-4">
-            <span class="panel-section-label">3. Driver Profile &amp; Emergency Verification</span>
-            <div class="contact-grid">
-              <div class="input-field-group">
-                <label for="fullName">Primary Driver Name <span class="req-star">*</span></label>
-                <div class="input-with-icon">
-                  <span class="icon-prefix" aria-hidden="true">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                      <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
-                      <circle cx="12" cy="7" r="4"/>
-                    </svg>
-                  </span>
-                  <input
-                    id="fullName"
-                    type="text"
-                    v-model="customerInfo.name"
-                    placeholder="Full legal name"
-                    class="styled-text-input"
-                    required
-                  />
-                </div>
-              </div>
-
-              <div class="input-field-group">
-                <label for="phoneNo">Primary Mobile Number <span class="req-star">*</span></label>
-                <div class="input-with-icon">
-                  <span class="icon-prefix" aria-hidden="true">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                      <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/>
-                    </svg>
-                  </span>
-                  <input
-                    id="phoneNo"
-                    type="tel"
-                    v-model="customerInfo.phone"
-                    placeholder="+880 1712-345678"
-                    class="styled-text-input font-mono"
-                    required
-                  />
-                </div>
-              </div>
-
-              <div class="input-field-group">
-                <label for="emailAddr">Tax Invoice Email <span class="req-star">*</span></label>
-                <div class="input-with-icon">
-                  <span class="icon-prefix" aria-hidden="true">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                      <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/>
-                      <polyline points="22,6 12,13 2,6"/>
-                    </svg>
-                  </span>
-                  <input
-                    id="emailAddr"
-                    type="email"
-                    v-model="customerInfo.email"
-                    placeholder="driver@parkly.com.bd"
-                    class="styled-text-input"
-                  />
-                </div>
-              </div>
-
-              <div class="input-field-group">
-                <label for="drivingLicense">Driving License No. (BRTA)</label>
-                <div class="input-with-icon">
-                  <span class="icon-prefix" aria-hidden="true">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                      <rect x="2" y="4" width="20" height="16" rx="2"/>
-                      <circle cx="8" cy="11" r="2"/>
-                      <path d="M14 10h4"/>
-                      <path d="M14 14h4"/>
-                    </svg>
-                  </span>
-                  <input
-                    id="drivingLicense"
-                    type="text"
-                    v-model="customerInfo.drivingLicense"
-                    placeholder="e.g. DK-84920194"
-                    class="styled-text-input font-mono uppercase"
-                  />
-                </div>
-              </div>
-
-              <div class="input-field-group">
-                <label for="emergencyContact">Emergency Phone</label>
-                <div class="input-with-icon">
-                  <span class="icon-prefix" aria-hidden="true">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                      <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
-                      <line x1="12" y1="8" x2="12" y2="12"/>
-                      <line x1="12" y1="16" x2="12.01" y2="16"/>
-                    </svg>
-                  </span>
-                  <input
-                    id="emergencyContact"
-                    type="tel"
-                    v-model="customerInfo.emergencyContact"
-                    placeholder="+880 1819-998877"
-                    class="styled-text-input font-mono"
-                  />
-                </div>
-              </div>
-
-              <div class="input-field-group">
-                <label for="notes">Marshal Note / Gate Request</label>
-                <div class="input-with-icon">
-                  <span class="icon-prefix" aria-hidden="true">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
-                      <polyline points="14 2 14 8 20 8"/>
-                      <line x1="16" y1="13" x2="8" y2="13"/>
-                      <line x1="16" y1="17" x2="8" y2="17"/>
-                    </svg>
-                  </span>
-                  <input
-                    id="notes"
-                    type="text"
-                    v-model="specialNotes"
-                    placeholder="e.g. Arriving with infant stroller"
-                    class="styled-text-input"
-                  />
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div v-if="errorMsg" class="error-banner mt-4">
+          <div v-if="errorMsg" class="bk-error-banner" role="alert">
             {{ errorMsg }}
           </div>
         </section>
 
-        <!-- RIGHT COLUMN: Booking Summary (Sticky) -->
-        <aside class="booking-summary-col">
-          <div class="sticky-sidebar card-panel">
-            <h3 class="summary-title">Booking Summary</h3>
-            <p class="summary-facility-name">{{ facility?.name || 'Selected Facility' }}</p>
+        <!-- RIGHT COLUMN: STICKY SUMMARY -->
+        <aside class="bk-side">
+          <div class="bk-card bk-summary">
+            <h3>Booking Summary</h3>
+            <p class="bk-summary-sub">{{ facility?.name || 'Selected Facility' }}</p>
 
-            <div class="summary-rows-list">
-              <div class="summary-row">
-                <span class="sum-label">Vehicle</span>
-                <span class="sum-val">{{ selectedRate?.vehicle_type?.name }}</span>
+            <dl class="bk-kv">
+              <div>
+                <dt>Vehicle</dt>
+                <dd>{{ selectedRate?.vehicle_type?.name || 'Vehicle' }}</dd>
               </div>
-
-              <div class="summary-row">
-                <span class="sum-label">Rate</span>
-                <span class="sum-val font-mono">৳{{ Number(selectedRate?.rate_amount) }} / hr</span>
+              <div v-if="plateNumber.trim()">
+                <dt>License Plate</dt>
+                <dd class="bk-mono">{{ plateNumber.trim().toUpperCase() }}</dd>
               </div>
-
-              <div class="summary-row">
-                <span class="sum-label">Duration</span>
-                <span class="sum-val">{{ durationHours }} Hours</span>
+              <div>
+                <dt>Hourly Rate</dt>
+                <dd class="bk-mono">৳{{ Number(selectedRate?.rate_amount || 0) }} / hr</dd>
               </div>
-
-              <div class="summary-row">
-                <span class="sum-label">Parking Charge</span>
-                <span class="sum-val font-mono">৳{{ parkingCharge.toLocaleString() }}</span>
+              <div>
+                <dt>Duration</dt>
+                <dd>{{ durationHours }} {{ durationHours === 1 ? 'Hour' : 'Hours' }}</dd>
               </div>
-
-              <div class="summary-divider"></div>
-
-              <div class="summary-row total-highlight">
-                <span class="total-label">Estimated Total</span>
-                <span class="total-amount font-mono">৳{{ parkingCharge.toLocaleString() }}</span>
+              <div>
+                <dt>Service Fee</dt>
+                <dd class="bk-mono">৳0</dd>
               </div>
+            </dl>
+
+            <div class="bk-total-row">
+              <span>Estimated Total</span>
+              <strong class="bk-mono">৳{{ parkingCharge.toLocaleString() }}</strong>
             </div>
 
-            <!-- Submit Button -->
             <button
               type="button"
-              class="btn-checkout-primary"
+              class="bk-primary-btn"
               :disabled="isSubmitting"
               @click="handleContinue"
             >
-              <span>{{ isSubmitting ? 'Securing Bay Hold...' : 'Continue to Review' }}</span>
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <line x1="5" y1="12" x2="19" y2="12"></line>
-                <polyline points="12 5 19 12 12 19"></polyline>
+              <span>{{ isSubmitting ? 'Reserving Slot…' : 'Continue to Review' }}</span>
+              <svg v-if="!isSubmitting" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                <line x1="5" y1="12" x2="19" y2="12" />
+                <polyline points="12 5 19 12 12 19" />
               </svg>
             </button>
 
-            <!-- Trust Indicator -->
-            <div class="trust-indicator">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
-              </svg>
-              <span>15-Minute Concurrency Bay Lock Guaranteed</span>
-            </div>
+            <p class="bk-note">Slot is temporarily held for 15 minutes while you review and complete payment.</p>
           </div>
         </aside>
       </div>
@@ -671,531 +522,449 @@ onMounted(loadFacility)
 </template>
 
 <style scoped>
-.booking-view-page {
+.bk-page {
   min-height: 100vh;
-  background-color: #f7fafc;
-  padding: 32px 24px 64px;
-  color: #1e293b;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  padding: 28px 20px 72px;
+  color: var(--color-text, #0f1f1b);
 }
 
-.booking-view-container {
-  max-width: 1080px;
+.bk-wrap {
+  max-width: 1120px;
   margin: 0 auto;
 }
 
-.checkout-loading {
+.bk-head {
+  margin-bottom: 22px;
+}
+
+.bk-eyebrow {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  color: var(--color-primary, #0e7a66);
+  margin-bottom: 6px;
+}
+
+.bk-head h1 {
+  margin: 0 0 6px;
+  font-size: clamp(24px, 3vw, 32px);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.bk-head p {
+  margin: 0;
+  font-size: 14px;
+  color: var(--color-text-muted, #5b6b66);
+}
+
+.bk-loading {
+  padding: 72px 20px;
   text-align: center;
-  padding: 80px 0;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 16px;
+  gap: 14px;
+  color: var(--color-text-muted, #5b6b66);
 }
 
-.spinner {
-  width: 40px;
-  height: 40px;
-  border: 3px solid rgba(13, 148, 136, 0.2);
-  border-top-color: #0d9488;
+.bk-spinner {
+  width: 36px;
+  height: 36px;
+  border: 3px solid var(--color-border, #e3ebe8);
+  border-top-color: var(--color-primary, #0e7a66);
   border-radius: 50%;
-  animation: spin 0.8s linear infinite;
+  animation: bkspin 0.8s linear infinite;
 }
 
-@keyframes spin {
+@keyframes bkspin {
   to { transform: rotate(360deg); }
 }
 
-.page-title-box {
-  margin-bottom: 28px;
-}
-
-.title-meta-badge {
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.8px;
-  color: #0d9488;
-  margin-bottom: 4px;
-}
-
-.page-title-box h1 {
-  font-size: 26px;
-  font-weight: 700;
-  color: #0f172a;
-  margin: 0 0 6px 0;
-}
-
-.page-title-box p {
-  font-size: 14px;
-  color: #64748b;
-  margin: 0;
-}
-
-/* Two-column Layout */
-.two-column-layout {
+.bk-grid {
   display: grid;
-  grid-template-columns: 1fr 340px;
-  gap: 28px;
+  grid-template-columns: minmax(0, 1fr) 350px;
+  gap: 20px;
   align-items: start;
 }
 
-@media (max-width: 900px) {
-  .two-column-layout {
-    grid-template-columns: 1fr;
-  }
-}
-
-.card-panel {
-  background: #ffffff;
-  border: 1px solid #e2e8f0;
-  border-radius: 12px;
-  padding: 24px;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02);
-}
-
-.mt-4 {
-  margin-top: 18px;
-}
-
-.facility-card-top-header {
+.bk-main {
   display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 14px;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
 }
 
-.facility-live-indicator {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 11px;
-  font-weight: 700;
-  color: #0d9488;
-  background: #f0fdfa;
-  padding: 3px 8px;
-  border-radius: 12px;
-  border: 1px solid #ccfbf1;
+.bk-card {
+  background: var(--color-surface, #ffffff);
+  border: 1px solid var(--color-border, #e3ebe8);
+  border-radius: 16px;
+  padding: 20px;
+  box-shadow: var(--sh-sm, 0 1px 2px rgba(10, 40, 34, 0.04));
 }
 
-.ping-dot {
-  width: 6px;
-  height: 6px;
-  background: #0d9488;
-  border-radius: 50%;
-}
-
-.panel-section-label {
-  display: block;
-  font-size: 13.5px;
-  font-weight: 700;
-  color: #1e293b;
-}
-
-/* Facility Summary */
-.facility-summary-row {
+.bk-facility-strip {
   display: flex;
   align-items: center;
   gap: 16px;
+  background: linear-gradient(135deg, #0a4d42, #063b33);
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.12);
 }
 
-.facility-thumb {
-  width: 76px;
-  height: 52px;
-  border-radius: 8px;
-  overflow: hidden;
-  background: #0f172a;
-  flex-shrink: 0;
+.bk-facility-avatar {
+  width: 48px;
+  height: 48px;
+  flex: 0 0 48px;
+  border-radius: 12px;
+  border: 1.5px solid rgba(255, 255, 255, 0.45);
+  background: rgba(255, 255, 255, 0.08);
+  display: grid;
+  place-items: center;
+  font-size: 24px;
+  font-weight: 800;
 }
 
-.thumb-img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
+.bk-facility-meta {
+  min-width: 0;
 }
 
-.facility-info h3 {
-  font-size: 16px;
-  font-weight: 700;
-  color: #0f172a;
-  margin: 0 0 4px 0;
-}
-
-.fac-address {
-  font-size: 13px;
-  color: #64748b;
-  margin: 0 0 8px 0;
-}
-
-.facility-meta-chips {
+.bk-facility-title-row {
   display: flex;
+  align-items: center;
   flex-wrap: wrap;
   gap: 8px;
 }
 
-.badge-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 11.5px;
-  font-weight: 600;
-  padding: 2px 8px;
-  border-radius: 4px;
-}
-
-.badge-chip.green {
-  background: #f0fdf4;
-  color: #16a34a;
-  border: 1px solid #bbf7d0;
-}
-
-.badge-chip.green .dot {
-  width: 6px;
-  height: 6px;
-  background: #16a34a;
-  border-radius: 50%;
-}
-
-.badge-chip.outline {
-  background: #f8fafc;
-  color: #475569;
-  border: 1px solid #e2e8f0;
-}
-
-/* Vehicle Types Grid */
-.vehicle-types-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 14px;
-}
-
-@media (max-width: 600px) {
-  .vehicle-types-grid {
-    grid-template-columns: 1fr;
-  }
-}
-
-.vehicle-card-btn {
-  background: #ffffff;
-  border: 1.5px solid #e2e8f0;
-  border-radius: 10px;
-  padding: 16px 12px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  position: relative;
-  cursor: pointer;
-  transition: all 0.2s ease;
-  text-align: center;
-}
-
-.vehicle-card-btn:hover {
-  border-color: #cbd5e1;
-}
-
-.vehicle-card-btn.is-selected {
-  border-color: #0d9488;
-  background: #f0fdfa;
-}
-
-.vehicle-card-check {
-  position: absolute;
-  top: 8px;
-  right: 8px;
-  width: 18px;
-  height: 18px;
-  background: #0d9488;
+.bk-facility-title-row h2 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 750;
   color: #ffffff;
-  border-radius: 50%;
-  font-size: 11px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
 }
 
-.vehicle-icon-box {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: #475569;
-  margin-bottom: 8px;
-}
-
-.vehicle-card-btn.is-selected .vehicle-icon-box {
-  color: #0d9488;
-}
-
-.vehicle-title {
-  font-size: 13.5px;
-  font-weight: 700;
-  color: #0f172a;
-  margin-bottom: 2px;
-}
-
-.vehicle-rate-teal {
+.bk-facility-meta p {
+  margin: 4px 0 0;
   font-size: 13px;
+  color: rgba(255, 255, 255, 0.8);
+}
+
+.bk-pill--teal {
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 11px;
   font-weight: 700;
-  color: #0d9488;
+  background: rgba(123, 232, 196, 0.18);
+  color: #7be8c4;
 }
 
-.vehicle-info-triple-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 14px;
+.bk-card-head {
+  margin-bottom: 16px;
 }
 
-@media (max-width: 750px) {
-  .vehicle-info-triple-grid {
-    grid-template-columns: 1fr;
-  }
+.bk-card-head h3 {
+  margin: 0 0 4px;
+  font-size: 16px;
+  font-weight: 750;
 }
 
-.field-hint {
-  font-size: 11.5px;
-  color: #94a3b8;
-  margin-top: 2px;
+.bk-card-head p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--color-text-muted, #5b6b66);
 }
 
-/* Inputs & Form layout */
-.input-field-group {
+.bk-saved-bar {
   display: flex;
   flex-direction: column;
   gap: 6px;
+  margin-bottom: 16px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--color-surface-subtle, #f0faf6);
+  border: 1px solid var(--color-border, #e3ebe8);
 }
 
-.input-field-group label {
-  font-size: 13px;
-  font-weight: 600;
-  color: #475569;
+.bk-saved-bar label {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--color-primary, #0e7a66);
 }
 
-.req-star {
-  color: #ef4444;
+.bk-rate-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+  gap: 10px;
+  margin-bottom: 16px;
 }
 
-.input-with-icon {
-  position: relative;
+.bk-rate-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 13px 14px;
+  border: 1.5px solid var(--color-border, #e3ebe8);
+  border-radius: 12px;
+  background: var(--color-surface, #ffffff);
+  color: var(--color-text, #0f1f1b);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.16s ease, background-color 0.16s ease;
+}
+
+.bk-rate-card:hover {
+  border-color: var(--color-primary, #0e7a66);
+}
+
+.bk-rate-card.is-active {
+  border-color: var(--color-primary, #0e7a66);
+  background: var(--color-surface-subtle, #f0faf6);
+  box-shadow: 0 0 0 1px var(--color-primary, #0e7a66);
+}
+
+.bk-rate-top {
   display: flex;
   align-items: center;
+  justify-content: space-between;
+  gap: 6px;
 }
 
-.icon-prefix {
-  position: absolute;
-  left: 12px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  color: #64748b;
-  pointer-events: none;
+.bk-rate-top strong {
+  font-size: 13.5px;
 }
 
-.styled-text-input {
+.bk-check {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--color-primary, #0e7a66);
+  color: #ffffff;
+  display: grid;
+  place-items: center;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+[data-theme='dark'] .bk-check {
+  color: #063b33;
+}
+
+.bk-rate-price {
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--color-primary, #0e7a66);
+  font-variant-numeric: tabular-nums;
+}
+
+.bk-rate-price small {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-text-muted, #5b6b66);
+}
+
+.bk-fields-2col {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.bk-fields-3col {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.bk-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.bk-field label {
+  font-size: 12.5px;
+  font-weight: 650;
+  color: var(--color-text, #0f1f1b);
+}
+
+.bk-field label span {
+  color: #dc2626;
+}
+
+.bk-input {
   width: 100%;
   height: 42px;
-  padding: 0 12px 0 38px;
-  background: #ffffff;
-  border: 1px solid #cbd5e1;
-  border-radius: 8px;
+  padding: 0 12px;
+  border: 1px solid var(--color-border, #e3ebe8);
+  border-radius: 10px;
+  background: var(--color-surface, #ffffff);
+  color: var(--color-text, #0f1f1b);
   font-size: 14px;
-  color: #0f172a;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
   box-sizing: border-box;
 }
 
-.styled-text-input:focus {
+.bk-input:focus {
   outline: none;
-  border-color: #0d9488;
-  box-shadow: 0 0 0 3px rgba(13, 148, 136, 0.15);
+  border-color: var(--color-primary, #0e7a66);
+  box-shadow: 0 0 0 3px rgba(14, 122, 102, 0.15);
 }
 
-.custom-select {
-  padding-left: 12px;
-  cursor: pointer;
+.bk-input.has-error {
+  border-color: #dc2626;
 }
 
-.readonly-box {
+.bk-err {
+  font-size: 11.5px;
+  color: #dc2626;
+}
+
+.bk-mono {
+  font-variant-numeric: tabular-nums;
+}
+
+.bk-upper {
+  text-transform: uppercase;
+}
+
+.bk-exit-strip {
+  margin-top: 14px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--color-surface-subtle, #f0faf6);
+  border: 1px solid var(--color-border, #e3ebe8);
   display: flex;
   align-items: center;
-  padding-left: 14px;
-  background: #f8fafc;
-  color: #475569;
+  justify-content: space-between;
+  font-size: 13px;
+}
+
+.bk-exit-strip span {
+  color: var(--color-text-muted, #5b6b66);
+}
+
+.bk-error-banner {
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: rgba(220, 38, 38, 0.08);
+  border: 1px solid rgba(220, 38, 38, 0.3);
+  color: #dc2626;
+  font-size: 13.5px;
   font-weight: 600;
 }
 
-.schedule-grid {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 14px;
+.bk-summary {
+  position: sticky;
+  top: 96px;
 }
 
-@media (max-width: 750px) {
-  .schedule-grid {
-    grid-template-columns: repeat(2, 1fr);
-  }
-}
-
-.contact-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 14px;
-}
-
-@media (max-width: 750px) {
-  .contact-grid {
-    grid-template-columns: 1fr;
-  }
-}
-
-.bay-preference-row {
-  border-top: 1px solid #f1f5f9;
-  padding-top: 14px;
-}
-
-.error-banner {
-  background: #fef2f2;
-  color: #dc2626;
-  border: 1px solid #fecaca;
-  padding: 12px 16px;
-  border-radius: 8px;
-  font-size: 13.5px;
-}
-
-/* Right Column: Booking Summary */
-.summary-title {
+.bk-summary h3 {
+  margin: 0 0 4px;
   font-size: 17px;
-  font-weight: 700;
-  color: #0f172a;
-  margin: 0 0 4px 0;
+  font-weight: 800;
 }
 
-.summary-facility-name {
-  font-size: 13.5px;
-  color: #64748b;
-  margin: 0 0 20px 0;
+.bk-summary-sub {
+  margin: 0 0 16px;
+  font-size: 13px;
+  color: var(--color-text-muted, #5b6b66);
 }
 
-.summary-rows-list {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  margin-bottom: 22px;
+.bk-kv {
+  margin: 0;
+  display: grid;
+  gap: 10px;
 }
 
-.summary-row {
+.bk-kv > div {
   display: flex;
   justify-content: space-between;
-  font-size: 14px;
-  color: #475569;
+  align-items: center;
+  gap: 10px;
+  font-size: 13.5px;
 }
 
-.sum-val {
-  color: #0f172a;
-  font-weight: 600;
+.bk-kv dt {
+  color: var(--color-text-muted, #5b6b66);
 }
 
-.summary-divider {
-  height: 1px;
-  background: #e2e8f0;
-  margin: 6px 0;
+.bk-kv dd {
+  margin: 0;
+  font-weight: 650;
+  text-align: right;
 }
 
-.total-highlight {
-  align-items: baseline;
-  padding-top: 4px;
-}
-
-.total-label {
-  font-size: 15px;
-  font-weight: 700;
-  color: #0f172a;
-}
-
-.total-amount {
-  font-size: 24px;
-  font-weight: 800;
-  color: #0d9488;
-}
-
-.btn-checkout-primary {
-  width: 100%;
-  background: #0d9488;
-  color: #ffffff;
-  border: none;
-  border-radius: 8px;
-  padding: 14px 20px;
-  font-size: 15px;
-  font-weight: 700;
-  cursor: pointer;
+.bk-total-row {
+  margin: 16px 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--color-border, #e3ebe8);
   display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.bk-total-row span {
+  font-size: 14.5px;
+  font-weight: 750;
+}
+
+.bk-total-row strong {
+  font-size: 26px;
+  font-weight: 800;
+  color: var(--color-primary, #0e7a66);
+}
+
+.bk-primary-btn {
+  width: 100%;
+  height: 46px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--color-primary, #0e7a66);
+  color: #ffffff;
+  font-size: 14.5px;
+  font-weight: 750;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  transition: all 0.2s ease;
-  box-shadow: 0 2px 4px rgba(13, 148, 136, 0.2);
+  cursor: pointer;
+  transition: filter 0.15s ease;
 }
 
-.btn-checkout-primary:hover:not(:disabled) {
-  background: #0f766e;
-  box-shadow: 0 4px 8px rgba(13, 148, 136, 0.3);
+[data-theme='dark'] .bk-primary-btn {
+  color: #063b33;
 }
 
-.btn-checkout-primary:disabled {
-  opacity: 0.65;
+.bk-primary-btn:hover:not(:disabled) {
+  filter: brightness(1.06);
+}
+
+.bk-primary-btn:disabled {
+  opacity: 0.6;
   cursor: not-allowed;
 }
 
-.trust-indicator {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
+.bk-note {
+  margin: 12px 0 0;
   font-size: 12px;
-  color: #64748b;
-  margin-top: 18px;
+  line-height: 1.45;
+  color: var(--color-text-muted, #5b6b66);
 }
 
-.trust-indicator svg {
-  color: #0d9488;
+@media (max-width: 960px) {
+  .bk-grid {
+    grid-template-columns: 1fr;
+  }
+  .bk-summary {
+    position: static;
+  }
 }
 
-/* Dark mode adjustments */
-[data-theme='dark'] .booking-view-page {
-  background-color: #0b1120;
-  color: #f1f5f9;
-}
-
-[data-theme='dark'] .card-panel {
-  background-color: #1e293b;
-  border-color: #334155;
-}
-
-[data-theme='dark'] .page-title-box h1,
-[data-theme='dark'] .panel-section-label,
-[data-theme='dark'] .facility-info h3,
-[data-theme='dark'] .vehicle-title,
-[data-theme='dark'] .summary-title,
-[data-theme='dark'] .sum-val,
-[data-theme='dark'] .total-label {
-  color: #f8fafc;
-}
-
-[data-theme='dark'] .styled-text-input {
-  background-color: #0f172a;
-  border-color: #334155;
-  color: #f8fafc;
-}
-
-[data-theme='dark'] .vehicle-card-btn {
-  background-color: #0f172a;
-  border-color: #334155;
-}
-
-[data-theme='dark'] .vehicle-card-btn.is-selected {
-  background-color: rgba(13, 148, 136, 0.15);
-  border-color: #0d9488;
-}
-
-[data-theme='dark'] .readonly-box {
-  background-color: #0f172a;
-  color: #94a3b8;
+@media (max-width: 640px) {
+  .bk-fields-2col,
+  .bk-fields-3col {
+    grid-template-columns: 1fr;
+  }
 }
 </style>

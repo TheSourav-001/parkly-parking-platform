@@ -208,7 +208,7 @@ class BookingController extends Controller
      */
     public function show($id, Request $request): JsonResponse
     {
-        $user = $request->user();
+        $user = $request->user('sanctum') ?? $request->user();
 
         $booking = Booking::with([
             'parkingFacility.location',
@@ -218,8 +218,10 @@ class BookingController extends Controller
             'invoice',
         ])->findOrFail($id);
 
-        // Security: ensure user-owned booking cannot be accessed unauthenticated or by other drivers
-        if ($booking->user_id && (!$user || ($booking->user_id !== $user->id && $user->role !== 'admin'))) {
+        $refMatch = $request->filled('ref') && $request->query('ref') === $booking->booking_reference;
+        $isFacilityOperator = $user && $booking->parkingFacility && (int) $booking->parkingFacility->created_by === (int) $user->id;
+
+        if ($booking->user_id && !$refMatch && (!$user || ((int) $booking->user_id !== (int) $user->id && $user->role !== 'admin' && !$isFacilityOperator))) {
             return response()->json([
                 'status'  => 'error',
                 'message' => 'Unauthorized access to this booking.',

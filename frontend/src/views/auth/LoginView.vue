@@ -113,6 +113,8 @@ async function handleLogin() {
       errors.general = err.response?.data?.message || 'Your account is inactive. Please contact support.'
     } else if (err.response?.status === 429) {
       errors.general = err.response?.data?.message || 'Too many attempts. Please try again later.'
+    } else if (err.response?.data?.message) {
+      errors.general = err.response.data.message
     } else {
       errors.general = 'Unable to connect to the authentication server. Please check your connection.'
     }

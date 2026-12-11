@@ -4,6 +4,29 @@ import axios from 'axios'
  * Centralized Axios API instance for Parkly.
  * Configured for Laravel Sanctum SPA authentication.
  */
+const AUTH_TOKEN_KEY = 'parkly_auth_token'
+
+export function getAuthToken() {
+  try {
+    return typeof window !== 'undefined' ? window.localStorage.getItem(AUTH_TOKEN_KEY) : null
+  } catch {
+    return null
+  }
+}
+
+export function setAuthToken(token) {
+  try {
+    if (typeof window === 'undefined') return
+    if (token) {
+      window.localStorage.setItem(AUTH_TOKEN_KEY, token)
+    } else {
+      window.localStorage.removeItem(AUTH_TOKEN_KEY)
+    }
+  } catch {
+    // Ignore storage quota/privacy mode errors
+  }
+}
+
 const api = axios.create({
   baseURL: import.meta.env.VITE_API_BASE_URL || (import.meta.env.PROD ? '' : 'http://localhost:8000'),
   timeout: 60000,
@@ -14,6 +37,14 @@ const api = axios.create({
     'Content-Type': 'application/json',
     'X-Requested-With': 'XMLHttpRequest',
   },
+})
+
+api.interceptors.request.use((config) => {
+  const token = getAuthToken()
+  if (token && config.headers && !config.headers.Authorization) {
+    config.headers.Authorization = `Bearer ${token}`
+  }
+  return config
 })
 
 // CSRF initialization

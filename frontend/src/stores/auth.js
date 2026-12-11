@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import api, { ensureCsrf, resetCsrf } from '../services/api'
+import api, { ensureCsrf, resetCsrf, setAuthToken } from '../services/api'
 
 export const useAuthStore = defineStore('auth', {
   state: () => ({
@@ -54,6 +54,9 @@ export const useAuthStore = defineStore('auth', {
           return null
         }
       } catch (err) {
+        if (err.response?.status === 401) {
+          setAuthToken(null)
+        }
         this.user = null
         this.isAuthenticated = false
         throw err
@@ -78,9 +81,19 @@ export const useAuthStore = defineStore('auth', {
           role: payload.role || 'driver',
         })
 
+        if (response.data?.data?.token) {
+          setAuthToken(response.data.data.token)
+        }
+
         // If the newly registered user is active (Driver), verify and sync state via /me
         if (response.data?.data?.user?.is_active) {
-          await this.fetchUser()
+          this.user = response.data.data.user
+          this.isAuthenticated = true
+          try {
+            await this.fetchUser()
+          } catch {
+            // Retain authenticated user from register response if transient /me check fails
+          }
         }
         return response.data
       } catch (err) {
@@ -106,8 +119,21 @@ export const useAuthStore = defineStore('auth', {
           remember: Boolean(payload.remember),
         })
 
-        // Verify and sync state via /me
-        await this.fetchUser()
+        if (response.data?.data?.token) {
+          setAuthToken(response.data.data.token)
+        }
+        if (response.data?.data?.user) {
+          this.user = response.data.data.user
+          this.isAuthenticated = true
+          this.error = null
+        }
+
+        // Verify and sync full profile state via /me
+        try {
+          await this.fetchUser()
+        } catch (meErr) {
+          if (!this.user) throw meErr
+        }
         return response.data
       } catch (err) {
         this.error = err.response?.data?.message || 'Invalid credentials.'
@@ -239,6 +265,7 @@ export const useAuthStore = defineStore('auth', {
       } catch (err) {
         // Proceed with frontend state cleanup even if session was already expired
       } finally {
+        setAuthToken(null)
         this.user = null
         this.isAuthenticated = false
         this.error = null

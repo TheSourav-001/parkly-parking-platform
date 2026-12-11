@@ -112,6 +112,8 @@ Route::prefix('v1')->group(function () {
 
     Route::post('/payments/initiate', [PaymentController::class, 'initiate']);
     Route::post('/payments/verify', [PaymentController::class, 'verify']);
+    Route::match(['get', 'post'], '/payments/sslcommerz/{outcome}', [PaymentController::class, 'sslcommerzCallback'])
+        ->whereIn('outcome', ['success', 'fail', 'cancel']);
 
     // Authenticated Driver Account operations
     Route::middleware('auth:sanctum')->group(function () {
