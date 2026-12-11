@@ -57,13 +57,14 @@ defineProps({
 }
 
 .section-title {
-  font-family: var(--font-sans);
+  font-family: var(--font-display);
   font-size: clamp(1.75rem, 3.2vw, 2.375rem);
-  font-weight: 800;
-  letter-spacing: -0.025em;
+  font-weight: 500;
+  letter-spacing: -0.035em;
   color: var(--color-text);
   line-height: 1.2;
   margin: 0;
+  text-wrap: balance;
 }
 
 .section-subtitle {

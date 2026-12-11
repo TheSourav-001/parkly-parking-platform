@@ -317,7 +317,11 @@ onMounted(() => load('7d'));
 .att-link { color: #11a583; font-size: 0.82rem; font-weight: 600; text-decoration: none; }
 
 .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; }
-.kpi-card { padding: 16px; display: flex; flex-direction: column; gap: 8px; }
+.kpi-card { padding: 16px; display: flex; flex-direction: column; gap: 8px;
+  border-radius: 8px;
+  border-block-start: 2px solid var(--card-rule);
+  font-variant-numeric: tabular-nums;
+}
 .kpi-top { display: flex; justify-content: space-between; align-items: center; }
 .kpi-label { font-size: 0.7rem; font-weight: 700; letter-spacing: 0.07em; color: var(--admin-muted); }
 .kpi-icon { width: 26px; height: 26px; border-radius: 7px; display: grid; place-items: center; font-size: 0.78rem; font-weight: 700; border: 1px solid var(--admin-border); color: #11a583; }

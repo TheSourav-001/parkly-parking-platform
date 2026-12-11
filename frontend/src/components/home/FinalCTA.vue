@@ -46,16 +46,16 @@ function scrollToDiscovery() {
 }
 
 .cta-stadium-card {
-  background: var(--color-primary);
+  background: #123e37;
   color: var(--color-primary-contrast, #FFF);
   border-radius: var(--radius-3xl, 32px);
   padding: clamp(48px, 6vw, 64px) clamp(24px, 4vw, 48px);
-  text-align: center;
+  text-align: start;
   display: flex;
   flex-direction: column;
-  align-items: center;
+  align-items: flex-start;
   gap: 16px;
-  box-shadow: 0 20px 40px -8px rgba(15, 118, 110, 0.35);
+  border-inline-start: 6px solid #78c3a0;
 }
 
 .cta-eyebrow {
@@ -67,14 +67,15 @@ function scrollToDiscovery() {
 }
 
 .cta-title {
-  font-family: var(--font-sans);
+  font-family: var(--font-display);
   font-size: clamp(1.75rem, 3.5vw, 2.5rem);
-  font-weight: 800;
-  letter-spacing: -0.025em;
+  font-weight: 500;
+  letter-spacing: -0.035em;
   color: #FFFFFF;
   line-height: 1.2;
   margin: 0;
   max-width: 720px;
+  text-wrap: balance;
 }
 
 .cta-sub {
@@ -90,12 +91,12 @@ function scrollToDiscovery() {
   flex-wrap: wrap;
   gap: 16px;
   margin-top: 16px;
-  justify-content: center;
+  justify-content: flex-start;
 }
 
 .btn-primary {
   background: #FFFFFF;
-  color: var(--color-primary);
+  color: #124d40;
   font-size: 0.9375rem;
   font-weight: 700;
   padding: 14px 28px;

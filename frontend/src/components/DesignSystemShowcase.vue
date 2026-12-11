@@ -240,6 +240,10 @@ function triggerLoading() {
   font-size: var(--font-size-xl);
   color: var(--color-text);
   margin: 0;
+  font-family: var(--font-display);
+  font-weight: 500;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
 }
 
 .section-desc {

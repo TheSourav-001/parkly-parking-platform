@@ -600,6 +600,10 @@ onMounted(loadInitialData)
 .section-title {
   align-items: flex-end;
   margin-bottom: 15px;
+  font-family: var(--font-display);
+  font-weight: 500;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
 }
 
 .section-title h3 {

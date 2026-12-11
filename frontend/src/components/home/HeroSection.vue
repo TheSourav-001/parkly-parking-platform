@@ -936,6 +936,9 @@ onBeforeUnmount(() => {
    FULL-WIDTH PARKING CANVAS
    ============================================================ */
 .hero-parking-canvas {
+  --scene-fade: linear-gradient(to bottom, transparent, #000 15%, #000 91%, transparent);
+  -webkit-mask-image: var(--scene-fade);
+  mask-image: var(--scene-fade);
   position: absolute;
   top: 0;
   left: 0;
@@ -1055,11 +1058,13 @@ onBeforeUnmount(() => {
 
 .hero-headline {
   font-size: clamp(2rem, 3.4vw, 3.4rem);
-  font-weight: 600;
+  font-weight: 500;
   line-height: 1.1;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.035em;
   color: var(--color-text);
   margin: 0;
+  font-family: var(--font-display);
+  text-wrap: balance;
 }
 
 .hero-description {

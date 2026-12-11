@@ -273,9 +273,11 @@ onMounted(loadBooking)
 .rv-card {
   background: var(--color-surface, #ffffff);
   border: 1px solid var(--color-border, #e3ebe8);
-  border-radius: 16px;
+  border-radius: var(--card-radius);
   padding: 22px;
-  box-shadow: var(--sh-sm, 0 1px 2px rgba(10, 40, 34, 0.04));
+  box-shadow: var(--card-shadow);
+  border-block-start: 3px solid var(--color-primary);
+  font-variant-numeric: tabular-nums;
 }
 
 .rv-card-top {

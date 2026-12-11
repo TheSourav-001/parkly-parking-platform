@@ -1138,9 +1138,9 @@ onMounted(loadProfile)
   height: 100%;
   padding: 18px 20px;
   border: 1px solid var(--color-border);
-  border-radius: 16px;
+  border-radius: var(--card-radius);
   background: var(--color-surface);
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--card-shadow);
 }
 
 .ops-card__head {

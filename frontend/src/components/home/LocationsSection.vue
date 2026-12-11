@@ -192,9 +192,11 @@ const locations = [
   font-size: clamp(2rem, 3.5vw, 2.75rem);
   font-weight: 500;
   line-height: 1.15;
-  letter-spacing: -0.025em;
+  letter-spacing: -0.035em;
   color: var(--color-text);
   margin: 0;
+  font-family: var(--font-display);
+  text-wrap: balance;
 }
 
 .section-subtitle {

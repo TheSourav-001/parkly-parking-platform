@@ -123,9 +123,9 @@ defineProps({
   display: flex;
   background-color: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-xl);
+  border-radius: var(--card-radius);
   overflow: hidden;
-  box-shadow: 0 4px 20px -2px rgba(15, 23, 42, 0.05);
+  box-shadow: var(--card-shadow);
   transition:
     background-color var(--transition-normal),
     border-color var(--transition-normal),

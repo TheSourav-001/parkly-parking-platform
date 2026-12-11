@@ -555,9 +555,9 @@ function scrollToStep(idx) {
 .panel-card {
   background-color: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-xl, 16px);
+  border-radius: var(--card-radius);
   padding: 20px 24px;
-  box-shadow: 0 10px 25px -4px rgba(0, 0, 0, 0.08);
+  box-shadow: var(--card-shadow);
   display: flex;
   flex-direction: column;
   gap: 8px;

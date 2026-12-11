@@ -410,11 +410,13 @@ onBeforeUnmount(() => {
 
 .section-title {
   font-size: clamp(2rem, 4vw, 3rem);
-  font-weight: 600;
+  font-weight: 500;
   line-height: 1.12;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.035em;
   color: var(--color-text);
   margin: 0;
+  font-family: var(--font-display);
+  text-wrap: balance;
 }
 
 .title-gradient {

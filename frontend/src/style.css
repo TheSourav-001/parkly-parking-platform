@@ -5,6 +5,10 @@
    ========================================================================== */
 
 :root {
+  --font-display: 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif;
+  --card-radius: 12px;
+  --card-shadow: 0 2px 5px color-mix(in srgb, var(--color-text) 5%, transparent);
+  --card-rule: color-mix(in srgb, var(--color-primary) 30%, var(--color-border));
   /* --- Typography --- */
   --font-sans: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
@@ -73,16 +77,16 @@
   --color-primary-light: #CCFBF1;
   --color-primary-contrast: #FFFFFF;
 
-  --color-bg: #F8FAFC;
+  --color-bg: #ffffff;
   --color-surface: #FFFFFF;
-  --color-surface-subtle: #F1F5F9;
+  --color-surface-subtle: #edf1ec;
   --color-surface-raised: #FFFFFF;
 
-  --color-text: #0F172A;
+  --color-text: #192d29;
   --color-text-muted: #64748B;
   --color-text-subtle: #94A3B8;
 
-  --color-border: #E2E8F0;
+  --color-border: #d6dfd9;
   --color-border-hover: #CBD5E1;
   --color-border-focus: #0F766E;
   --color-ring: rgba(15, 118, 110, 0.25);
@@ -212,7 +216,7 @@ html {
 }
 
 :root {
-  --parkly-grid-line: rgba(11, 135, 91, 0.1);
+  --parkly-grid-line: rgba(26, 124, 77, 0.075);
   --glass-bg: rgba(255, 255, 255, 0.72);
   --glass-bg-fallback: rgba(255, 255, 255, 0.94);
   --glass-border: rgba(15, 118, 110, 0.14);
@@ -220,7 +224,7 @@ html {
 }
 
 :root[data-theme='dark'] {
-  --parkly-grid-line: rgba(16, 185, 129, 0.12);
+  --parkly-grid-line: rgba(16, 185, 129, 0.075);
   --glass-bg: rgba(17, 28, 46, 0.72);
   --glass-bg-fallback: rgba(17, 28, 46, 0.94);
   --glass-border: rgba(44, 199, 159, 0.16);
@@ -229,7 +233,7 @@ html {
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
-    --parkly-grid-line: rgba(16, 185, 129, 0.12);
+    --parkly-grid-line: rgba(16, 185, 129, 0.075);
     --glass-bg: rgba(17, 28, 46, 0.72);
     --glass-bg-fallback: rgba(17, 28, 46, 0.94);
     --glass-border: rgba(44, 199, 159, 0.16);
@@ -237,39 +241,35 @@ html {
   }
 }
 
-/* Reusable Premium Glassmorphism for Homepage Cards */
-.parkly-glass,
-.search-section .search-card,
-.search-section .parkly-chat-shell,
-.featured-facilities-section .facility-card,
-.how-it-works-section .step-card,
-.booking-invoice-section .invoice-card,
-.booking-invoice-section .booking-card,
-.dhaka-coverage-section .zone-card,
-.privacy-safety-section .policy-card,
-.faq-section .faq-item,
-.cta-banner-section .cta-card {
-  background-color: var(--glass-bg-fallback) !important;
-  border: 1px solid var(--glass-border) !important;
-  box-shadow: var(--glass-shadow) !important;
+/* Apply the material to content cards, leaving media and status colors intact. */
+:root {
+  --card-glass-fill: var(--glass-bg-fallback);
+  --card-glass-filter: none;
 }
 
-@supports (backdrop-filter: blur(16px)) or (-webkit-backdrop-filter: blur(16px)) {
-  .parkly-glass,
-  .search-section .search-card,
-  .search-section .parkly-chat-shell,
-  .featured-facilities-section .facility-card,
-  .how-it-works-section .step-card,
-  .booking-invoice-section .invoice-card,
-  .booking-invoice-section .booking-card,
-  .dhaka-coverage-section .zone-card,
-  .privacy-safety-section .policy-card,
-  .faq-section .faq-item,
-  .cta-banner-section .cta-card {
-    background-color: var(--glass-bg) !important;
-    -webkit-backdrop-filter: blur(16px);
-    backdrop-filter: blur(16px);
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+  :root {
+    --card-glass-fill: var(--glass-bg);
+    --card-glass-filter: blur(9px) saturate(110%);
   }
+}
+
+#app :is(
+  .parkly-glass, .search-card-panel, .search-ai-card, .facility-card,
+  .faq-frame-card, .coverage-table-card, .sample-invoice-mock, .stepper-box,
+  .dashboard-mock-card, .panel-card, .rate-card, .availability-card,
+  .about-strip-card, .access-card, .form-wrapper, .support-card, .info-card,
+  .sidebar-card, .contact-card, .auth-split-card, .identity-card, .prefs-card,
+  .notif-card, .bk-card, .rv-card, .pm-card, .booking-summary-card,
+  .metric-card, .summary-card, .ops-card, .kpi-card, .admin-page .panel,
+  .dashboard .panel, .stat-card, .table-card,
+  .result-card:not(:hover), .facility-mini-card:not(:hover)
+):where(:not(.is-selected, .active, :focus-visible)) {
+  background-color: var(--card-glass-fill);
+  border-color: var(--glass-border);
+  box-shadow: var(--glass-shadow);
+  -webkit-backdrop-filter: var(--card-glass-filter);
+  backdrop-filter: var(--card-glass-filter);
 }
 
 body {
@@ -291,7 +291,7 @@ body::before {
   background-image:
     linear-gradient(to right, var(--parkly-grid-line) 1px, transparent 1px),
     linear-gradient(to bottom, var(--parkly-grid-line) 1px, transparent 1px);
-  background-size: 32px 32px;
+  background-size: 28px 28px;
 }
 
 #app {
@@ -305,10 +305,26 @@ body::before {
 }
 
 /* Keep page/section wrappers transparent so body::before global grid shows through behind cards */
-main,
-main > section,
-main > div,
-main > div > section,
+.parkly-app,
+.content-container,
+.parkly-homepage,
+.parkly-homepage > section,
+.admin-shell,
+.operator-app,
+.auth-viewport-wrapper,
+.details-page,
+.ask-parkly-page,
+.reviews-page,
+.bk-page,
+.rv-page,
+.pm-page,
+.success-view-page,
+.notif-page,
+.dashboard,
+.dashboard-page,
+.legal-page,
+.operator-page,
+.admin-login-page,
 .home-view,
 .home-page,
 .hero-section,

@@ -477,6 +477,8 @@ onUnmounted(() => {
   display: flex;
   flex-direction: column;
   gap: 16px;
+  border-block-start: 1px solid var(--color-border);
+  padding-block-start: clamp(16px, 3vw, 28px);
 }
 
 .doc-section h2 {
@@ -534,8 +536,10 @@ onUnmounted(() => {
   width: 100%;
   overflow-x: auto;
   border: 1px solid var(--color-border);
-  border-radius: 12px;
+  border-radius: 8px;
   background: var(--color-surface);
+  border-block-start: 2px solid var(--card-rule);
+  font-variant-numeric: tabular-nums;
 }
 
 .legal-table {

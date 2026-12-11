@@ -622,12 +622,13 @@ function openFacilityDetails(id) {
 }
 
 .discovery-title {
-  font-family: var(--font-sans);
+  font-family: var(--font-display);
   font-size: clamp(1.5rem, 2.8vw, 2rem);
-  font-weight: 800;
-  letter-spacing: -0.025em;
+  font-weight: 500;
+  letter-spacing: -0.035em;
   color: var(--color-text);
   margin: 0 0 6px;
+  text-wrap: balance;
 }
 
 .discovery-subtitle {
@@ -697,11 +698,12 @@ function openFacilityDetails(id) {
 .search-card-panel {
   background: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-xl, 16px);
+  border-radius: var(--card-radius);
   padding: 20px;
   display: flex;
   flex-direction: column;
   gap: 16px;
+  box-shadow: var(--card-shadow);
 }
 
 .form-row-cascade,
@@ -805,11 +807,12 @@ function openFacilityDetails(id) {
 .search-ai-card {
   background: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-xl, 16px);
+  border-radius: var(--card-radius);
   padding: 20px;
   display: flex;
   flex-direction: column;
   gap: 16px;
+  box-shadow: var(--card-shadow);
 }
 
 .ai-input-wrapper {
@@ -922,10 +925,11 @@ function openFacilityDetails(id) {
 .facility-mini-card {
   background: var(--color-bg);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-md, 8px);
+  border-radius: 10px;
   padding: 12px;
   cursor: pointer;
-  transition: all var(--transition-fast);
+  transition: background-color var(--transition-fast), border-color var(--transition-fast), box-shadow var(--transition-fast);
+  border-inline-start-width: 3px;
 }
 
 .facility-mini-card:hover,

@@ -331,11 +331,12 @@ async function handleSubmit() {
 .support-card {
   background-color: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-xl, 16px);
+  border-radius: var(--card-radius);
   padding: 24px;
   display: flex;
   flex-direction: column;
   gap: 16px;
+  box-shadow: var(--card-shadow);
 }
 
 .card-title {
@@ -390,8 +391,9 @@ async function handleSubmit() {
 .form-wrapper {
   background-color: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-xl, 16px);
+  border-radius: var(--card-radius);
   padding: 32px;
+  box-shadow: var(--card-shadow);
 }
 
 .form-title {

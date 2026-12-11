@@ -249,11 +249,14 @@ const currentStepId = 'confirmed'
 .sample-invoice-mock {
   background: var(--color-bg);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-xl, 16px);
+  border-radius: var(--card-radius);
   padding: 28px;
   display: flex;
   flex-direction: column;
   gap: 20px;
+  box-shadow: var(--card-shadow);
+  border-block-start: 3px solid var(--color-primary);
+  font-variant-numeric: tabular-nums;
 }
 
 .inv-head {

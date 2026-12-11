@@ -2274,8 +2274,8 @@ async function handleSendEmailVerification() {
 .identity-card {
   background: var(--color-surface, #ffffff);
   border: 1px solid var(--color-border, #e5eaf0);
-  border-radius: 16px;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+  border-radius: var(--card-radius);
+  box-shadow: var(--card-shadow);
   overflow: hidden;
 }
 
@@ -2558,9 +2558,9 @@ async function handleSendEmailVerification() {
 .panel-card {
   background: var(--color-surface, #ffffff);
   border: 1px solid var(--color-border, #e5eaf0);
-  border-radius: 16px;
+  border-radius: var(--card-radius);
   padding: 22px 24px;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03);
+  box-shadow: var(--card-shadow);
 }
 
 .panel-head {
@@ -3749,12 +3749,14 @@ async function handleSendEmailVerification() {
 
 .analytics-kpi-card {
   padding: 16px;
-  border-radius: 10px;
+  border-radius: 8px;
   border: 1px solid var(--color-border, #e2e8f0);
   background: var(--color-surface-elevated, rgba(255, 255, 255, 0.03));
   display: flex;
   flex-direction: column;
   gap: 4px;
+  border-block-start: 2px solid var(--card-rule);
+  font-variant-numeric: tabular-nums;
 }
 
 .kpi-lbl {

@@ -631,29 +631,14 @@ watch(
 
       <template v-else-if="facility">
 
-        <!-- Page heading -->
-        <section class="page-heading">
-          <div>
-            <span class="eyebrow">PARKLY PARKING DIRECTORY</span>
-            <h1>Parking Details</h1>
-            <p>Everything you need to know before choosing your parking space.</p>
-          </div>
-
-          <div class="heading-tag">
-            <span class="live-dot"></span>
-            Facility Information
-          </div>
-        </section>
-
-        <!-- B. Facility overview Hero Card (Image 2 Design) -->
-        <section class="facility-hero">
+        <section class="facility-hero" aria-labelledby="facility-name">
+          <img v-if="galleryImages.length" class="facility-cover" :src="galleryImages[0].src" alt="" />
           <div class="hero-content">
             <div class="hero-brand-row">
-              <div class="hero-p-badge" aria-hidden="true">P</div>
               <div class="hero-title-group">
-                <span class="facility-category">PARKING FACILITY</span>
+                <span class="facility-category">PARKLY / FACILITY DIRECTORY</span>
                 <div class="hero-name-line">
-                  <h2>{{ facility.name || 'Parking Facility' }}</h2>
+                  <h1 id="facility-name">{{ facility.name || 'Parking Facility' }}</h1>
                   <span v-if="facility.is_verified || facility.verification_status === 'verified'" class="verified-inline-badge">
                     ✓ Verified Facility
                   </span>
@@ -746,12 +731,20 @@ watch(
           </div>
         </section>
 
+        <nav class="facility-index" aria-label="Facility sections">
+          <a href="#facility-photos">Photos</a>
+          <a href="#facility-directions">Directions</a>
+          <a href="#facility-rates">Rates</a>
+          <a href="#facility-access">Entry &amp; access</a>
+          <a href="#facility-reviews">Reviews</a>
+        </nav>
+
         <!-- C. Facility Photo Gallery -->
-        <section class="gallery-section">
+        <section id="facility-photos" class="gallery-section">
           <div class="gallery-heading">
             <div>
               <h2>Facility Gallery</h2>
-              <p>Take a closer look at the parking facilities.</p>
+
             </div>
 
             <span class="gallery-count">
@@ -760,18 +753,18 @@ watch(
           </div>
 
           <div v-if="galleryImages.length" class="photo-gallery">
-            <div class="gallery-main" @click="openLightbox(activeImageIndex)">
+            <button type="button" class="gallery-main" @click="openLightbox(activeImageIndex)">
               <img
                 :src="activeImage.src"
                 :alt="activeImage.alt"
                 class="main-gallery-image"
                 loading="lazy"
               />
-              <div class="image-caption">
+              <span class="image-caption">
                 <span>{{ activeImage.label }}</span>
-                <span>Click to expand</span>
-              </div>
-            </div>
+                <span>Expand photo</span>
+              </span>
+            </button>
 
             <div v-if="galleryImages.length > 1" class="gallery-thumbnails">
               <button
@@ -834,8 +827,8 @@ watch(
           <div class="panel-card">
             <div class="panel-head">
               <div>
-                <h2>Location & Directions</h2>
-                <p>Find the facility on map and get directions easily.</p>
+                <h2 id="facility-directions">Location & Directions</h2>
+                <p>Plan your route to the entrance.</p>
               </div>
             </div>
 
@@ -873,7 +866,7 @@ watch(
           <div class="panel-card">
             <div class="panel-head">
               <div>
-                <h2>Parking Rates</h2>
+                <h2 id="facility-rates">Parking Rates</h2>
                 <p>Choose the rate applicable to your vehicle.</p>
               </div>
               <div class="period-tabs" role="tablist">
@@ -980,7 +973,7 @@ watch(
         </section>
 
         <!-- I. Entry & Access Information -->
-        <section class="access-card">
+        <section id="facility-access" class="access-card">
           <div class="access-layout">
             <div v-if="galleryImages[1] || galleryImages[0]" class="access-thumb">
               <img :src="(galleryImages[1] || galleryImages[0]).src" alt="Facility Entry" loading="lazy" />
@@ -1028,7 +1021,7 @@ watch(
         <section class="two-col-row">
           <div class="panel-card">
             <div class="panel-head">
-              <h2>Reviews &amp; Ratings</h2>
+              <h2 id="facility-reviews">Reviews &amp; Ratings</h2>
               <router-link :to="`/parking/${facility.id}/reviews`" class="rv-view-all">
                 View All Reviews <Icon name="arrow" />
               </router-link>
@@ -1099,8 +1092,8 @@ watch(
               </svg>
             </div>
             <div class="booking-content">
-              <h2>Ready to book your parking space?</h2>
-              <p>Reserve your spot now and enjoy a hassle-free parking experience.</p>
+              <h2>Book a space at {{ facility.name || 'this facility' }}</h2>
+              <p>Choose your vehicle and parking time.</p>
             </div>
           </div>
 
@@ -1807,6 +1800,10 @@ watch(
   align-items: flex-start;
   gap: 15px;
   margin-bottom: 19px;
+  font-family: var(--font-display);
+  font-weight: 500;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
 }
 
 .section-number {
@@ -2967,12 +2964,13 @@ watch(
 .panel-card {
   background: var(--color-surface, #ffffff);
   border: 1px solid var(--color-border, #e2e8f0);
-  border-radius: 18px;
+  border-radius: var(--card-radius);
   padding: 20px;
   height: 100%;
   display: flex;
   flex-direction: column;
   gap: 14px;
+  box-shadow: var(--card-shadow);
 }
 
 .panel-head {
@@ -3359,5 +3357,60 @@ watch(
   .access-specs-grid {
     grid-template-columns: 1fr;
   }
+}
+/* Facility masthead and in-page directory */
+.facility-cover {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: .32;
+  mask-image: linear-gradient(100deg, transparent, black 80%);
+  pointer-events: none;
+}
+.hero-name-line h1 {
+  margin: 0;
+  color: white;
+  font: 500 clamp(2.1rem, 4.3vw, 3.6rem)/1.04 var(--font-display);
+  letter-spacing: -.04em;
+  overflow-wrap: anywhere;
+}
+.facility-hero {
+  padding: clamp(20px, 4vw, 48px);
+  border-radius: 14px;
+  box-shadow: none;
+}
+.hero-live-panel {
+  background: #103e35;
+  min-width: 0;
+}
+.facility-index {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 clamp(14px, 3vw, 36px);
+  margin-block: 12px 28px;
+  border-bottom: 1px solid var(--color-border);
+}
+.facility-index a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--color-text);
+  font-size: .875rem;
+  font-weight: 600;
+}
+.facility-index a:hover { color: var(--color-primary); }
+[id^="facility-"] { scroll-margin-top: 100px; }
+.gallery-main { border: 0; padding: 0; }
+.gallery-main:only-child { grid-column: 1 / -1; }
+.details-container :is(.panel-head, .gallery-heading, .access-header) h2 {
+  font: 500 clamp(1.35rem, 2.4vw, 1.9rem)/1.15 var(--font-display);
+  letter-spacing: -.025em;
+}
+@media (max-width: 700px) {
+  .facility-index { column-gap: 18px; }
+  .facility-cover { mask-image: linear-gradient(black, transparent 70%); }
+  .hero-live-panel { flex-basis: auto; width: 100%; }
 }
 </style>
