@@ -42,3 +42,52 @@ for (const width of [320, 390, 820, 1024, 1440, 1918]) {
     }
   })
 }
+
+for (const width of [320, 390]) {
+  test(`home sections remain legible on a ${width}px phone`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto('/')
+    await expect(page.locator('.coverage-table-card')).toBeVisible()
+    await expect(page.locator('.stepper-explainer')).toBeVisible()
+    await expect(page.locator('.stepper-node.is-active')).toHaveAttribute('aria-current', 'step')
+
+    const layout = await page.evaluate(() => {
+      const bounds = (selector) => {
+        const rect = document.querySelector(selector).getBoundingClientRect()
+        return { left: rect.left, right: rect.right }
+      }
+      return {
+        viewport: document.documentElement.clientWidth,
+        document: document.documentElement.scrollWidth,
+        coverage: bounds('.coverage-table-card'),
+        action: bounds('.table-view-btn'),
+        operatorCard: bounds('.dashboard-mock-card'),
+        footer: bounds('.ground-inner'),
+      }
+    })
+
+    expect(layout.document).toBeLessThanOrEqual(layout.viewport)
+    expect(layout.action.left).toBeGreaterThanOrEqual(layout.coverage.left)
+    expect(layout.action.right).toBeLessThanOrEqual(layout.coverage.right)
+    expect(layout.operatorCard.left).toBeGreaterThanOrEqual(0)
+    expect(layout.operatorCard.right).toBeLessThanOrEqual(layout.viewport)
+    expect(layout.footer.right).toBeLessThanOrEqual(layout.viewport)
+  })
+
+  test(`operator console fits a ${width}px phone`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto('/operator?preview=1')
+    await expect(page.locator('.operator-page-content')).toBeVisible()
+    await expect(page.locator('.operator-bottom-nav')).toBeVisible()
+
+    const layout = await page.evaluate(() => ({
+      viewport: document.documentElement.clientWidth,
+      document: document.documentElement.scrollWidth,
+      content: document.querySelector('.operator-page-content').getBoundingClientRect(),
+    }))
+
+    expect(layout.document).toBeLessThanOrEqual(layout.viewport)
+    expect(layout.content.left).toBeGreaterThanOrEqual(0)
+    expect(layout.content.right).toBeLessThanOrEqual(layout.viewport)
+  })
+}

@@ -969,4 +969,15 @@ onMounted(loadFacility)
     grid-template-columns: 1fr;
   }
 }
+@media (max-width: 960px) {
+  .bk-page { padding: 18px clamp(12px, 4vw, 24px) 48px; }
+  .bk-wrap { width: 100%; min-width: 0; }
+  .bk-wrap :is(section, article, form, fieldset, aside) { min-width: 0; }
+  .bk-wrap :is(input, select, textarea, button) { max-width: 100%; }
+  .bk-wrap :is(h1, h2, h3, p, strong) { overflow-wrap: anywhere; }
+}
+@media (max-width: 600px) {
+  .bk-card { padding: 18px 16px; border-radius: 18px; }
+  .bk-wrap :is(.booking-summary-card, .summary-card) { position: static; width: 100%; }
+}
 </style>

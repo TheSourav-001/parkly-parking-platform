@@ -122,12 +122,14 @@ const currentStepId = 'confirmed'
       <!-- Lifecycle Stepper -->
       <div class="stepper-box">
         <h4 class="stepper-heading">Lifecycle Booking Statuses</h4>
+        <p class="stepper-explainer">Example booking: confirmed and paid. The next steps begin at arrival and finish when you leave.</p>
         <div class="status-stepper-bar">
           <div
             v-for="(st, idx) in steps"
             :key="st.id"
             class="stepper-node"
             :class="{ 'is-active': st.id === currentStepId, 'is-complete': idx < 1 }"
+            :aria-current="st.id === currentStepId ? 'step' : undefined"
           >
             <div class="node-circle">
               <span v-if="idx < 1">OK</span>
@@ -362,9 +364,18 @@ const currentStepId = 'confirmed'
   text-align: center;
 }
 
+.stepper-explainer {
+  max-width: 52ch;
+  margin: -10px auto 20px;
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  text-align: center;
+}
+
 .status-stepper-bar {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(160px, 100%), 1fr));
   gap: 16px;
 }
 
@@ -397,6 +408,7 @@ const currentStepId = 'confirmed'
 .node-texts {
   display: flex;
   flex-direction: column;
+  min-width: 0;
 }
 
 .node-label {
