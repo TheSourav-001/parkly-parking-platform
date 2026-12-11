@@ -14,6 +14,7 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware) {
+        $middleware->trustProxies(at: '*');
         // Enable Sanctum's cookie-based SPA authentication for API routes
         $middleware->statefulApi();
         $middleware->alias([
