@@ -69,14 +69,10 @@ class AdminMasterDataController extends Controller
 
     public function locations(Request $request)
     {
-        $query = Location::withCount('parkingFacilities')->orderBy('type')->orderBy('name');
+        $query = Location::with('parent.parent')->withCount('parkingFacilities')->orderBy('type')->orderBy('name');
 
         if ($search = $request->query('search')) {
-            $query->where(function ($q) use ($search) {
-                $q->where('name', 'like', "%{$search}%")
-                    ->orWhere('name_en', 'like', "%{$search}%")
-                    ->orWhere('type', 'like', "%{$search}%");
-            });
+            $query->where('name', 'like', "%{$search}%");
         }
 
         return response()->json([
@@ -88,31 +84,35 @@ class AdminMasterDataController extends Controller
     public function storeLocation(Request $request)
     {
         $validated = $request->validate([
-            'name' => 'required|string|max:150',
-            'name_en' => 'nullable|string|max:150',
-            'type' => 'nullable|string|in:division,district,thana,area',
-            'parent_id' => 'nullable|integer|exists:locations,id',
+            'division' => 'nullable|string|max:100',
+            'district' => 'required|string|max:100',
+            'thana' => 'required|string|max:100',
+            'area' => 'required|string|max:150',
         ]);
 
-        $type = $validated['type'] ?? 'area';
-        $exists = Location::where('name', $validated['name'])
-            ->where('type', $type)
-            ->exists();
+        $district = Location::firstOrCreate(
+            ['type' => 'district', 'slug' => Str::slug($validated['district'])],
+            ['name' => $validated['district']]
+        );
 
-        if ($exists) {
+        $thana = Location::firstOrCreate(
+            ['type' => 'thana', 'parent_id' => $district->id, 'slug' => Str::slug($validated['thana'])],
+            ['name' => $validated['thana']]
+        );
+
+        $areaSlug = Str::slug($validated['area']);
+        if (Location::where('type', 'area')->where('parent_id', $thana->id)->where('slug', $areaSlug)->exists()) {
             return response()->json([
                 'success' => false,
-                'message' => 'This location already exists.',
+                'message' => 'This District/Thana/Area combination already exists.',
             ], 422);
         }
 
         $location = Location::create([
-            'name' => $validated['name'],
-            'name_en' => $validated['name_en'] ?? $validated['name'],
-            'type' => $type,
-            'parent_id' => $validated['parent_id'] ?? null,
-            'slug' => \Illuminate\Support\Str::slug($validated['name'] . '-' . $type . '-' . uniqid()),
-            'is_active' => true,
+            'parent_id' => $thana->id,
+            'type' => 'area',
+            'name' => $validated['area'],
+            'slug' => $areaSlug,
         ]);
 
         AuditLogService::record($request, 'location.create', 'Location', $location->id, null, $location->toArray());

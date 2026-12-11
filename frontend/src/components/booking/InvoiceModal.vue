@@ -34,7 +34,7 @@ function printInvoice() {
 
   const doc = iframe.contentDocument || iframe.contentWindow?.document
   if (!doc) {
-    document.body.removeChild(iframe)
+    iframe?.remove()
     window.print()
     return
   }
@@ -175,7 +175,7 @@ function printInvoice() {
     iframe.contentWindow?.focus()
     iframe.contentWindow?.print()
     setTimeout(() => {
-      if (iframe.parentNode) iframe.parentNode.removeChild(iframe)
+      iframe?.remove()
     }, 1000)
   }, 250)
 }

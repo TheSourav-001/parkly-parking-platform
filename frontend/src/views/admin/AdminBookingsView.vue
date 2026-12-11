@@ -31,9 +31,9 @@
             <td>{{ b.parking_facility?.name || '—' }}</td>
             <td>{{ b.vehicle_type?.name || '—' }}</td>
             <td>৳{{ b.total_amount || 0 }}</td>
-            <td><span class="badge">{{ b.status }}</span></td>
+            <td><span class="badge">{{ b.booking_status || b.status }}</span></td>
             <td>
-              <select :value="b.status" @change="adminStore.updateBookingStatus(b.id, $event.target.value)">
+              <select :value="b.booking_status || b.status" @change="adminStore.updateBookingStatus(b.id, $event.target.value)">
                 <option value="pending">pending</option>
                 <option value="confirmed">confirmed</option>
                 <option value="checked_in">checked_in</option>

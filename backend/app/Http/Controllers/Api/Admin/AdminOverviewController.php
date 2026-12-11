@@ -50,14 +50,20 @@ class AdminOverviewController extends Controller
         $unreadMessages = ContactMessage::where('status', 'new')->count();
         $unreadNotificationsCount = AdminNotification::whereNull('read_at')->count();
 
-        // Daily Trends (bookings + revenue)
-        $bookingRows = Booking::select(
+        // Daily Trends (bookings by status + revenue)
+        $bookingStatusRows = Booking::select(
             DB::raw('DATE(created_at) as day'),
+            'booking_status',
             DB::raw('COUNT(*) as count')
         )
             ->where('created_at', '>=', $startDate)
-            ->groupBy('day')
-            ->pluck('count', 'day');
+            ->groupBy('day', 'booking_status')
+            ->get();
+
+        $byDayStatus = [];
+        foreach ($bookingStatusRows as $row) {
+            $byDayStatus[$row->day][$row->booking_status] = (int) $row->count;
+        }
 
         $revenueRows = Payment::select(
             DB::raw('DATE(created_at) as day'),
@@ -71,10 +77,19 @@ class AdminOverviewController extends Controller
         $trends = [];
         for ($i = 0; $i < $days; $i++) {
             $d = $startDate->copy()->addDays($i)->format('Y-m-d');
+            $dayStatuses = $byDayStatus[$d] ?? [];
+            $confirmed = (int) ($dayStatuses['confirmed'] ?? 0);
+            $checkedIn = (int) ($dayStatuses['checked_in'] ?? 0);
+            $pending = (int) ($dayStatuses['pending'] ?? 0);
+            $cancelled = (int) ($dayStatuses['cancelled'] ?? 0);
             $trends[] = [
                 'date' => $d,
                 'label' => Carbon::parse($d)->format('M d'),
-                'bookings' => (int) ($bookingRows[$d] ?? 0),
+                'bookings' => $confirmed + $checkedIn + $pending + $cancelled,
+                'confirmed' => $confirmed,
+                'checked_in' => $checkedIn,
+                'pending' => $pending,
+                'cancelled' => $cancelled,
                 'revenue' => (float) ($revenueRows[$d] ?? 0),
             ];
         }
@@ -89,6 +104,18 @@ class AdminOverviewController extends Controller
             ->groupBy('zone')
             ->orderByDesc('bookings_count')
             ->limit(8)
+            ->get();
+
+        // Payment Methods breakdown for the selected period (successful payments)
+        $paymentMethods = Payment::where('payment_status', 'paid')
+            ->where('created_at', '>=', $startDate)
+            ->select(
+                DB::raw("COALESCE(NULLIF(payment_method, ''), 'Other') as method"),
+                DB::raw('COUNT(*) as count'),
+                DB::raw('SUM(amount) as amount')
+            )
+            ->groupBy('method')
+            ->orderByDesc('count')
             ->get();
 
         // Live Feeds
@@ -142,6 +169,7 @@ class AdminOverviewController extends Controller
                 ],
                 'trends' => $trends,
                 'zone_demand' => $zoneDemand,
+                'payment_methods' => $paymentMethods,
                 'recent_bookings' => $recentBookings,
                 'recent_payments' => $recentPayments,
                 'unread_notifications' => $unreadNotifications,
