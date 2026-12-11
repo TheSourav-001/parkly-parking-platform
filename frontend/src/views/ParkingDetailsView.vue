@@ -1516,7 +1516,7 @@ watch(
   position: relative;
   z-index: 2;
   flex: 0 1 420px;
-  min-width: 300px;
+  min-width: min(300px, 100%);
   max-width: 420px;
   padding: 15px;
   border: 1px solid rgba(255, 255, 255, .16);

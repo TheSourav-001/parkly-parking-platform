@@ -1303,155 +1303,59 @@ onBeforeUnmount(() => {
    ============================================================ */
 @media (max-width: 1024px) {
   .hero-section {
-    min-height: 520px;
-    max-height: 580px;
+    display: flex;
+    flex-direction: column;
+    min-height: auto;
+    max-height: none;
   }
 
-  .hero-overlay-content {
-    padding: 40px 20px 60px;
-  }
-
-  .hero-content {
-    max-width: 440px;
+  .hero-parking-canvas {
+    position: relative;
+    order: 1;
+    height: auto;
+    aspect-ratio: 1200 / 480;
   }
 
   .hero-canvas-overlay {
-    width: 60%;
-  }
-
-  .hero-bottom-elements {
-    bottom: 16px;
-  }
-
-  .pass-circle {
-    width: 110px;
-    height: 110px;
-  }
-}
-
-@media (max-width: 768px) {
-  .hero-section {
-    min-height: auto;
-    max-height: none;
-    padding-bottom: 24px;
+    display: none;
   }
 
   .hero-overlay-content {
-    padding: 32px 16px 36px;
+    padding: clamp(24px, 5vw, 48px) clamp(16px, 4vw, 32px);
   }
 
   .hero-content {
-    max-width: 100%;
+    max-width: 42rem;
+    margin-inline: auto;
     text-align: center;
     align-items: center;
   }
 
-  .hero-description {
-    max-width: 520px;
+  .hero-headline {
+    font-size: clamp(2rem, 6vw, 3.25rem);
+    text-wrap: balance;
   }
 
-  .hero-ctas {
+  .hero-ctas, .hero-stats {
     justify-content: center;
-  }
-
-  .hero-stats {
-    justify-content: center;
-  }
-
-  .hero-canvas-overlay {
-    width: 100%;
-    background: linear-gradient(
-      180deg,
-      var(--color-bg) 0%,
-      rgba(248, 250, 252, 0.9) 45%,
-      rgba(248, 250, 252, 0.6) 75%,
-      transparent 100%
-    );
-  }
-
-  :root[data-theme='dark'] .hero-canvas-overlay {
-    background: linear-gradient(
-      180deg,
-      var(--color-bg) 0%,
-      rgba(11, 18, 32, 0.9) 45%,
-      rgba(11, 18, 32, 0.6) 75%,
-      transparent 100%
-    );
-  }
-
-  .hero-bottom-elements {
-    bottom: 12px;
-    left: 16px;
-    right: 16px;
     flex-wrap: wrap;
-    gap: 12px;
-    justify-content: center;
-  }
-
-  .pass-circle {
-    width: 95px;
-    height: 95px;
-  }
-
-  .floating-availability-card {
-    padding: 6px 12px;
-    gap: 8px;
-  }
-
-  .satellite-cta {
-    width: 44px;
-    height: 44px;
   }
 }
 
 @media (max-width: 480px) {
-  .hero-section {
-    min-height: auto;
-  }
-
-  .hero-overlay-content {
-    padding: 24px 12px 28px;
-  }
-
   .hero-ctas {
+    display: grid;
     width: 100%;
-    flex-direction: column;
+    grid-template-columns: repeat(auto-fit, minmax(min(135px, 100%), 1fr));
   }
 
-  .cta-primary,
-  .cta-secondary {
-    width: 100%;
+  .hero-ctas button {
     min-height: 44px;
-    justify-content: center;
+    padding-inline: 8px;
   }
 
   .hero-stats {
-    width: 100%;
-    justify-content: space-around;
     gap: 8px;
-  }
-
-  .stat-number {
-    font-size: 1.1rem;
-  }
-
-  .stat-label {
-    font-size: 0.6875rem;
-  }
-
-  .hero-bottom-elements {
-    flex-direction: column;
-    align-items: center;
-    gap: 10px;
-  }
-
-  .hero-card-group {
-    gap: 8px;
-  }
-
-  .pass-circle {
-    width: 80px;
-    height: 80px;
   }
 }
 </style>

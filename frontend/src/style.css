@@ -416,6 +416,18 @@ img, video, svg {
 }
 
 @media (max-width: 768px) {
+  :where(main, section, article, aside, form, fieldset) {
+    min-inline-size: 0;
+  }
+
+  :where(h1, h2, h3, p, dd, label) {
+    overflow-wrap: break-word;
+  }
+
+  :where(input, select, textarea) {
+    max-inline-size: 100%;
+  }
+
   input:not([type="checkbox"]):not([type="radio"]),
   select,
   textarea {
