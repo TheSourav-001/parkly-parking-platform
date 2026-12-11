@@ -778,7 +778,6 @@ onUnmounted(() => {
   cursor: pointer;
   box-shadow: var(--shadow-sm);
   transition: all var(--transition-fast);
-  backdrop-filter: blur(8px);
 }
 
 .map-ctrl-btn:hover {
@@ -804,7 +803,6 @@ onUnmounted(() => {
   position: absolute;
   inset: 0;
   background: rgba(11, 18, 32, 0.4);
-  backdrop-filter: blur(3px);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -855,7 +853,6 @@ onUnmounted(() => {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  backdrop-filter: blur(12px);
 }
 
 .info-close-btn {
@@ -1101,7 +1098,6 @@ onUnmounted(() => {
   background-color: rgba(255, 255, 255, 0.92);
   border: 1px solid var(--color-border);
   box-shadow: var(--shadow-sm);
-  backdrop-filter: blur(8px);
 }
 
 :global([data-theme='dark']) .map-mode-switcher {
@@ -1253,7 +1249,6 @@ onUnmounted(() => {
   font-size: 0.6875rem;
   font-weight: 600;
   cursor: pointer;
-  backdrop-filter: blur(4px);
 }
 
 .info-sv-overlay-btn:hover {

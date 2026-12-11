@@ -561,7 +561,6 @@ function scrollToStep(idx) {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  backdrop-filter: blur(8px);
 }
 
 .panel-header {

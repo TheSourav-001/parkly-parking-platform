@@ -400,7 +400,6 @@ const facilities = ref([
   font-weight: 700;
   padding: 3px 10px;
   border-radius: var(--radius-pill, 999px);
-  backdrop-filter: blur(4px);
 }
 
 .facility-rating-chip {
@@ -416,7 +415,6 @@ const facilities = ref([
   padding: 4px 10px;
   font-size: 0.75rem;
   font-weight: 600;
-  backdrop-filter: blur(4px);
 }
 
 /* Body */

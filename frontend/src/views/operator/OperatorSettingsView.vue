@@ -1577,7 +1577,6 @@ onMounted(loadProfile)
   border: 1px solid var(--color-border);
   border-radius: 14px;
   background: color-mix(in srgb, var(--color-surface) 92%, transparent);
-  backdrop-filter: blur(12px);
   box-shadow: 0 8px 28px rgba(10, 40, 34, .1);
 }
 
