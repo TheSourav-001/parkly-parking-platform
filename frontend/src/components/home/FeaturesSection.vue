@@ -87,7 +87,6 @@ onBeforeUnmount(() => {
     <div class="bg-decorations" aria-hidden="true">
       <div class="gradient-blob blob-1"></div>
       <div class="gradient-blob blob-2"></div>
-      <div class="grid-pattern"></div>
     </div>
 
     <div class="features-container">
@@ -354,15 +353,6 @@ onBeforeUnmount(() => {
   opacity: 0.05;
 }
 
-.grid-pattern {
-  position: absolute;
-  inset: 0;
-  background-image: radial-gradient(circle, var(--color-border) 1px, transparent 1px);
-  background-size: 40px 40px;
-  opacity: 0.3;
-  mask-image: radial-gradient(ellipse 70% 60% at 50% 50%, black 20%, transparent 80%);
-  -webkit-mask-image: radial-gradient(ellipse 70% 60% at 50% 50%, black 20%, transparent 80%);
-}
 
 /* Container */
 .features-container {

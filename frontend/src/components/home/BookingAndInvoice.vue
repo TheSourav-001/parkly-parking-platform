@@ -25,7 +25,7 @@ const currentStepId = 'confirmed'
     <div class="booking-container">
       <SectionHeader
         eyebrow="Verification & Checkout"
-        title="Guaranteed Booking, Sandbox Demo & Staff Invoice"
+        title="Your booking and gate pass"
         subtitle="Every reservation receives a verifiable digital PDF invoice with Booking ID to present to parking personnel."
       />
 

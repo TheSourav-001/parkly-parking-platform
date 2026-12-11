@@ -712,15 +712,15 @@ onBeforeUnmount(() => {
         <div class="hero-content">
           <div class="hero-eyebrow">
             <span class="eyebrow-dot" aria-hidden="true"></span>
-            SMART URBAN MOBILITY
+            PARKING IN DHAKA
           </div>
 
           <h1 class="hero-headline">
-            A Smarter Way to Find and Book Parking.
+            Find your place to park.
           </h1>
 
           <p class="hero-description">
-            Discover nearby parking spaces, compare prices, check availability, and book your parking spot effortlessly with Parkly.
+            Compare nearby garages, check their rates, and reserve a space before you arrive.
           </p>
 
           <div class="hero-ctas">
@@ -1317,6 +1317,8 @@ onBeforeUnmount(() => {
   .hero-parking-canvas {
     position: relative;
     order: 1;
+    margin-top: calc(-1 * clamp(18px, 4vw, 40px));
+    --scene-fade: linear-gradient(transparent, #000 26%, #000 90%, transparent);
     height: auto;
     aspect-ratio: 1200 / 480;
   }
@@ -1326,7 +1328,24 @@ onBeforeUnmount(() => {
   }
 
   .hero-overlay-content {
-    padding: clamp(24px, 5vw, 48px) clamp(16px, 4vw, 32px);
+    padding: clamp(12px, 2.8vw, 30px) clamp(16px, 4vw, 32px) 0;
+  }
+
+  .hero-section::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(to bottom, var(--color-bg), color-mix(in srgb, var(--hero-sky-mid) 34%, var(--color-bg)) 46%, var(--color-bg));
+  }
+
+  .hero-content {
+    gap: 12px;
+  }
+
+  .hero-stats {
+    margin-top: 0;
+    padding-top: 10px;
   }
 
   .hero-content {

@@ -13,15 +13,14 @@ function scrollToDiscovery() {
   <section class="final-cta-section">
     <div class="cta-container">
       <div class="cta-stadium-card">
-        <span class="cta-eyebrow">Start Parking Smarter</span>
-        <h2 class="cta-title">Ready to Discover Verified Parking Across Dhaka?</h2>
+        <h2 class="cta-title">Where are you parking next?</h2>
         <p class="cta-sub">
           Explore open slots across Gulshan, Banani, Dhanmondi, and Mirpur, or onboard your commercial garage today.
         </p>
 
         <div class="cta-buttons">
           <button class="btn-primary" @click="scrollToDiscovery">
-            Find Parking Now
+            Find parking
           </button>
           <router-link to="/register" class="btn-secondary">
             List Your Garage

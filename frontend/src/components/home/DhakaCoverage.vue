@@ -59,7 +59,7 @@ onMounted(() => {
     <div class="coverage-container">
       <SectionHeader
         eyebrow="Coverage Hubs"
-        title="Official Dhaka Parking Networks"
+        title="Parking by neighbourhood"
         subtitle="Parkly connects verified parking inventory across key metropolitan business, civic, and transit districts."
       />
 

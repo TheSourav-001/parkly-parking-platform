@@ -241,10 +241,6 @@ onMounted(() => {
   display: flex;
   min-height: 100vh;
   background-color: var(--admin-bg);
-  background-image:
-    linear-gradient(to right, var(--admin-grid) 1px, transparent 1px),
-    linear-gradient(to bottom, var(--admin-grid) 1px, transparent 1px);
-  background-size: 28px 28px;
   color: var(--admin-text);
 }
 

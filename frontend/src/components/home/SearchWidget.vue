@@ -324,7 +324,7 @@ function openFacilityDetails(id) {
           <span class="eyebrow-dot" aria-hidden="true"></span>
           DHAKA METROPOLITAN PARKING MAP
         </div>
-        <h2 class="discovery-title">Dhaka city parking discovery & verified records.</h2>
+        <h2 class="discovery-title">Find parking near you.</h2>
         <p class="discovery-subtitle">
           Search registered facilities by District, Thana and Area. Results appear on map upon search.
         </p>

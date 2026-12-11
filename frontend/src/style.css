@@ -6,7 +6,7 @@
 
 :root {
   --font-display: 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif;
-  --card-radius: 12px;
+  --card-radius: 22px;
   --card-shadow: 0 2px 5px color-mix(in srgb, var(--color-text) 5%, transparent);
   --card-rule: color-mix(in srgb, var(--color-primary) 30%, var(--color-border));
   /* --- Typography --- */
@@ -216,7 +216,6 @@ html {
 }
 
 :root {
-  --parkly-grid-line: rgba(26, 124, 77, 0.075);
   --glass-bg: rgba(255, 255, 255, 0.72);
   --glass-bg-fallback: rgba(255, 255, 255, 0.94);
   --glass-border: rgba(15, 118, 110, 0.14);
@@ -224,7 +223,6 @@ html {
 }
 
 :root[data-theme='dark'] {
-  --parkly-grid-line: rgba(16, 185, 129, 0.075);
   --glass-bg: rgba(17, 28, 46, 0.72);
   --glass-bg-fallback: rgba(17, 28, 46, 0.94);
   --glass-border: rgba(44, 199, 159, 0.16);
@@ -233,7 +231,6 @@ html {
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
-    --parkly-grid-line: rgba(16, 185, 129, 0.075);
     --glass-bg: rgba(17, 28, 46, 0.72);
     --glass-bg-fallback: rgba(17, 28, 46, 0.94);
     --glass-border: rgba(44, 199, 159, 0.16);
@@ -265,6 +262,7 @@ html {
   .dashboard .panel, .stat-card, .table-card,
   .result-card:not(:hover), .facility-mini-card:not(:hover)
 ):where(:not(.is-selected, .active, :focus-visible)) {
+  border-radius: var(--card-radius);
   background-color: var(--card-glass-fill);
   border-color: var(--glass-border);
   box-shadow: var(--glass-shadow);
@@ -282,17 +280,6 @@ body {
   position: relative;
 }
 
-body::before {
-  content: '';
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  z-index: 0;
-  background-image:
-    linear-gradient(to right, var(--parkly-grid-line) 1px, transparent 1px),
-    linear-gradient(to bottom, var(--parkly-grid-line) 1px, transparent 1px);
-  background-size: 28px 28px;
-}
 
 #app {
   min-height: 100vh;
@@ -304,7 +291,7 @@ body::before {
   background: transparent;
 }
 
-/* Keep page/section wrappers transparent so body::before global grid shows through behind cards */
+/* Let the page background continue between sections */
 .parkly-app,
 .content-container,
 .parkly-homepage,
@@ -449,4 +436,10 @@ img, video, svg {
   textarea {
     font-size: 16px;
   }
+}
+
+
+/* Opaque white across the entire light-mode homepage. */
+html:not([data-theme="dark"]) #app :is(.parkly-homepage, .parkly-homepage > section) {
+  background-color: #fff !important;
 }

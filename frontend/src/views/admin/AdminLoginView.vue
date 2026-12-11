@@ -75,10 +75,6 @@ const handleLogin = async () => {
   place-items: center;
   padding: 24px;
   background-color: var(--bg-primary, #f8fafc);
-  background-image:
-    linear-gradient(to right, rgba(17, 165, 131, 0.06) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(17, 165, 131, 0.06) 1px, transparent 1px);
-  background-size: 32px 32px;
 }
 
 .login-card {

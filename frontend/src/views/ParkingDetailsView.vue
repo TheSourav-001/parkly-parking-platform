@@ -2,6 +2,7 @@
 import { ref, computed, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import api from '../services/api'
+import PhotoMorphCard from '../components/ui/PhotoMorphCard.vue'
 import ParklyMap from '../components/parking/ParklyMap.vue'
 import SpriteIcons from '../components/icons/SpriteIcons.vue'
 import Icon from '../components/icons/Icon.vue'
@@ -739,88 +740,71 @@ watch(
           <a href="#facility-reviews">Reviews</a>
         </nav>
 
-        <!-- C. Facility Photo Gallery -->
-        <section id="facility-photos" class="gallery-section">
-          <div class="gallery-heading">
-            <div>
-              <h2>Facility Gallery</h2>
+        <div class="facility-overview">
+          <!-- C. Facility Photo Gallery -->
+          <section id="facility-photos" class="gallery-section">
+            <div class="gallery-heading">
+              <div>
+                <h2>Facility Gallery</h2>
 
-            </div>
+              </div>
 
-            <span class="gallery-count">
-              {{ galleryImages.length }} {{ galleryImages.length === 1 ? 'Photo' : 'Photos' }}
-            </span>
-          </div>
-
-          <div v-if="galleryImages.length" class="photo-gallery">
-            <button type="button" class="gallery-main" @click="openLightbox(activeImageIndex)">
-              <img
-                :src="activeImage.src"
-                :alt="activeImage.alt"
-                class="main-gallery-image"
-                loading="lazy"
-              />
-              <span class="image-caption">
-                <span>{{ activeImage.label }}</span>
-                <span>Expand photo</span>
+              <span class="gallery-count">
+                {{ galleryImages.length }} {{ galleryImages.length === 1 ? 'Photo' : 'Photos' }}
               </span>
-            </button>
-
-            <div v-if="galleryImages.length > 1" class="gallery-thumbnails">
-              <button
-                v-for="(image, index) in galleryImages.slice(1, 4)"
-                :key="image.src + index"
-                type="button"
-                class="gallery-thumbnail"
-                :class="{ active: activeImageIndex === index + 1 }"
-                @click="activeImageIndex = index + 1"
-                @dblclick="openLightbox(index + 1)"
-                :aria-label="`View ${image.label}`"
-              >
-                <img :src="image.src" :alt="image.alt" loading="lazy" />
-              </button>
             </div>
-          </div>
 
-          <div v-else class="empty-card">
-            No facility photos have been uploaded yet.
-          </div>
-        </section>
-
-        <!-- D. About This Facility Strip -->
-        <section class="about-strip-card">
-          <div class="about-strip-item">
-            <span class="detail-icon" aria-hidden="true">i</span>
-            <div>
-              <strong>About this facility</strong>
-              <p>{{ facility.description || 'Registered parking facility listed in the Parkly directory.' }}</p>
+            <PhotoMorphCard
+              v-if="activeImage"
+              :image="activeImage"
+              :title="activeImage.label"
+              :description="facility.name"
+              :position="activeImageIndex + 1"
+              :count="galleryImages.length"
+              @previous="prevLightbox"
+              @next="nextLightbox"
+              @expand="openLightbox(activeImageIndex)"
+            />
+            <div v-else class="empty-card">
+              No facility photos have been uploaded yet.
             </div>
-          </div>
+          </section>
 
-          <div class="about-strip-item">
-            <span class="detail-icon" aria-hidden="true">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/>
-              </svg>
-            </span>
-            <div>
-              <small>Facility Address</small>
-              <strong>{{ formatAddress() }}</strong>
+          <!-- D. About This Facility Strip -->
+          <section class="about-strip-card">
+            <div class="about-strip-item">
+              <span class="detail-icon" aria-hidden="true">i</span>
+              <div>
+                <strong>About this facility</strong>
+                <p>{{ facility.description || 'Registered parking facility listed in the Parkly directory.' }}</p>
+              </div>
             </div>
-          </div>
 
-          <div class="about-strip-item">
-            <span class="detail-icon" aria-hidden="true">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/>
-              </svg>
-            </span>
-            <div>
-              <small>Contact Number</small>
-              <span class="pill-muted">{{ facility.phone || facility.contact_number || 'Not provided' }}</span>
+            <div class="about-strip-item">
+              <span class="detail-icon" aria-hidden="true">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/>
+                </svg>
+              </span>
+              <div>
+                <small>Facility Address</small>
+                <strong>{{ formatAddress() }}</strong>
+              </div>
             </div>
-          </div>
-        </section>
+
+            <div class="about-strip-item">
+              <span class="detail-icon" aria-hidden="true">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/>
+                </svg>
+              </span>
+              <div>
+                <small>Contact Number</small>
+                <span class="pill-muted">{{ facility.phone || facility.contact_number || 'Not provided' }}</span>
+              </div>
+            </div>
+          </section>
+        </div>
 
         <!-- E. Location & Directions + F. Parking Rates -->
         <section class="two-col-row">
@@ -3412,5 +3396,24 @@ watch(
   .facility-index { column-gap: 18px; }
   .facility-cover { mask-image: linear-gradient(black, transparent 70%); }
   .hero-live-panel { flex-basis: auto; width: 100%; }
+}
+.facility-overview {
+  display: grid;
+  gap: clamp(14px, 2vw, 26px);
+  margin-block: 20px 32px;
+}
+.facility-overview .gallery-section,
+.facility-overview .about-strip-card { margin: 0; min-width: 0; }
+@media (min-width: 901px) {
+  .facility-overview { grid-template-columns: minmax(0, 2fr) minmax(250px, 1fr); }
+  .facility-overview .about-strip-card {
+    grid-template-columns: 1fr;
+    align-content: center;
+    padding: clamp(20px, 3vw, 36px);
+  }
+  .facility-overview .about-strip-item + .about-strip-item {
+    padding-top: 20px;
+    border-top: 1px solid var(--glass-border);
+  }
 }
 </style>
