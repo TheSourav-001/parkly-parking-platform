@@ -5,7 +5,7 @@ import axios from 'axios'
  * Configured for Laravel Sanctum SPA authentication.
  */
 const api = axios.create({
-  baseURL: import.meta.env.VITE_API_BASE_URL || (import.meta.env.PROD ? 'https://parkly-parking-platform.onrender.com' : 'http://localhost:8000'),
+  baseURL: import.meta.env.VITE_API_BASE_URL || (import.meta.env.PROD ? '' : 'http://localhost:8000'),
   timeout: 60000,
   withCredentials: true,
   withXSRFToken: true,

@@ -1,9 +1,16 @@
 {
   "rewrites": [
     {
+      "source": "/api/(.*)",
+      "destination": "https://parkly-parking-platform.onrender.com/api/$1"
+    },
+    {
+      "source": "/sanctum/(.*)",
+      "destination": "https://parkly-parking-platform.onrender.com/sanctum/$1"
+    },
+    {
       "source": "/(.*)",
       "destination": "/index.html"
     }
   ]
 }
-
